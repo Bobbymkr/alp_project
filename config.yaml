@@ -1,0 +1,82 @@
+# ALP Configuration File
+# Version: 1.0
+# Description: Centralized settings for the Autonomous Learning Partner
+
+# System Settings
+system:
+  project_name: "Autonomous Learning Partner"
+  version: "1.0.0"
+  environment: "development"
+
+# Paths Configuration
+paths:
+  data_dir: "data"
+  new_books_dir: "data/new_books"
+  chroma_db_dir: "data/chroma_db"
+  backups_dir: "data/backups"
+  logs_dir: "logs"
+  test_documents_dir: "tests/test_documents"
+
+# Logging Configuration
+logging:
+  log_file: "logs/alp.log"
+  log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  failed_processing_log: "logs/failed_processing.txt"
+
+# Security Settings
+security:
+  password_hash_file: "data/.password_hash"
+  backup_encryption_enabled: true
+  require_authentication: true
+
+# Model Configuration
+model:
+  # LLM Settings
+  llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
+  llm_temperature: 0.1  # Low temperature for factual responses
+  llm_max_tokens: 512
+  
+  # Embedding Model Settings
+  embedding_model_name: "sentence-transformers/all-MiniLM-L6-v2"
+  embedding_device: "cuda"  # "cuda" for GPU, "cpu" for CPU
+  
+# ChromaDB Configuration
+chromadb:
+  collection_name: "alp_knowledge_base"
+  persist_directory: "data/chroma_db"
+  distance_metric: "cosine"  # cosine, l2, ip
+
+# Text Processing Configuration
+text_processing:
+  chunk_size: 500  # Target tokens per chunk
+  chunk_overlap: 50  # Overlap between chunks
+  separators: ["\n\n", "\n", " ", ""]
+
+# RAG (Retrieval-Augmented Generation) Settings
+rag:
+  retrieval_top_k: 5  # Number of chunks to retrieve
+  similarity_threshold: 0.7  # Minimum similarity score
+  strict_mode: true  # Only answer from retrieved context
+  include_citations: true
+
+# Performance Settings
+performance:
+  batch_size: 32
+  max_workers: 4  # For parallel processing
+  timeout_seconds: 300  # 5 minutes
+
+# Backup Settings
+backup:
+  auto_backup_enabled: true
+  backup_frequency_days: 7
+  max_backup_count: 5  # Keep last 5 backups
+  compression_enabled: true
+
+# Feature Flags
+features:
+  consistency_check_enabled: true
+  web_crawling_enabled: false  # Future feature
+  ocr_enabled: false  # Future feature
+  bias_detection_enabled: false  # Future feature
+

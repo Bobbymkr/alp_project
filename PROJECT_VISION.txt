@@ -1,0 +1,2 @@
+We build a private AI assistant. It acts as your "Second Brain." It learns only from various sources(right now-from books). It answers your questions with facts from your library. It keeps your data safe and offline. This idea helps you work smarter and make better decisions.
+

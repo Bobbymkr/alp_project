@@ -1,0 +1,108 @@
+
+
+PROJECT RULES & STANDARDS
+================================================================================
+VERSION: 1.0
+STATUS: ACTIVE FOR ALL 12 WEEKS
+================================================================================
+
+These rules are mandatory. Every team member must follow them to keep the
+quality high and the project on track.
+
+================================================================================
+1. CODE QUALITY RULES
+================================================================================
+
+RULE 1: SIMPLE NAMING
+- Use variable names that explain what the data is.
+- Example: Use "pdf_file" NOT "x" or "data".
+- Example: Use "user_password" NOT "p".
+
+RULE 2: COMMENTS ARE MANDATORY
+- Write a comment for every function you create.
+- Explain "Why" you did this logic.
+- Keep comments short and clear.
+
+RULE 3: NO COMPLEX CODE
+- If a function is longer than 30 lines, break it into smaller parts.
+- Do not try to be too clever. Simple code is better.
+
+================================================================================
+2. SECURITY RULES (CRITICAL)
+================================================================================
+
+RULE 4: NO PLAIN TEXT PASSWORDS
+- Never write a password in the code.
+- Never save a password in the config file directly.
+- Always use the "hashing" function to hide it.
+
+RULE 5: BACKUP FIRST
+- Before changing the database structure, run the backup script.
+- Always verify the backup file exists before deleting anything.
+
+================================================================================
+3. ERROR HANDLING RULES
+================================================================================
+
+RULE 6: FAIL-SOFT POLICY
+- If one file is bad, do not stop the whole program.
+- Log the error in a text file.
+- Move to the next file and continue processing.
+
+RULE 7: LOG EVERYTHING
+- Do not use "print" for errors.
+- Use the "logging" system. Save errors to a file.
+- We need to know why something went wrong later.
+
+================================================================================
+4. SCOPE DISCIPLINE
+================================================================================
+
+RULE 8: STICK TO THE WEEKLY PLAN
+- Do only what the Expert says for this week.
+- Do not add new features because "it seems fun".
+- If you have a new idea, write it in a "Future Ideas" file.
+- We focus on finishing the current task perfectly first.
+
+RULE 9: DO NOT OPTIMIZE EARLY
+- If the code works, do not try to make it faster yet.
+- We have a specific week for optimization (Week 11).
+- Focus on logic, not speed, in early weeks.
+
+================================================================================
+5. TESTING RULES
+================================================================================
+
+RULE 10: TEST BEFORE MOVING ON
+- At the end of the week, run your code.
+- If it crashes, fix it. Do not go to Week 2 if Week 1 is broken.
+- It is better to be late but correct, than on time but broken.
+
+================================================================================
+6. COMMUNICATION RULES
+================================================================================
+
+RULE 11: REPORT BLOCKAGES
+- If you are stuck on a problem for more than 2 hours, stop.
+- Write down the error clearly.
+- Ask for help immediately. Do not waste time.
+
+RULE 12: UPDATE DOCUMENTATION
+- If you change a file name, update the README.
+- If you add a new tool, update the list of libraries.
+- Documentation must always match the code.
+
+================================================================================
+SIGN-OFF
+================================================================================
+
+By following these rules, we ensure the project score stays at 8.5/10 or
+higher.
+
+Team Leader: [Your Name]
+Date: [Current Date]
+
+================================================================================
+END OF RULES FILE
+================================================================================
+
