@@ -1,11 +1,11 @@
 # ALP Configuration File
-# Version: 1.0
+# Version: 2.0 (Week 2 - Security Hardening)
 # Description: Centralized settings for the Autonomous Learning Partner
 
 # System Settings
 system:
   project_name: "Autonomous Learning Partner"
-  version: "1.0.0"
+  version: "2.0.0"
   environment: "development"
 
 # Paths Configuration
@@ -29,6 +29,20 @@ security:
   password_hash_file: "data/.password_hash"
   backup_encryption_enabled: true
   require_authentication: true
+  
+  # Week 2: Rate Limiting & Lockout Settings
+  max_login_attempts: 3
+  lockout_duration_seconds: 300  # 5 minutes
+  
+  # Week 2: Password Strength Requirements
+  min_password_length: 8
+  require_uppercase: true
+  require_lowercase: true
+  require_digit: true
+  require_special: false  # Optional special characters
+  
+  # Week 2: Audit Logging
+  audit_log_file: "logs/security_audit.log"
 
 # Model Configuration
 model:

@@ -1,8 +1,9 @@
 """
 Security Module for ALP
-Version: 1.0
-Description: Password hashing, authentication, and backup encryption
+Version: 2.0 (Week 2 - Security Hardening)
+Description: Password hashing, authentication, backup encryption, rate limiting
 Follows RULE 4: NO PLAIN TEXT PASSWORDS
+Week 2 Enhancements: Rate limiting, password strength validation, audit logging
 """
 
 import bcrypt
@@ -10,15 +11,19 @@ import os
 import logging
 import shutil
 import zipfile
+import re
+import time
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from cryptography.fernet import Fernet
-from datetime import datetime
+from datetime import datetime, timedelta
+from collections import defaultdict
 
 
 class SecurityManager:
     """
     Manages authentication and encryption for the ALP system.
+    Week 2: Enhanced with rate limiting, password strength validation, and audit logging.
     """
     
     def __init__(self, config: Dict[str, Any]):
@@ -40,8 +45,81 @@ class SecurityManager:
         self.require_authentication = security_config.get('require_authentication', 
                                                            True)
         
+        # Week 2: Rate limiting settings
+        self.max_login_attempts = security_config.get('max_login_attempts', 3)
+        self.lockout_duration = security_config.get('lockout_duration_seconds', 300)  # 5 minutes
+        self.login_attempts = defaultdict(list)  # Track login attempts by IP/session
+        self.locked_until = None
+        
+        # Week 2: Password strength requirements
+        self.min_password_length = security_config.get('min_password_length', 8)
+        self.require_uppercase = security_config.get('require_uppercase', True)
+        self.require_lowercase = security_config.get('require_lowercase', True)
+        self.require_digit = security_config.get('require_digit', True)
+        self.require_special = security_config.get('require_special', False)
+        
+        # Week 2: Audit logging
+        self.audit_log_file = security_config.get('audit_log_file', 'logs/security_audit.log')
+        self._setup_audit_logging()
+        
         # Ensure data directory exists
         os.makedirs(os.path.dirname(self.password_hash_file), exist_ok=True)
+    
+    def _setup_audit_logging(self) -> None:
+        """
+        Setup dedicated audit logging for security events.
+        Week 2: Enhanced security monitoring.
+        """
+        try:
+            os.makedirs(os.path.dirname(self.audit_log_file), exist_ok=True)
+            
+            # Create audit logger
+            self.audit_logger = logging.getLogger('ALP.Security.Audit')
+            self.audit_logger.setLevel(logging.INFO)
+            
+            # Create file handler for audit log
+            handler = logging.FileHandler(self.audit_log_file)
+            handler.setLevel(logging.INFO)
+            
+            # Create formatter
+            formatter = logging.Formatter(
+                '%(asctime)s | %(levelname)s | %(message)s',
+                datefmt='%Y-%m-%d %H:%M:%S'
+            )
+            handler.setFormatter(formatter)
+            
+            # Add handler if not already added
+            if not self.audit_logger.handlers:
+                self.audit_logger.addHandler(handler)
+                
+        except Exception as e:
+            self.logger.error(f"Error setting up audit logging: {e}")
+    
+    def _audit_log(self, event: str, details: str = "") -> None:
+        """
+        Log a security event to the audit log.
+        
+        Args:
+            event: Type of security event
+            details: Additional details about the event
+        """
+        try:
+            # Ensure audit logger is set up
+            if not hasattr(self, 'audit_logger') or self.audit_logger is None:
+                self._setup_audit_logging()
+            
+            message = f"{event}"
+            if details:
+                message += f" | {details}"
+            
+            # Also write directly to file to ensure it's captured
+            os.makedirs(os.path.dirname(self.audit_log_file), exist_ok=True)
+            with open(self.audit_log_file, 'a') as f:
+                timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                f.write(f"{timestamp} | INFO | {message}\n")
+                
+        except Exception as e:
+            self.logger.error(f"Error writing to audit log: {e}")
     
     def hash_password(self, password: str) -> bytes:
         """
@@ -97,10 +175,53 @@ class SecurityManager:
         """
         return not os.path.exists(self.password_hash_file)
     
+    def validate_password_strength(self, password: str) -> tuple[bool, List[str]]:
+        """
+        Validate password strength against security requirements.
+        Week 2: Enhanced password validation.
+        
+        Args:
+            password: Password to validate
+            
+        Returns:
+            Tuple of (is_valid, list_of_errors)
+        """
+        errors = []
+        
+        # Check minimum length
+        if len(password) < self.min_password_length:
+            errors.append(f"Password must be at least {self.min_password_length} characters")
+        
+        # Check for uppercase
+        if self.require_uppercase and not re.search(r'[A-Z]', password):
+            errors.append("Password must contain at least one uppercase letter")
+        
+        # Check for lowercase
+        if self.require_lowercase and not re.search(r'[a-z]', password):
+            errors.append("Password must contain at least one lowercase letter")
+        
+        # Check for digit
+        if self.require_digit and not re.search(r'\d', password):
+            errors.append("Password must contain at least one digit")
+        
+        # Check for special character
+        if self.require_special and not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
+            errors.append("Password must contain at least one special character")
+        
+        is_valid = len(errors) == 0
+        
+        if is_valid:
+            self._audit_log("PASSWORD_VALIDATION", "Password meets strength requirements")
+        else:
+            self._audit_log("PASSWORD_VALIDATION_FAILED", f"Errors: {', '.join(errors)}")
+        
+        return is_valid, errors
+    
     def set_master_password(self, password: str) -> bool:
         """
         Set the master password for the system.
         Only works on first run.
+        Week 2: Enhanced with password strength validation.
         
         Args:
             password: Master password to set
@@ -110,10 +231,14 @@ class SecurityManager:
         """
         if not self.is_first_run():
             self.logger.error("Cannot set password - password already exists")
+            self._audit_log("PASSWORD_SET_FAILED", "Password already exists")
             return False
         
-        if len(password) < 8:
-            self.logger.error("Password must be at least 8 characters")
+        # Week 2: Validate password strength
+        is_valid, errors = self.validate_password_strength(password)
+        if not is_valid:
+            for error in errors:
+                self.logger.error(error)
             return False
         
         try:
@@ -127,14 +252,61 @@ class SecurityManager:
             os.chmod(self.password_hash_file, 0o600)
             
             self.logger.info("Master password set successfully")
+            self._audit_log("PASSWORD_SET_SUCCESS", "Master password created")
             return True
         except Exception as e:
             self.logger.error(f"Error setting master password: {e}")
+            self._audit_log("PASSWORD_SET_ERROR", str(e))
             return False
+    
+    def is_locked_out(self) -> bool:
+        """
+        Check if the system is currently locked due to failed login attempts.
+        Week 2: Rate limiting implementation.
+        
+        Returns:
+            True if locked out, False otherwise
+        """
+        if self.locked_until is None:
+            return False
+        
+        if datetime.now() < self.locked_until:
+            return True
+        
+        # Lockout period expired, reset
+        self.locked_until = None
+        self.login_attempts.clear()
+        self._audit_log("LOCKOUT_EXPIRED", "Login lockout period ended")
+        return False
+    
+    def record_failed_login(self) -> None:
+        """
+        Record a failed login attempt and check if lockout is needed.
+        Week 2: Rate limiting implementation.
+        """
+        session_id = "default"  # In production, use actual session/IP
+        current_time = datetime.now()
+        
+        # Add failed attempt
+        self.login_attempts[session_id].append(current_time)
+        
+        # Clean up old attempts (older than lockout duration)
+        cutoff_time = current_time - timedelta(seconds=self.lockout_duration)
+        self.login_attempts[session_id] = [
+            t for t in self.login_attempts[session_id] if t > cutoff_time
+        ]
+        
+        # Check if we need to lock out
+        if len(self.login_attempts[session_id]) >= self.max_login_attempts:
+            self.locked_until = current_time + timedelta(seconds=self.lockout_duration)
+            self.logger.warning(f"Too many failed login attempts. Locked out until {self.locked_until}")
+            self._audit_log("LOCKOUT_TRIGGERED", 
+                          f"Max attempts ({self.max_login_attempts}) reached. Locked for {self.lockout_duration}s")
     
     def authenticate(self, password: str) -> bool:
         """
         Authenticate a user with the master password.
+        Week 2: Enhanced with rate limiting and audit logging.
         
         Args:
             password: Password to verify
@@ -142,8 +314,16 @@ class SecurityManager:
         Returns:
             True if authentication successful, False otherwise
         """
+        # Week 2: Check if locked out
+        if self.is_locked_out():
+            remaining = (self.locked_until - datetime.now()).seconds
+            self.logger.error(f"System locked. Try again in {remaining} seconds")
+            self._audit_log("AUTH_ATTEMPT_WHILE_LOCKED", f"Remaining: {remaining}s")
+            return False
+        
         if self.is_first_run():
             self.logger.error("No password set - cannot authenticate")
+            self._audit_log("AUTH_FAILED", "No password set")
             return False
         
         try:
@@ -151,9 +331,21 @@ class SecurityManager:
             with open(self.password_hash_file, 'rb') as f:
                 stored_hash = f.read()
             
-            return self.verify_password(password, stored_hash)
+            result = self.verify_password(password, stored_hash)
+            
+            if result:
+                # Successful login - clear failed attempts
+                self.login_attempts.clear()
+                self._audit_log("AUTH_SUCCESS", "User authenticated successfully")
+            else:
+                # Failed login - record attempt
+                self.record_failed_login()
+                self._audit_log("AUTH_FAILED", "Invalid password")
+            
+            return result
         except Exception as e:
             self.logger.error(f"Error during authentication: {e}")
+            self._audit_log("AUTH_ERROR", str(e))
             return False
     
     def generate_encryption_key(self) -> bytes:
@@ -352,9 +544,86 @@ class SecurityManager:
                     os.remove(key_file)
                 
                 self.logger.info(f"Removed old backup: {filepath}")
+                self._audit_log("BACKUP_CLEANUP", f"Removed: {os.path.basename(filepath)}")
                 
         except Exception as e:
             self.logger.error(f"Error cleaning up old backups: {e}")
+    
+    def validate_file_permissions(self, filepath: str, expected_mode: int = 0o600) -> bool:
+        """
+        Validate that a file has the correct permissions.
+        Week 2: Security hardening - file permission validation.
+        Note: On Windows, this checks file existence and readability.
+        
+        Args:
+            filepath: Path to file to check
+            expected_mode: Expected permission mode (default: 0o600 - owner read/write only)
+            
+        Returns:
+            True if permissions are correct, False otherwise
+        """
+        try:
+            if not os.path.exists(filepath):
+                self.logger.error(f"File does not exist: {filepath}")
+                return False
+            
+            # On Windows, os.chmod doesn't work the same way as Unix
+            # We'll check if file exists and is readable/writable
+            import platform
+            if platform.system() == 'Windows':
+                # On Windows, just verify file is accessible
+                if os.access(filepath, os.R_OK) and os.access(filepath, os.W_OK):
+                    self.logger.info(f"File permissions validated (Windows): {filepath}")
+                    return True
+                else:
+                    self.logger.warning(f"File not accessible: {filepath}")
+                    self._audit_log("PERMISSION_MISMATCH", f"File: {filepath} not accessible")
+                    return False
+            else:
+                # Unix-like systems: check actual permissions
+                current_mode = os.stat(filepath).st_mode & 0o777
+                
+                if current_mode != expected_mode:
+                    self.logger.warning(
+                        f"Incorrect permissions on {filepath}: "
+                        f"expected {oct(expected_mode)}, got {oct(current_mode)}"
+                    )
+                    self._audit_log("PERMISSION_MISMATCH", 
+                                  f"File: {filepath}, Expected: {oct(expected_mode)}, Got: {oct(current_mode)}")
+                    return False
+                
+                self.logger.info(f"File permissions validated: {filepath}")
+                return True
+            
+        except Exception as e:
+            self.logger.error(f"Error validating file permissions: {e}")
+            return False
+    
+    def get_security_status(self) -> Dict[str, Any]:
+        """
+        Get current security status and statistics.
+        Week 2: Security monitoring and reporting.
+        
+        Returns:
+            Dictionary with security status information
+        """
+        status = {
+            'password_set': not self.is_first_run(),
+            'locked_out': self.is_locked_out(),
+            'failed_attempts': sum(len(attempts) for attempts in self.login_attempts.values()),
+            'backup_encryption_enabled': self.backup_encryption_enabled,
+            'authentication_required': self.require_authentication,
+            'password_file_exists': os.path.exists(self.password_hash_file),
+            'audit_log_exists': os.path.exists(self.audit_log_file)
+        }
+        
+        # Check password file permissions if it exists
+        if status['password_file_exists']:
+            status['password_file_secure'] = self.validate_file_permissions(
+                self.password_hash_file, 0o600
+            )
+        
+        return status
 
 
 if __name__ == "__main__":

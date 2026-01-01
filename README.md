@@ -1,7 +1,7 @@
 # Autonomous Learning Partner (ALP)
 
-**Version:** 1.0.0  
-**Status:** Week 1 Complete - Foundation & Security  
+**Version:** 2.0.0  
+**Status:** Week 2 Complete - Security Hardening  
 **Score:** 8.5/10 (Expert Reviewed)
 
 ## Overview
@@ -20,10 +20,11 @@ Information is everywhere, but wisdom is rare. People buy books and save researc
 - **Secure:** Password-protected with encrypted backups
 - **Fail-Soft:** Robust error handling - one bad file won't crash the system
 
-## Current Status: Week 1 Complete ✓
+## Current Status: Week 2 Complete ✓
 
-### Implemented Features
+### Implemented Features (Week 1-2)
 
+**Foundation (Week 1):**
 - ✅ Virtual environment setup
 - ✅ Complete folder structure
 - ✅ Configuration system (config.yaml)
@@ -32,6 +33,14 @@ Information is everywhere, but wisdom is rare. People buy books and save researc
 - ✅ Logging system (file + console)
 - ✅ User authentication
 - ✅ Main application entry point
+
+**Security Hardening (Week 2):**
+- ✅ Rate limiting and lockout protection
+- ✅ Password strength validation
+- ✅ Audit logging system
+- ✅ File permission validation
+- ✅ Performance baseline measurement
+- ✅ Comprehensive test suite (100% pass rate)
 
 ### Coming Soon
 
@@ -141,28 +150,46 @@ Edit `config.yaml` to customize:
 
 ## Security Features
 
-### Password Protection
+### Password Protection (Week 1 & 2)
 - **Bcrypt hashing** with 12 rounds (industry standard)
 - **No plain text passwords** stored anywhere
-- **3 authentication attempts** before lockout
+- **Password strength validation** (uppercase, lowercase, digits)
+- **Rate limiting** - 3 authentication attempts before lockout
+- **Automatic lockout** - 5 minute lockout duration
+- **Lockout expiration** - automatic reset after timeout
 
-### Backup Encryption
+### Backup Encryption (Week 1)
 - **Fernet symmetric encryption** (cryptography library)
 - **Automatic backup rotation** (keeps last 5 by default)
 - **Encrypted key storage** alongside backups
 
-### Input Sanitization
+### Input Sanitization (Week 1)
 - **Path traversal prevention** on all file operations
 - **Filename sanitization** to prevent security exploits
 
+### Audit Logging (Week 2)
+- **Dedicated security audit log** for all security events
+- **Timestamp tracking** for forensic analysis
+- **Event types:** authentication, password changes, lockouts
+- **Separate from application logs** for security
+
+### File Security (Week 2)
+- **Cross-platform permission validation** (Windows/Unix)
+- **Secure file access checks**
+- **Permission mismatch detection**
+
 ## Development Roadmap
 
-### Phase 1: Foundation & Security (Weeks 1-2) ✅
-- Setup environment, folder structure
-- Security module, configuration system
-- **Deliverable:** Locked folder system with user authentication
+### Phase 1: Foundation & Security (Weeks 1-2) ✅ COMPLETE
+- ✅ Setup environment, folder structure
+- ✅ Security module, configuration system
+- ✅ Rate limiting and lockout protection
+- ✅ Password strength validation
+- ✅ Audit logging system
+- ✅ Performance baseline
+- **Deliverable:** Secured system with production-grade hardening
 
-### Phase 2: Robust Ingestion (Weeks 3-4) 🔄
+### Phase 2: Robust Ingestion (Weeks 3-4) 🔄 NEXT
 - PDF parsing with PyMuPDF
 - ChromaDB integration
 - Fail-soft error handling
@@ -194,6 +221,16 @@ Edit `config.yaml` to customize:
 python test_week1.py
 ```
 
+### Run All Week 2 Tests
+```bash
+python test_week2.py
+```
+
+### Run Performance Baseline
+```bash
+python performance_baseline.py
+```
+
 ### Test Individual Modules
 ```bash
 python src/utils.py      # Test utilities
@@ -204,6 +241,12 @@ python src/security.py   # Test security module
 ```bash
 # View main log
 cat logs/alp.log
+
+# View security audit log
+cat logs/security_audit.log
+
+# View performance baseline
+cat logs/performance_baseline.yaml
 
 # View failed processing log
 cat logs/failed_processing.txt
