@@ -47,9 +47,9 @@ def process_single_file_for_test(
         (success: bool, error_message: str, chunks_created: int)
     """
     try:
-        # Step 1: Extract text
-        text = orchestrator.pdf_processor.extract_text(file_path)
-        if text is None:
+        # Step 1: Extract text (now returns List[Tuple[str, int]])
+        page_data = orchestrator.pdf_processor.extract_text(file_path)
+        if page_data is None:
             return False, "Text extraction failed", 0
         
         # Step 2: Get metadata
@@ -58,28 +58,39 @@ def process_single_file_for_test(
         metadata['source_file'] = file_path
         metadata['file_hash'] = file_hash
         
-        # Step 3: Chunk text
-        chunks = orchestrator.text_chunker.chunk_text(text, metadata)
-        if not chunks:
-            return False, "Text chunking failed", 0
+        # Step 3: Process each page
+        total_chunks = 0
         
-        # Step 4: Generate embeddings
-        embeddings = orchestrator.embedding_generator.generate_embeddings(chunks)
-        if not embeddings or len(embeddings) != len(chunks):
-            return False, "Embedding generation failed", 0
-        
-        # Step 5: Store in ChromaDB
-        # Note: add_documents will initialize if needed, but we ensure it's initialized
+        # Ensure ChromaDB is initialized
         if orchestrator.chromadb_manager.collection is None:
             orchestrator.chromadb_manager.initialize_collection()
-        success = orchestrator.chromadb_manager.add_documents(
-            chunks, embeddings, file_hash, metadata
-        )
         
-        if success:
-            return True, "", len(chunks)
+        for text_content, page_number in page_data:
+            # Create page-specific metadata with page_number
+            page_metadata = {**metadata, "page_number": page_number}
+            
+            # Chunk the page text
+            chunks = orchestrator.text_chunker.chunk_text(text_content, page_metadata)
+            if not chunks:
+                continue  # Skip this page if chunking failed
+            
+            # Generate embeddings
+            embeddings = orchestrator.embedding_generator.generate_embeddings(chunks)
+            if not embeddings or len(embeddings) != len(chunks):
+                continue  # Skip this page if embedding failed
+            
+            # Store in ChromaDB
+            success = orchestrator.chromadb_manager.add_documents(
+                chunks, embeddings, file_hash, page_metadata
+            )
+            
+            if success:
+                total_chunks += len(chunks)
+        
+        if total_chunks > 0:
+            return True, "", total_chunks
         else:
-            return False, "Failed to store in ChromaDB", 0
+            return False, "No chunks were created", 0
             
     except Exception as e:
         error_msg = f"Unexpected error: {str(e)}"

@@ -8,7 +8,7 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 import logging
 import os
 import time
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Tuple
 from dataclasses import dataclass
 
 # PyMuPDF for PDF processing
@@ -158,9 +158,9 @@ class PDFProcessor:
         self.config = config
         self.logger = logger
     
-    def extract_text(self, pdf_path: str) -> Optional[str]:
+    def extract_text(self, pdf_path: str) -> Optional[List[Tuple[str, int]]]:
         """
-        Extract text from PDF file.
+        Extract text from PDF file, preserving page numbers.
         
         Uses:
         - validate_pdf_file() from src.utils
@@ -173,7 +173,8 @@ class PDFProcessor:
             pdf_path: Path to PDF file
             
         Returns:
-            Extracted text or None on error
+            List of tuples (text_content, page_number) where page_number is 1-indexed,
+            or None on error. Each tuple represents one page of the PDF.
         """
         if not PYMUPDF_AVAILABLE:
             error_msg = "PyMuPDF (fitz) not available. Install with: pip install pymupdf"
@@ -197,14 +198,17 @@ class PDFProcessor:
             doc = fitz.open(pdf_path)
             
             # Extract text page by page (handles large files better)
-            text_pages = []
+            # Return list of (text_content, page_number) tuples to preserve page numbers
+            page_data = []
             for page_num in range(len(doc)):
                 try:
                     page = doc[page_num]
                     page_text = page.get_text()
                     
                     if page_text.strip():  # Only add non-empty pages
-                        text_pages.append(page_text)
+                        # Store as tuple: (text_content, page_number)
+                        # page_number is 1-indexed (page 1, 2, 3...)
+                        page_data.append((page_text, page_num + 1))
                 except Exception as page_error:
                     # Log page error but continue with other pages (fail-soft)
                     self.logger.warning(f"Error extracting page {page_num} from {pdf_path}: {page_error}")
@@ -212,11 +216,10 @@ class PDFProcessor:
             
             doc.close()
             
-            # Combine all pages
-            if text_pages:
-                full_text = "\n\n".join(text_pages)
-                self.logger.info(f"Successfully extracted text from {pdf_path} ({len(text_pages)} pages)")
-                return full_text
+            # Return list of page tuples
+            if page_data:
+                self.logger.info(f"Successfully extracted text from {pdf_path} ({len(page_data)} pages)")
+                return page_data
             else:
                 error_msg = "No text extracted from PDF (may be image-only or empty)"
                 self.logger.warning(f"{error_msg}: {pdf_path}")
@@ -1332,8 +1335,177 @@ class IngestionOrchestrator:
         Returns:
             ProcessingResult with success status and details
         """
-        # TODO: Day 6 - Implement single file processing pipeline
-        pass
+        # Start timer for performance tracking
+        start_time = time.time()
+        
+        # Wrap entire method in try-except for fail-soft error handling
+        try:
+            # Step 1: Validate file path exists
+            if not os.path.exists(file_path):
+                error_msg = f"File not found: {file_path}"
+                self.logger.error(error_msg)
+                log_failed_file(file_path, error_msg, self.config)
+                return ProcessingResult(
+                    success=False,
+                    file_path=file_path,
+                    chunks_created=0,
+                    error_message=error_msg,
+                    processing_time=time.time() - start_time
+                )
+            
+            # Step 2: Calculate file hash for duplicate detection
+            file_hash = calculate_file_hash(file_path)
+            
+            # Step 3: Check for duplicates if skip_existing is enabled
+            if self.skip_existing:
+                # Ensure ChromaDB is initialized for duplicate check
+                if self.chromadb_manager.collection is None:
+                    try:
+                        self.chromadb_manager.initialize_collection()
+                    except Exception as e:
+                        self.logger.warning(f"Cannot initialize collection for duplicate check: {e}")
+                
+                if self.chromadb_manager.check_duplicate(file_hash):
+                    self.logger.info(f"File already processed (duplicate detected): {file_path}")
+                    return ProcessingResult(
+                        success=True,
+                        file_path=file_path,
+                        chunks_created=0,
+                        error_message=None,
+                        processing_time=time.time() - start_time
+                    )
+            
+            # Step 4: Extract metadata
+            metadata = self.pdf_processor.extract_metadata(file_path)
+            metadata['source_file'] = file_path
+            metadata['file_hash'] = file_hash
+            
+            # Step 5: Extract text (page-by-page)
+            page_data = self.pdf_processor.extract_text(file_path)
+            if page_data is None:
+                error_msg = "Text extraction failed"
+                self.logger.error(f"{error_msg}: {file_path}")
+                log_failed_file(file_path, error_msg, self.config)
+                return ProcessingResult(
+                    success=False,
+                    file_path=file_path,
+                    chunks_created=0,
+                    error_message=error_msg,
+                    processing_time=time.time() - start_time
+                )
+            
+            # Ensure ChromaDB collection is initialized before processing pages
+            if self.chromadb_manager.collection is None:
+                try:
+                    self.chromadb_manager.initialize_collection()
+                except Exception as e:
+                    error_msg = f"Cannot initialize ChromaDB collection: {e}"
+                    self.logger.error(f"{error_msg}: {file_path}")
+                    log_failed_file(file_path, error_msg, self.config)
+                    return ProcessingResult(
+                        success=False,
+                        file_path=file_path,
+                        chunks_created=0,
+                        error_message=error_msg,
+                        processing_time=time.time() - start_time
+                    )
+            
+            # Step 6: Process each page
+            total_chunks = 0
+            
+            for text_content, page_number in page_data:
+                try:
+                    # Create page-specific metadata with page_number
+                    page_metadata = {**metadata, "page_number": page_number}
+                    
+                    # Chunk the page text
+                    try:
+                        chunks = self.text_chunker.chunk_text(text_content, page_metadata)
+                        if not chunks:
+                            self.logger.warning(f"No chunks created for page {page_number} in {file_path}")
+                            continue
+                    except Exception as chunk_error:
+                        self.logger.warning(f"Error chunking page {page_number} in {file_path}: {chunk_error}")
+                        continue
+                    
+                    # Generate embeddings for chunks
+                    try:
+                        embeddings = self.embedding_generator.generate_embeddings(chunks)
+                        if not embeddings or len(embeddings) != len(chunks):
+                            self.logger.warning(f"Embedding generation failed for page {page_number} in {file_path}")
+                            continue
+                    except Exception as embed_error:
+                        self.logger.warning(f"Error generating embeddings for page {page_number} in {file_path}: {embed_error}")
+                        continue
+                    
+                    # Store chunks in ChromaDB
+                    try:
+                        success = self.chromadb_manager.add_documents(
+                            chunks, embeddings, file_hash, page_metadata
+                        )
+                        if not success:
+                            self.logger.warning(f"Failed to store chunks for page {page_number} in {file_path}")
+                            continue
+                        
+                        # Accumulate total chunks created
+                        total_chunks += len(chunks)
+                    except Exception as store_error:
+                        self.logger.warning(f"Error storing chunks for page {page_number} in {file_path}: {store_error}")
+                        continue
+                        
+                except Exception as page_error:
+                    # Log page-level error but continue with other pages
+                    self.logger.warning(f"Unexpected error processing page {page_number} in {file_path}: {page_error}")
+                    continue
+            
+            # Step 7: Save processing history
+            processing_time = time.time() - start_time
+            try:
+                add_processing_record(
+                    file_path,
+                    "success" if total_chunks > 0 else "failed",
+                    self.config,
+                    chunks_created=total_chunks,
+                    processing_time_seconds=processing_time
+                )
+            except Exception as history_error:
+                # Log but don't fail if history saving fails
+                self.logger.warning(f"Error saving processing history for {file_path}: {history_error}")
+            
+            # Step 8: Return result
+            if total_chunks > 0:
+                self.logger.info(f"Successfully processed {file_path}: {total_chunks} chunks created in {processing_time:.2f}s")
+                return ProcessingResult(
+                    success=True,
+                    file_path=file_path,
+                    chunks_created=total_chunks,
+                    error_message=None,
+                    processing_time=processing_time
+                )
+            else:
+                error_msg = "No chunks were created (all pages may have failed)"
+                self.logger.warning(f"{error_msg}: {file_path}")
+                log_failed_file(file_path, error_msg, self.config)
+                return ProcessingResult(
+                    success=False,
+                    file_path=file_path,
+                    chunks_created=0,
+                    error_message=error_msg,
+                    processing_time=processing_time
+                )
+                
+        except Exception as e:
+            # Fail-soft: catch all exceptions and return failure result
+            error_msg = f"Unexpected error processing file: {str(e)}"
+            self.logger.error(f"{error_msg}: {file_path}")
+            log_failed_file(file_path, error_msg, self.config)
+            return ProcessingResult(
+                success=False,
+                file_path=file_path,
+                chunks_created=0,
+                error_message=error_msg,
+                processing_time=time.time() - start_time
+            )
     
     def get_pending_files(self) -> List[str]:
         """
