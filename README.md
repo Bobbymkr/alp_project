@@ -2,6 +2,9 @@
 
 **Version:** 2.0.0  
 **Status:** Week 2 Complete - Security Hardening  
+
+> NOTE: This project follows the organization-wide "Project Execution Protocol" found at `../PROTOCOL.md`. Use the `alp_project/scripts/prepare_payload.py` and `alp_project/run_protocol.py` helpers to perform Privacy Shuttle preparation before requesting remote GPU runs.
+
 **Score:** 8.5/10 (Expert Reviewed)
 
 ## Overview
@@ -84,6 +87,13 @@ Information is everywhere, but wisdom is rare. People buy books and save researc
    ```
    
    You should see: `🎉 ALL WEEK 1 TESTS PASSED!`
+
+## Protocol Quickstart
+
+- Verify `.env` is safe: `python scripts/verify_no_env.py --project-root .`
+- Make a payload zip: `python scripts/prepare_payload.py --project-root . --output dist/payload.zip`
+- GPU mode requires explicit consent: `python run_protocol.py --mode GPU --confirm` or set `GPU_ALLOWED=1` in env
+- Follow the full `../PROTOCOL.md` for Phases 1-5.
 
 ## Usage
 
