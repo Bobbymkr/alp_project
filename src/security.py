@@ -4,6 +4,13 @@ Version: 2.0 (Week 2 - Security Hardening)
 Description: Password hashing, authentication, backup encryption, rate limiting
 Follows RULE 4: NO PLAIN TEXT PASSWORDS
 Week 2 Enhancements: Rate limiting, password strength validation, audit logging
+
+Day 7: Foundational Security Functions
+- hash_password: Hash passwords using bcrypt
+- verify_password: Verify passwords against hashes
+- derive_key: Derive encryption key from password
+- encrypt_data: Encrypt data using Fernet
+- decrypt_data: Decrypt data using Fernet
 """
 
 import bcrypt
@@ -13,11 +20,205 @@ import shutil
 import zipfile
 import re
 import time
+import hashlib
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 from cryptography.fernet import Fernet
 from datetime import datetime, timedelta
 from collections import defaultdict
+
+
+# ============================================================================
+# DAY 7: FOUNDATIONAL SECURITY FUNCTIONS
+# ============================================================================
+
+def hash_password(plain_password: str) -> str:
+    """
+    Hash a password using bcrypt.
+    
+    Day 7: Basic password hashing function.
+    Uses bcrypt with automatic salt generation for secure password storage.
+    
+    Args:
+        plain_password: Plain text password to hash
+        
+    Returns:
+        Hashed password as string (base64 encoded)
+        
+    Example:
+        >>> hashed = hash_password("mypassword")
+        >>> len(hashed) > 50  # bcrypt hashes are long
+        True
+    """
+    # Convert password to bytes
+    password_bytes = plain_password.encode('utf-8')
+    
+    # Generate salt and hash using bcrypt
+    # bcrypt.gensalt() automatically generates a secure random salt
+    salt = bcrypt.gensalt()
+    hashed_bytes = bcrypt.hashpw(password_bytes, salt)
+    
+    # Return as string (bcrypt hash is base64 encoded)
+    return hashed_bytes.decode('utf-8')
+
+
+def verify_password(plain_password: str, hashed: str) -> bool:
+    """
+    Verify a password against a hash.
+    
+    Day 7: Basic password verification function.
+    Uses bcrypt to securely verify passwords without storing plain text.
+    
+    Args:
+        plain_password: Plain text password to verify
+        hashed: Previously hashed password (from hash_password)
+        
+    Returns:
+        True if password matches, False otherwise
+        
+    Example:
+        >>> hashed = hash_password("mypassword")
+        >>> verify_password("mypassword", hashed)
+        True
+        >>> verify_password("wrongpassword", hashed)
+        False
+    """
+    try:
+        # Convert inputs to bytes
+        password_bytes = plain_password.encode('utf-8')
+        hashed_bytes = hashed.encode('utf-8')
+        
+        # Use bcrypt to verify password
+        # bcrypt.checkpw automatically handles salt extraction
+        return bcrypt.checkpw(password_bytes, hashed_bytes)
+    except Exception:
+        # If anything goes wrong, return False (fail-secure)
+        return False
+
+
+def derive_key(password: str) -> str:
+    """
+    Derive an encryption key from a password.
+    
+    Day 7: Key derivation function for backup encryption.
+    Uses SHA256 to create a deterministic key from the password.
+    This key will be used to encrypt backup files.
+    
+    Args:
+        password: Plain text password
+        
+    Returns:
+        SHA256 hash of the password as hexadecimal string (64 characters)
+        
+    Example:
+        >>> key = derive_key("mypassword")
+        >>> len(key) == 64  # SHA256 produces 64 hex characters
+        True
+        >>> key == derive_key("mypassword")  # Deterministic
+        True
+    """
+    # Use SHA256 to hash the password
+    # This creates a deterministic 256-bit key
+    key_hash = hashlib.sha256(password.encode('utf-8'))
+    return key_hash.hexdigest()
+
+
+def encrypt_data(data_bytes: bytes, password_key: str) -> bytes:
+    """
+    Encrypt data using Fernet symmetric encryption.
+    
+    Day 7: Data encryption function for backup protection.
+    Uses the derived key from derive_key() to create a Fernet cipher.
+    
+    Args:
+        data_bytes: Raw data to encrypt (bytes)
+        password_key: Key derived from password (from derive_key)
+        
+    Returns:
+        Encrypted data as bytes
+        
+    Example:
+        >>> key = derive_key("mypassword")
+        >>> data = b"secret data"
+        >>> encrypted = encrypt_data(data, key)
+        >>> encrypted != data  # Data is encrypted
+        True
+    """
+    # Fernet requires a URL-safe base64-encoded 32-byte key
+    # We need to convert the hex key to bytes and then to base64
+    import base64
+    
+    # Convert hex key to bytes (32 bytes for Fernet)
+    key_bytes = bytes.fromhex(password_key)
+    
+    # Fernet needs exactly 32 bytes, pad or truncate if needed
+    if len(key_bytes) > 32:
+        key_bytes = key_bytes[:32]
+    elif len(key_bytes) < 32:
+        # Pad with zeros if needed (shouldn't happen with SHA256)
+        key_bytes = key_bytes + b'\x00' * (32 - len(key_bytes))
+    
+    # Encode to URL-safe base64 (Fernet requirement)
+    fernet_key = base64.urlsafe_b64encode(key_bytes)
+    
+    # Create Fernet cipher and encrypt
+    fernet = Fernet(fernet_key)
+    encrypted = fernet.encrypt(data_bytes)
+    
+    return encrypted
+
+
+def decrypt_data(encrypted_bytes: bytes, password_key: str) -> bytes:
+    """
+    Decrypt data using Fernet symmetric encryption.
+    
+    Day 7: Data decryption function for backup restoration.
+    Uses the same key derivation as encrypt_data to decrypt.
+    
+    Args:
+        encrypted_bytes: Encrypted data (from encrypt_data)
+        password_key: Key derived from password (from derive_key)
+        
+    Returns:
+        Decrypted data as bytes
+        
+    Raises:
+        Exception: If decryption fails (wrong key or corrupted data)
+        
+    Example:
+        >>> key = derive_key("mypassword")
+        >>> data = b"secret data"
+        >>> encrypted = encrypt_data(data, key)
+        >>> decrypted = decrypt_data(encrypted, key)
+        >>> decrypted == data
+        True
+    """
+    # Fernet requires a URL-safe base64-encoded 32-byte key
+    import base64
+    
+    # Convert hex key to bytes (32 bytes for Fernet)
+    key_bytes = bytes.fromhex(password_key)
+    
+    # Fernet needs exactly 32 bytes, pad or truncate if needed
+    if len(key_bytes) > 32:
+        key_bytes = key_bytes[:32]
+    elif len(key_bytes) < 32:
+        # Pad with zeros if needed (shouldn't happen with SHA256)
+        key_bytes = key_bytes + b'\x00' * (32 - len(key_bytes))
+    
+    # Encode to URL-safe base64 (Fernet requirement)
+    fernet_key = base64.urlsafe_b64encode(key_bytes)
+    
+    # Create Fernet cipher and decrypt
+    fernet = Fernet(fernet_key)
+    decrypted = fernet.decrypt(encrypted_bytes)
+    
+    return decrypted
+
+
+# ============================================================================
+# WEEK 1+: ADVANCED SECURITY MANAGER CLASS
+# ============================================================================
 
 
 class SecurityManager:

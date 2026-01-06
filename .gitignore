@@ -44,6 +44,9 @@ data/backups/*.enc
 data/backups/*.key
 data/new_books/*.pdf
 
+# Day 7: Secret key file (password hash)
+.env
+
 # OS
 .DS_Store
 Thumbs.db

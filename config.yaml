@@ -1,15 +1,26 @@
 # ALP Configuration File
-# Version: 2.0 (Week 2 - Security Hardening)
+# Version: 3.0 (Week 3 - PDF Ingestion System)
 # Description: Centralized settings for the Autonomous Learning Partner
+
+# Day 7: Project Configuration Skeleton
+project:
+  name: "ALP"
+  version: "1.0"
 
 # System Settings
 system:
   project_name: "Autonomous Learning Partner"
-  version: "2.0.0"
+  version: "3.0.0"
   environment: "development"
 
 # Paths Configuration
 paths:
+  # Day 7: Basic paths (relative paths for portability)
+  data_folder: "./data"
+  chroma_db_path: "./data/chroma_db"
+  new_books_folder: "./data/new_books"
+  log_file: "./logs/alp.log"
+  # Additional paths (Week 2+)
   data_dir: "data"
   new_books_dir: "data/new_books"
   chroma_db_dir: "data/chroma_db"
@@ -23,9 +34,13 @@ logging:
   log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
   log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
   failed_processing_log: "logs/failed_processing.txt"
+  ingestion_history_file: "logs/ingestion_history.json"  # Week 3: Processing history
 
 # Security Settings
 security:
+  # Day 7: Secret key path
+  secret_key_path: "./.env"
+  # Week 1+ settings
   password_hash_file: "data/.password_hash"
   backup_encryption_enabled: true
   require_authentication: true
@@ -44,14 +59,20 @@ security:
   # Week 2: Audit Logging
   audit_log_file: "logs/security_audit.log"
 
+# Day 7: LLM Configuration
+llm:
+  model_name: "llama3"
+  temperature: 0.1
+  max_tokens: 1024
+
 # Model Configuration
 model:
-  # LLM Settings
+  # LLM Settings (for Week 5-6 generation, NOT Week 3)
   llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
   llm_temperature: 0.1  # Low temperature for factual responses
   llm_max_tokens: 512
   
-  # Embedding Model Settings
+  # Embedding Model Settings (for Week 3 ingestion)
   embedding_model_name: "sentence-transformers/all-MiniLM-L6-v2"
   embedding_device: "cuda"  # "cuda" for GPU, "cpu" for CPU
   
@@ -63,9 +84,11 @@ chromadb:
 
 # Text Processing Configuration
 text_processing:
-  chunk_size: 500  # Target tokens per chunk
-  chunk_overlap: 50  # Overlap between chunks
-  separators: ["\n\n", "\n", " ", ""]
+  chunk_size: 500  # CHARACTERS (not tokens) - approximately 125 tokens
+  chunk_overlap: 50  # CHARACTERS
+  separators: ["\n\n", "\n", ". ", " ", ""]
+  min_chunk_size: 100  # Minimum viable chunk (characters)
+  max_chunk_size: 1000  # Maximum chunk size (characters)
 
 # RAG (Retrieval-Augmented Generation) Settings
 rag:
@@ -86,6 +109,26 @@ backup:
   backup_frequency_days: 7
   max_backup_count: 5  # Keep last 5 backups
   compression_enabled: true
+
+# Ingestion Configuration (Week 3: PDF Ingestion System)
+ingestion:
+  # File Processing
+  supported_formats: [".pdf"]
+  max_file_size_mb: 100
+  skip_existing: true  # Skip already processed files (check by hash)
+  
+  # PDF Processing
+  pdf_extract_images: false  # Text only for now
+  pdf_extract_tables: false  # Future feature
+  
+  # Error Handling
+  max_retries: 2
+  retry_delay_seconds: 5
+  continue_on_error: true  # Fail-soft enabled (RULE 6)
+  
+  # Progress Tracking
+  show_progress_bar: true
+  log_progress_interval: 10  # Log every 10 files
 
 # Feature Flags
 features:

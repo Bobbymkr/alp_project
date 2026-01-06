@@ -94,6 +94,14 @@ from src.utils import (
     add_processing_record
 )
 
+# Audit module for consistency checking (Week 5)
+try:
+    from src.audit import verify_document as audit_verify_document
+    AUDIT_AVAILABLE = True
+except ImportError:
+    AUDIT_AVAILABLE = False
+    logging.warning("Audit module not available. Consistency checks will be skipped.")
+
 
 @dataclass
 class ProcessingResult:
@@ -1471,6 +1479,29 @@ class IngestionOrchestrator:
             except Exception as history_error:
                 # Log but don't fail if history saving fails
                 self.logger.warning(f"Error saving processing history for {file_path}: {history_error}")
+            
+            # Step 7.5: Run audit verification (Week 5 - Consistency Check)
+            if total_chunks > 0 and AUDIT_AVAILABLE:
+                try:
+                    self.logger.info(f"Running audit verification for {file_path}")
+                    audit_result = audit_verify_document(file_hash, self.config, self.logger)
+                    score = audit_result.get('score', 0)
+                    total_questions = audit_result.get('total_questions', 3)
+                    status = audit_result.get('status', 'ERROR')
+                    
+                    # Print audit score
+                    print(f"Audit Score: {score}/{total_questions}")
+                    if score < 2:
+                        print(f"WARNING: Low confidence ({status}) - document may need review")
+                    else:
+                        print(f"Audit Status: {status}")
+                    
+                    self.logger.info(f"Audit completed: {score}/{total_questions} - {status}")
+                except Exception as audit_error:
+                    # Fail-soft: Log audit error but don't crash ingestion
+                    error_msg = f"Audit verification failed: {str(audit_error)}"
+                    self.logger.warning(error_msg)
+                    # Continue processing - audit failure should not stop ingestion
             
             # Step 8: Return result
             if total_chunks > 0:
