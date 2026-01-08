@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 from src.utils import (
     load_config, 
-    setup_logging, 
+    setup_logging_advanced, 
     ensure_directories_exist,
     display_banner
 )
@@ -47,7 +47,7 @@ class ALPApplication:
             self.config = load_config()
             
             # Setup logging
-            self.logger = setup_logging(self.config)
+            self.logger = setup_logging_advanced(self.config)
             self.logger.info("=" * 60)
             self.logger.info("ALP Application Starting...")
             self.logger.info("=" * 60)
@@ -167,9 +167,7 @@ class ALPApplication:
         if choice == "0":
             return False
         elif choice == "1":
-            print("\n[Feature: Ingest New Books]")
-            print("This feature will be implemented in Week 3-4")
-            print("Status: Coming Soon")
+            self.ingest_books()
         elif choice == "2":
             print("\n[Feature: Chat with Knowledge Base]")
             print("This feature will be implemented in Week 5-6")
@@ -188,6 +186,89 @@ class ALPApplication:
             print("\n✗ Invalid choice. Please try again.")
         
         return True
+    
+    def ingest_books(self) -> None:
+        """Process PDFs from data/new_books directory."""
+        print("\n" + "=" * 60)
+        print("INGEST NEW BOOKS")
+        print("=" * 60)
+        
+        from src.utils import count_files_in_directory, calculate_file_hash
+        from src.ingest import IngestionOrchestrator
+        from src.audit import verify_document
+        
+        new_books_dir = self.config.get('paths', {}).get('new_books_dir', 'data/new_books')
+        
+        # Check for PDFs
+        pdf_count = count_files_in_directory(new_books_dir)
+        
+        if pdf_count == 0:
+            print(f"\n✗ No PDF files found in {new_books_dir}")
+            print("Please add PDF files to the directory and try again.")
+            return
+        
+        print(f"\nFound {pdf_count} PDF file(s) to process")
+        print("\nStarting ingestion pipeline...")
+        print("=" * 60)
+        
+        # Initialize orchestrator
+        orchestrator = IngestionOrchestrator(self.config, self.logger)
+        
+        # Get list of PDFs
+        pdf_files = []
+        for filename in os.listdir(new_books_dir):
+            if filename.lower().endswith('.pdf'):
+                pdf_files.append(os.path.join(new_books_dir, filename))
+        
+        # Process each PDF
+        success_count = 0
+        failure_count = 0
+        success_hashes = []
+        
+        for pdf_path in pdf_files:
+            print(f"\n📄 Processing: {os.path.basename(pdf_path)}")
+            print("-" * 60)
+            
+            try:
+                result = orchestrator.process_single_file(pdf_path)
+                
+                if result.success:
+                    print(f"✓ Success!")
+                    print(f"  - Chunks created: {result.chunks_created}")
+                    print(f"  - Processing time: {result.processing_time:.2f}s")
+                    success_count += 1
+                    
+                    # Store hash for audit
+                    try:
+                        file_hash = calculate_file_hash(pdf_path)
+                        success_hashes.append((file_hash, os.path.basename(pdf_path)))
+                    except Exception as e:
+                        self.logger.warning(f"Could not calculate hash for {pdf_path}: {e}")
+                else:
+                    print(f"✗ Failed: {result.error_message}")
+                    failure_count += 1
+                    
+            except Exception as e:
+                print(f"✗ Unexpected error: {e}")
+                self.logger.error(f"Unexpected error processing {pdf_path}: {e}")
+                failure_count += 1
+        
+        # Summary
+        print("\n" + "=" * 60)
+        print("INGESTION SUMMARY")
+        print("=" * 60)
+        print(f"Total files: {pdf_count}")
+        print(f"✓ Successful: {success_count}")
+        print(f"✗ Failed: {failure_count}")
+        print("=" * 60)
+        
+        # Show audit results if any files were processed successfully
+        if success_hashes:
+            print("\n📊 Audit scores are displayed above for each document")
+            print("   Check logs/audit_report.txt for detailed results")
+        
+        print("\n✓ Ingestion complete!")
+        input("\nPress Enter to continue...")
     
     def create_backup(self) -> None:
         """Create a backup of the database."""

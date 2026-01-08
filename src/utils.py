@@ -488,6 +488,67 @@ def add_processing_record(file_path: str, status: str, config: Dict[str, Any], *
     save_processing_history(history)
 
 
+def get_device_and_model():
+    """
+    Auto-detect device (CPU/GPU) and select appropriate model.
+    
+    Week 5: Flexible MVP Strategy
+    - Detects if CUDA (GPU) is available
+    - Selects appropriate model based on hardware:
+      * GPU: meta-llama/Meta-Llama-3-8B-Instruct (Fast, 8B parameters)
+      * CPU: TinyLlama/TinyLlama-1.1B-Chat-v1.0 (Slower, but works on laptop)
+    
+    This enables the system to work on both:
+    - College GPU servers (fast processing)
+    - Personal laptops (slower but functional)
+    
+    Returns:
+        Tuple[str, str]: (device, model_name)
+        - device: "cuda" or "cpu"
+        - model_name: Full HuggingFace model identifier
+        
+    Example:
+        >>> device, model = get_device_and_model()
+        >>> print(f"Using {model} on {device}")
+        Using TinyLlama/TinyLlama-1.1B-Chat-v1.0 on cpu
+    """
+    try:
+        import torch
+        
+        if torch.cuda.is_available():
+            device = "cuda"
+            model_name = "meta-llama/Meta-Llama-3-8B-Instruct"
+            logging.getLogger('ALP').info(f"GPU detected - Using {model_name}")
+            print(f"✓ GPU Detected - Using Device: {device}")
+            print(f"✓ Model: {model_name} (Fast Mode)")
+        else:
+            device = "cpu"
+            model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+            logging.getLogger('ALP').info(f"CPU mode - Using {model_name}")
+            print(f"✓ CPU Mode - Using Device: {device}")
+            print(f"✓ Model: {model_name} (Laptop-Friendly Mode)")
+            print(f"⚠ Note: CPU processing will be slower (3-5 minutes per document)")
+        
+        return device, model_name
+        
+    except ImportError:
+        # PyTorch not available - default to CPU with TinyLlama
+        device = "cpu"
+        model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+        logging.getLogger('ALP').warning("PyTorch not available - defaulting to CPU mode")
+        print(f"⚠ PyTorch not detected - Using Device: {device}")
+        print(f"✓ Model: {model_name}")
+        return device, model_name
+    except Exception as e:
+        # Any other error - fail-soft to CPU
+        device = "cpu"
+        model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+        logging.getLogger('ALP').error(f"Error detecting device: {e} - defaulting to CPU")
+        print(f"⚠ Error detecting GPU - Using Device: {device}")
+        print(f"✓ Model: {model_name}")
+        return device, model_name
+
+
 if __name__ == "__main__":
     # Test utilities
     print("Testing ALP Utilities...")
@@ -503,6 +564,11 @@ if __name__ == "__main__":
     test_filename = "../../../etc/passwd"
     sanitized = sanitize_filename(test_filename)
     print(f"✓ Sanitized '{test_filename}' to '{sanitized}'")
+    
+    # Test device detection
+    print("\nTesting device detection:")
+    device, model = get_device_and_model()
+    print(f"✓ Detected: {device} with {model}")
     
     # Test banner
     display_banner()

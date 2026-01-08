@@ -30,7 +30,7 @@ except ImportError:
     logging.warning("transformers not available. LLM functionality will not work.")
 
 # Import existing utilities
-from src.utils import format_timestamp
+from src.utils import format_timestamp, get_device_and_model
 
 
 class LLMManager:
@@ -50,6 +50,9 @@ class LLMManager:
         """
         Initialize LLM manager.
         
+        Week 5: Now uses flexible model selection based on hardware.
+        Auto-detects CPU/GPU and selects appropriate model.
+        
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
@@ -60,10 +63,18 @@ class LLMManager:
         self.tokenizer = None
         self.device = None
         
-        # Load from config
+        # Week 5: Auto-detect device and select appropriate model
+        detected_device, detected_model = get_device_and_model()
+        
+        # Override config with detected model (flexible strategy)
+        self.model_name = detected_model
+        self.detected_device = detected_device
+        
+        # Log the selection for transparency
+        self.logger.info(f"Week 5 Flexible Mode: Device={detected_device}, Model={detected_model}")
+        
+        # Load other settings from config
         model_config = config.get('model', {})
-        self.model_name = model_config.get('llm_model_name', 
-                                           'meta-llama/Meta-Llama-3-8B-Instruct')
         self.temperature = model_config.get('llm_temperature', 0.1)
         self.max_tokens = model_config.get('llm_max_tokens', 512)
     
