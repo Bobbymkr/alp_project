@@ -351,17 +351,10 @@ class TestSuite:
                 f"[PROCESSING] Initializing chat engine (device: {device}, timeout: {timeout}s)..."
             )
 
-            # Create chat engine with timeout
-            import signal
-
-            def timeout_handler(signum, frame):
-                raise TimeoutError("Chat operation timed out")
-
-            signal.signal(signal.SIGALRM, timeout_handler)
-            signal.alarm(timeout)  # Set timeout
+            # Create chat engine and run the question with a cross-platform timeout
+            import concurrent.futures
 
             try:
-                chat_engine = None
                 chat_engine = create_chat_engine(self.config, self.logger)
 
                 if not chat_engine:
@@ -374,12 +367,19 @@ class TestSuite:
                 test_question = "What is this document about?"
                 print(f"[PROCESSING] Asking question: '{test_question}'")
 
-                result = chat_engine.ask_question(test_question)
+                # Run the chat ask_question in a separate thread and wait with timeout
+                try:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                        future = executor.submit(chat_engine.ask_question, test_question)
+                        result = future.result(timeout=timeout)
+                except concurrent.futures.TimeoutError:
+                    print(f"[FAIL] Chat test timed out after {timeout} seconds")
+                    if self.logger:
+                        self.logger.error(f"Chat test TIMEOUT after {timeout}s")
+                    return False
 
-                signal.alarm(0)  # Cancel timeout
-
-                if not result["success"]:
-                    print(f"[FAIL] Chat failed: {result.get('answer', 'Unknown error')}")
+                if not result or not result.get("success", False):
+                    print(f"[FAIL] Chat failed: {result.get('answer', 'Unknown error') if result else 'No result returned'}")
                     return False
 
                 answer = result["answer"].lower()
@@ -401,7 +401,8 @@ class TestSuite:
                 if found_keyword and "do not know" not in answer:
                     print("[PASS] Answer contains relevant keywords")
                     print("[PASS] Chat Test: PASS")
-                    self.logger.info("Chat test PASSED (keywords found in answer)")
+                    if self.logger:
+                        self.logger.info("Chat test PASSED (keywords found in answer)")
                     return True
                 else:
                     print("[WARNING] Answer doesn't contain expected keywords")
@@ -480,13 +481,20 @@ class TestSuite:
             Formatted test report string
         """
         end_time = time.time()
-        total_time = end_time - self.start_time
+
+        # Handle case where start_time may not be set due to setup failures
+        if not self.start_time:
+            total_time_str = "unknown (start_time not set)"
+            total_time_val = None
+        else:
+            total_time_val = end_time - self.start_time
+            total_time_str = f"{total_time_val:.2f} seconds"
 
         report = f"""
 WEEK 8: ALP TEST SUITE REPORT
 =====================================
 Date: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-Total Time: {total_time:.2f} seconds
+Total Time: {total_time_str}
 
 TEST RESULTS:
 """
@@ -500,6 +508,10 @@ OVERALL: {"PASSED" if all_passed else "FAILED"}
 =====================================
 """
 
+        # Add a note if timing information is unavailable
+        if total_time_val is None:
+            report += "\nNOTE: start_time was not available; timing information is missing.\n"
+
         return report
 
     def cleanup_environment(self):
@@ -509,8 +521,20 @@ OVERALL: {"PASSED" if all_passed else "FAILED"}
             print("CLEANING UP TEST ENVIRONMENT")
             print(f"{'=' * 70}")
 
-            # Save test report
-            report = self.generate_report()
+            # Save test report (use a safe fallback if report generation fails)
+            try:
+                report = self.generate_report()
+            except Exception as e:
+                fallback = "PARTIAL TEST SUITE REPORT - report generation failed:\n"
+                fallback += f"  Error: {e}\n\n"
+                fallback += "TEST RESULTS (so far):\n"
+                for test_name, result in self.test_results:
+                    status_symbol = "[PASS]" if result == "PASS" else "[FAIL]"
+                    fallback += f"  {status_symbol} {test_name}: {result}\n"
+                fallback += "\nOVERALL: FAILED (report generation error)\n"
+                report = fallback
+                print("[WARNING] generate_report() failed; writing fallback report")
+
             os.makedirs("logs", exist_ok=True)
             with open("logs/test_suite_results.txt", "w", encoding="utf-8") as f:
                 f.write(report)
@@ -519,11 +543,13 @@ OVERALL: {"PASSED" if all_passed else "FAILED"}
             # Note: We preserve the test database for manual inspection
             # Production data preservation handled by backup approach
 
-            self.logger.info("Test cleanup completed")
+            if self.logger:
+                self.logger.info("Test cleanup completed")
 
         except Exception as e:
             print(f"[WARNING] Cleanup warning: {e}")
-            self.logger.warning(f"Cleanup issue: {e}")
+            if self.logger:
+                self.logger.warning(f"Cleanup issue: {e}")
 
 
 def main():

@@ -170,7 +170,7 @@ class ChatEngine:
                 path=self.persist_directory,
                 settings=Settings(
                     anonymized_telemetry=False,
-                    allow_reset=False
+                    allow_reset=True
                 )
             )
             
