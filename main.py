@@ -169,9 +169,7 @@ class ALPApplication:
         elif choice == "1":
             self.ingest_books()
         elif choice == "2":
-            print("\n[Feature: Chat with Knowledge Base]")
-            print("This feature will be implemented in Week 5-6")
-            print("Status: Coming Soon")
+            self.chat_with_knowledge_base()
         elif choice == "3":
             print("\n[Feature: Consistency Check]")
             print("This feature will be implemented in Week 7-8")
@@ -313,6 +311,88 @@ class ALPApplication:
         print(f"Backups Available: {count_files_in_directory(backups_dir, '.enc')}")
         print(f"\nVersion: {self.config.get('system', {}).get('version', '1.0.0')}")
         print(f"Environment: {self.config.get('system', {}).get('environment', 'development')}")
+    
+    def chat_with_knowledge_base(self) -> None:
+        """Interactive chat with the knowledge base using RAG."""
+        print("\n" + "=" * 60)
+        print("CHAT WITH KNOWLEDGE BASE")
+        print("=" * 60)
+        
+        from src.chat import create_chat_engine
+        
+        # Check if database exists
+        chroma_db_dir = self.config.get('paths', {}).get('chroma_db_dir', 'data/chroma_db')
+        
+        if not os.path.exists(chroma_db_dir):
+            print("\n✗ No knowledge base found!")
+            print("Please ingest documents first (Option 1: Ingest New Books)")
+            input("\nPress Enter to continue...")
+            return
+        
+        print("\n⏳ Initializing chat engine...")
+        print("This may take a few minutes on first run (downloading model)...")
+        print()
+        
+        # Create chat engine
+        chat_engine = create_chat_engine(self.config, self.logger)
+        
+        if not chat_engine:
+            print("\n✗ Failed to initialize chat engine")
+            print("Check logs for details")
+            input("\nPress Enter to continue...")
+            return
+        
+        # Interactive chat loop
+        print("\n" + "=" * 60)
+        print("Chat is ready! Ask questions about your documents.")
+        print("Commands:")
+        print("  - Type your question and press Enter")
+        print("  - Type 'exit' or 'quit' to return to main menu")
+        print("  - Type 'help' for tips")
+        print("=" * 60)
+        
+        while True:
+            try:
+                # Get user question
+                print()
+                question = input("You: ").strip()
+                
+                # Handle commands
+                if not question:
+                    continue
+                
+                if question.lower() in ['exit', 'quit', 'q']:
+                    print("\n✓ Returning to main menu...")
+                    break
+                
+                if question.lower() == 'help':
+                    print("\nTIPS FOR BETTER ANSWERS:")
+                    print("  - Ask specific questions about your documents")
+                    print("  - Be clear and concise")
+                    print("  - The system only answers from ingested documents")
+                    print("  - If answer not found, try rephrasing your question")
+                    continue
+                
+                # Ask question
+                print("\nALP: ", end="", flush=True)
+                result = chat_engine.ask_question(question)
+                
+                # Display formatted response
+                if result['success']:
+                    print()
+                    print(chat_engine.format_response(result))
+                else:
+                    print(f"\n✗ Error: {result['answer']}")
+                
+            except KeyboardInterrupt:
+                print("\n\n✓ Chat interrupted. Returning to main menu...")
+                break
+            except Exception as e:
+                print(f"\n✗ Error: {e}")
+                self.logger.error(f"Error in chat loop: {e}")
+        
+        print()
+        input("Press Enter to continue...")
     
     def display_settings(self) -> None:
         """Display current settings."""

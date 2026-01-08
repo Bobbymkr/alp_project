@@ -143,16 +143,28 @@ class IngestionReport:
 
 class PDFProcessor:
     """
-    Handles PDF text extraction using PyMuPDF.
+    Extracts text and information from PDF files.
     
-    Implements fail-soft error handling.
-    Reuses existing utilities from src.utils.
+    This class reads PDF files and pulls out the text content so we can
+    learn from it. Think of it as a "PDF reader" that converts book pages
+    into text that the computer can understand.
     
-    This class is responsible for:
-    - Validating PDF files
-    - Extracting text content
-    - Extracting metadata (title, author, page count)
-    - Handling corrupted/encrypted PDFs gracefully
+    It handles problems gracefully (fail-soft):
+    - If one page fails, it continues with other pages
+    - If a PDF is corrupted, it logs the error and moves on
+    - If a PDF is password-protected, it skips it
+    
+    Responsibilities:
+    - Check if PDF files are valid before processing
+    - Extract text from each page
+    - Get metadata (title, author, page count)
+    - Handle errors without crashing the system
+    
+    Example:
+        >>> processor = PDFProcessor(config, logger)
+        >>> text_pages = processor.extract_text("book.pdf")
+        >>> if text_pages:
+        ...     print(f"Extracted {len(text_pages)} pages")
     """
     
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
@@ -458,18 +470,31 @@ class PDFProcessor:
 
 class TextChunker:
     """
-    Splits text into semantically meaningful chunks.
+    Breaks long text into smaller, manageable pieces (chunks).
     
-    Uses LangChain RecursiveCharacterTextSplitter.
+    Why do we need this? AI models can only process limited amounts of text
+    at once. A 300-page book is too large, so we split it into smaller chunks
+    (like paragraphs or sections) that the AI can handle.
     
-    IMPORTANT: chunk_size is in CHARACTERS, not tokens.
-    Approximation: 500 characters ≈ 125 tokens.
+    The chunker is smart:
+    - It tries to split at natural boundaries (paragraphs, sentences)
+    - It keeps related information together
+    - Each chunk is about 500 characters (roughly 1-2 paragraphs)
+    - Chunks overlap slightly to maintain context
     
-    This class is responsible for:
-    - Splitting text into optimal chunks
-    - Preserving semantic boundaries
-    - Attaching metadata to chunks
-    - Validating chunk quality
+    IMPORTANT: chunk_size is in CHARACTERS, not words or tokens.
+    - 500 characters ≈ 125 tokens ≈ 1-2 paragraphs
+    
+    Responsibilities:
+    - Split text into optimal-sized chunks
+    - Preserve meaning (don't split mid-sentence)
+    - Attach metadata (source file, page number) to each chunk
+    - Validate chunk quality
+    
+    Example:
+        >>> chunker = TextChunker(config, logger)
+        >>> chunks = chunker.chunk_text(long_text, metadata)
+        >>> print(f"Created {len(chunks)} chunks")
     """
     
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
@@ -626,18 +651,36 @@ class TextChunker:
 
 class EmbeddingGenerator:
     """
-    Generates embeddings using HuggingFace sentence-transformers.
+    Converts text chunks into mathematical representations (vectors).
     
-    Model: sentence-transformers/all-MiniLM-L6-v2
-    (NOT Llama3 - that's for Week 5-6 generation!)
+    Why do we need this? Computers can't understand text directly. We need
+    to convert text into numbers (vectors) so the computer can:
+    - Compare similarity between texts
+    - Search for relevant information quickly
+    - Store knowledge efficiently
     
-    Supports both CPU and GPU execution.
+    Think of it like creating a "fingerprint" for each piece of text.
+    Similar texts have similar fingerprints.
     
-    This class is responsible for:
-    - Loading embedding model (lazy initialization)
-    - Generating vector embeddings for text chunks
-    - Batch processing for efficiency
-    - GPU/CPU fallback on errors
+    Model used: sentence-transformers/all-MiniLM-L6-v2
+    - This is different from the chat model (TinyLlama/Llama3)
+    - This model is specifically for creating embeddings
+    - It's fast and works well for search
+    
+    Supports both CPU and GPU:
+    - GPU: Fast processing (seconds)
+    - CPU: Slower but works on any computer (minutes)
+    
+    Responsibilities:
+    - Load the embedding model when needed
+    - Convert text chunks into vectors (embeddings)
+    - Process multiple chunks efficiently (batching)
+    - Handle errors gracefully (GPU fallback to CPU)
+    
+    Example:
+        >>> generator = EmbeddingGenerator(config, logger)
+        >>> embeddings = generator.generate_embeddings(chunks)
+        >>> print(f"Generated {len(embeddings)} embeddings")
     """
     
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
@@ -890,18 +933,37 @@ class EmbeddingGenerator:
 
 class ChromaDBManager:
     """
-    Handles all ChromaDB operations.
+    Manages the knowledge database where we store learned information.
     
-    Manages collections, persistence, and querying.
-    Uses existing config['chromadb'] settings.
+    ChromaDB is like a smart library that stores:
+    - Text chunks from your books
+    - Vector embeddings (mathematical representations)
+    - Metadata (which book, which page)
     
-    This class is responsible for:
-    - Initializing ChromaDB collection
-    - Adding documents with embeddings
-    - Duplicate detection via file hash
-    - Metadata indexing
-    - Collection statistics
-    - Backup integration
+    Why ChromaDB? It's designed for AI applications:
+    - Fast similarity search (find relevant information quickly)
+    - Persistent storage (data saved to disk)
+    - Efficient for large amounts of text
+    
+    Think of it as a librarian that:
+    - Organizes all your book knowledge
+    - Finds relevant information when you ask questions
+    - Remembers where each piece of information came from
+    
+    Responsibilities:
+    - Set up the database collection
+    - Store text chunks with their embeddings
+    - Detect duplicate files (don't process same book twice)
+    - Track metadata (source file, page numbers)
+    - Provide statistics (how many documents stored)
+    - Support backup operations
+    
+    Example:
+        >>> manager = ChromaDBManager(config, logger)
+        >>> manager.initialize_collection()
+        >>> manager.add_documents(chunks, embeddings, file_hash, metadata)
+        >>> stats = manager.get_collection_stats()
+        >>> print(f"Database contains {stats['document_count']} documents")
     """
     
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
@@ -1262,17 +1324,40 @@ class ChromaDBManager:
 
 class IngestionOrchestrator:
     """
-    Main orchestrator for the ingestion pipeline.
+    The conductor that coordinates the entire book learning process.
     
-    Coordinates all components and implements fail-soft logic.
-    Integrates with existing utilities and patterns.
+    This is the "boss" class that manages all the workers:
+    - PDFProcessor (reads PDFs)
+    - TextChunker (splits text)
+    - EmbeddingGenerator (creates vectors)
+    - ChromaDBManager (stores knowledge)
     
-    This class is responsible for:
-    - Directory scanning and file discovery
-    - Coordinating the entire pipeline
-    - Error isolation (fail-soft)
-    - Progress tracking with tqdm
-    - Comprehensive reporting
+    Think of it like a factory assembly line:
+    1. PDF comes in
+    2. Text is extracted
+    3. Text is split into chunks
+    4. Chunks are converted to embeddings
+    5. Everything is stored in the database
+    
+    Implements fail-soft policy:
+    - If one PDF fails, others continue processing
+    - Errors are logged but don't crash the system
+    - Progress is tracked and reported
+    - Statistics are collected
+    
+    Responsibilities:
+    - Scan directories for PDF files
+    - Coordinate all processing steps
+    - Handle errors gracefully (fail-soft)
+    - Show progress to the user
+    - Generate comprehensive reports
+    - Update processing history
+    
+    Example:
+        >>> orchestrator = IngestionOrchestrator(config, logger)
+        >>> result = orchestrator.process_single_file("book.pdf")
+        >>> if result.success:
+        ...     print(f"Created {result.chunks_created} chunks")
     """
     
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):

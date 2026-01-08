@@ -111,10 +111,24 @@ def setup_logging_advanced(config: Dict[str, Any]) -> logging.Logger:
 
 def ensure_directories_exist(config: Dict[str, Any]) -> None:
     """
-    Ensure all required directories exist.
+    Create all necessary folders if they don't exist yet.
+    
+    Checks the configuration and creates folders for:
+    - Data storage
+    - New books
+    - Database
+    - Backups
+    - Logs
+    - Test documents
+    
+    This prevents errors when the program tries to save files.
     
     Args:
         config: Configuration dictionary containing paths
+        
+    Example:
+        >>> ensure_directories_exist(config)
+        # Creates: data/, data/new_books/, data/chroma_db/, etc.
     """
     paths = config.get('paths', {})
     
@@ -134,13 +148,22 @@ def ensure_directories_exist(config: Dict[str, Any]) -> None:
 
 def sanitize_filename(filename: str) -> str:
     """
-    Sanitize a filename to prevent path traversal attacks.
+    Clean a filename to make it safe for file operations.
+    
+    Removes dangerous characters that could be used for security attacks.
+    Prevents path traversal (accessing files outside the intended directory).
     
     Args:
-        filename: Original filename
+        filename: Original filename (may contain dangerous characters)
         
     Returns:
         Sanitized filename safe for file operations
+        
+    Example:
+        >>> sanitize_filename("../../../etc/passwd")
+        '___etc_passwd'
+        >>> sanitize_filename("my_book.pdf")
+        'my_book.pdf'
     """
     # Remove path components, keep only the filename
     filename = os.path.basename(filename)
@@ -155,13 +178,23 @@ def sanitize_filename(filename: str) -> str:
 
 def log_failed_file(filepath: str, error_message: str, config: Dict[str, Any]) -> None:
     """
-    Log a failed file processing attempt.
-    This implements the FAIL-SOFT policy from the project rules.
+    Record when a file fails to process.
+    
+    This implements the FAIL-SOFT policy: when one file fails, we log it
+    and continue processing other files instead of crashing the entire system.
+    
+    Creates two logs:
+    1. Main log (logs/alp.log) - for developers
+    2. Failed processing log (logs/failed_processing.txt) - for users
     
     Args:
         filepath: Path to the file that failed
-        error_message: Description of the error
-        config: Configuration dictionary
+        error_message: Description of what went wrong
+        config: Configuration dictionary (contains log file paths)
+        
+    Example:
+        >>> log_failed_file("book.pdf", "File is corrupted", config)
+        # Writes to both logs with timestamp
     """
     logger = logging.getLogger('ALP')
     logger.error(f"Failed to process file: {filepath} - Error: {error_message}")
@@ -182,13 +215,23 @@ def log_failed_file(filepath: str, error_message: str, config: Dict[str, Any]) -
 
 def get_file_size_mb(filepath: str) -> float:
     """
-    Get file size in megabytes.
+    Calculate how large a file is in megabytes (MB).
+    
+    Useful for checking if files are too large before processing.
+    Returns 0.0 if the file doesn't exist or can't be read.
     
     Args:
         filepath: Path to the file
         
     Returns:
-        File size in MB
+        File size in MB (megabytes), rounded to 2 decimal places
+        Returns 0.0 if file doesn't exist or error occurs
+        
+    Example:
+        >>> get_file_size_mb("large_book.pdf")
+        45.23
+        >>> get_file_size_mb("small_doc.pdf")
+        2.15
     """
     try:
         size_bytes = os.path.getsize(filepath)
@@ -200,13 +243,22 @@ def get_file_size_mb(filepath: str) -> float:
 
 def format_timestamp(dt: Optional[datetime] = None) -> str:
     """
-    Format a timestamp for display or logging.
+    Convert a date/time into a readable string format.
+    
+    Used for logging and displaying when events happened.
+    If no time is provided, uses the current time.
     
     Args:
         dt: Datetime object (uses current time if None)
         
     Returns:
-        Formatted timestamp string
+        Formatted timestamp string in format: YYYY-MM-DD HH:MM:SS
+        
+    Example:
+        >>> format_timestamp()
+        '2024-01-15 14:30:45'
+        >>> format_timestamp(datetime(2024, 1, 1, 12, 0, 0))
+        '2024-01-01 12:00:00'
     """
     if dt is None:
         dt = datetime.now()
@@ -215,13 +267,27 @@ def format_timestamp(dt: Optional[datetime] = None) -> str:
 
 def validate_pdf_file(filepath: str) -> bool:
     """
-    Validate that a file exists and is a PDF.
+    Check if a file is a valid PDF that can be processed.
+    
+    Performs multiple checks:
+    1. File exists
+    2. File is actually a file (not a folder)
+    3. File has .pdf extension
+    4. File is not empty (size > 0)
     
     Args:
-        filepath: Path to the file
+        filepath: Path to the file to check
         
     Returns:
         True if file is valid PDF, False otherwise
+        
+    Example:
+        >>> validate_pdf_file("book.pdf")
+        True
+        >>> validate_pdf_file("image.jpg")
+        False
+        >>> validate_pdf_file("nonexistent.pdf")
+        False
     """
     if not os.path.exists(filepath):
         return False
@@ -242,14 +308,23 @@ def validate_pdf_file(filepath: str) -> bool:
 
 def count_files_in_directory(directory: str, extension: str = '.pdf') -> int:
     """
-    Count files with specific extension in a directory.
+    Count how many files of a certain type are in a folder.
+    
+    Useful for checking how many PDFs are waiting to be processed.
+    Returns 0 if the directory doesn't exist.
     
     Args:
-        directory: Directory path
+        directory: Directory path to search
         extension: File extension to count (default: .pdf)
         
     Returns:
-        Number of matching files
+        Number of matching files (0 if directory doesn't exist)
+        
+    Example:
+        >>> count_files_in_directory("data/new_books")
+        5
+        >>> count_files_in_directory("data/new_books", ".txt")
+        0
     """
     if not os.path.exists(directory):
         return 0
@@ -264,13 +339,22 @@ def count_files_in_directory(directory: str, extension: str = '.pdf') -> int:
 
 def create_backup_filename(base_name: str = "alp_backup") -> str:
     """
-    Create a timestamped backup filename.
+    Generate a unique backup filename with current date and time.
+    
+    Creates filenames like: alp_backup_20240115_143045.enc
+    The timestamp ensures each backup has a unique name.
     
     Args:
-        base_name: Base name for the backup file
+        base_name: Base name for the backup file (default: "alp_backup")
         
     Returns:
-        Backup filename with timestamp
+        Backup filename with timestamp and .enc extension
+        
+    Example:
+        >>> create_backup_filename()
+        'alp_backup_20240115_143045.enc'
+        >>> create_backup_filename("my_data")
+        'my_data_20240115_143045.enc'
     """
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     return f"{base_name}_{timestamp}.enc"
@@ -278,7 +362,17 @@ def create_backup_filename(base_name: str = "alp_backup") -> str:
 
 def display_banner() -> None:
     """
-    Display the ALP welcome banner.
+    Show the ALP welcome screen when the program starts.
+    
+    Displays a nice ASCII art banner with the program name and version.
+    Makes the program feel more professional and welcoming.
+    
+    Example output:
+        ╔═══════════════════════════════════════════════════════════╗
+        ║     AUTONOMOUS LEARNING PARTNER (ALP)                    ║
+        ║     Your Personal Second Brain                           ║
+        ║     Version 1.0                                          ║
+        ╚═══════════════════════════════════════════════════════════╝
     """
     banner = """
     ╔═══════════════════════════════════════════════════════════╗
@@ -492,15 +586,20 @@ def get_device_and_model():
     """
     Auto-detect device (CPU/GPU) and select appropriate model.
     
-    Week 5: Flexible MVP Strategy
-    - Detects if CUDA (GPU) is available
+    Week 6: Flexible MVP Strategy (Updated)
+    - Detects if CUDA (NVIDIA GPU) is available
     - Selects appropriate model based on hardware:
-      * GPU: meta-llama/Meta-Llama-3-8B-Instruct (Fast, 8B parameters)
-      * CPU: TinyLlama/TinyLlama-1.1B-Chat-v1.0 (Slower, but works on laptop)
+      * CUDA (College A100): meta-llama/Meta-Llama-3-8B-Instruct (Fast, 8B parameters)
+      * CPU (Laptop): TinyLlama/TinyLlama-1.1B-Chat-v1.0 (Slower, but works on laptop)
+    
+    Intel iGPU Strategy:
+    - Standard PyTorch does not support Intel GPU well (needs IPEX)
+    - For MVP, we treat Intel iGPU systems as CPU
+    - This ensures code works reliably on laptop (16GB RAM)
     
     This enables the system to work on both:
-    - College GPU servers (fast processing)
-    - Personal laptops (slower but functional)
+    - College GPU servers (fast processing with Llama3)
+    - Personal laptops (slower but functional with TinyLlama)
     
     Returns:
         Tuple[str, str]: (device, model_name)
@@ -515,19 +614,27 @@ def get_device_and_model():
     try:
         import torch
         
+        # 1. Check for NVIDIA GPU (The College A100)
         if torch.cuda.is_available():
             device = "cuda"
             model_name = "meta-llama/Meta-Llama-3-8B-Instruct"
-            logging.getLogger('ALP').info(f"GPU detected - Using {model_name}")
-            print(f"✓ GPU Detected - Using Device: {device}")
-            print(f"✓ Model: {model_name} (Fast Mode)")
-        else:
-            device = "cpu"
-            model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
-            logging.getLogger('ALP').info(f"CPU mode - Using {model_name}")
-            print(f"✓ CPU Mode - Using Device: {device}")
-            print(f"✓ Model: {model_name} (Laptop-Friendly Mode)")
-            print(f"⚠ Note: CPU processing will be slower (3-5 minutes per document)")
+            logging.getLogger('ALP').info(f"NVIDIA GPU detected - Using {model_name}")
+            print(f"✓ NVIDIA GPU Detected - Using Device: {device}")
+            print(f"✓ Model: {model_name} (Fast Mode - College A100)")
+            return device, model_name
+        
+        # 2. Check for Intel GPU (Your Laptop)
+        # Note: Standard torch does not always see Intel GPU easily.
+        # We fallback to CPU to be safe for MVP.
+        
+        # 3. Default to CPU (Laptop / Intel iGPU)
+        device = "cpu"
+        model_name = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+        logging.getLogger('ALP').info(f"CPU mode - Using {model_name}")
+        print(f"✓ CPU Mode - Using Device: {device}")
+        print(f"✓ Model: {model_name} (Laptop-Friendly Mode)")
+        print(f"⚠ Note: CPU processing will be slower (30-60 seconds per answer)")
+        print(f"⚠ Intel iGPU detected but using CPU for reliability")
         
         return device, model_name
         

@@ -1,327 +1,306 @@
-# Autonomous Learning Partner (ALP)
+# ALP: Autonomous Learning Partner
 
-**Version:** 2.0.0  
-**Status:** Week 2 Complete - Security Hardening  
+**Version:** 1.0 MVP  
+**Description:** A private AI assistant that learns from your PDF books.
 
-> NOTE: This project follows the organization-wide "Project Execution Protocol" found at `../PROTOCOL.md`. Use the `alp_project/scripts/prepare_payload.py` and `alp_project/run_protocol.py` helpers to perform Privacy Shuttle preparation before requesting remote GPU runs.
+---
 
-**Score:** 8.5/10 (Expert Reviewed)
+## What is ALP?
 
-## Overview
+ALP is your personal AI teacher. You give it PDF books to read. Then you can ask it questions. It answers using only the books you gave it.
 
-The Autonomous Learning Partner (ALP) is a private, offline AI assistant that acts as your "Second Brain." Unlike generic AI assistants, ALP learns exclusively from the books and documents you provide, becoming an expert in exactly what YOU care about.
+**Key Features:**
+- **Private:** Everything stays on your computer. No internet needed.
+- **Smart:** Answers questions from your books only.
+- **Safe:** Password protected. Your data is encrypted.
+- **Honest:** If it doesn't know, it says "I don't know."
 
-## Project Vision
+---
 
-Information is everywhere, but wisdom is rare. People buy books and save research papers but never have time to read them all. ALP solves this by acting as a "Digital Student" that continuously masters the curriculum you design, reducing cognitive load and synthesizing high-quality answers from your personal library.
+## How to Install
 
-## Key Features
+### What You Need
 
-- **Privacy First:** All data stays on your machine - completely offline
-- **High Precision:** Answers based ONLY on your approved sources
-- **Smart Citations:** Every answer includes source references (book, page)
-- **Secure:** Password-protected with encrypted backups
-- **Fail-Soft:** Robust error handling - one bad file won't crash the system
+1. **Python 3.10** (or newer)
+2. **8GB RAM** (minimum)
+3. **Windows, Mac, or Linux**
 
-## Current Status: Week 2 Complete ✓
+### Installation Steps
 
-### Implemented Features (Week 1-2)
+**Step 1: Create a Virtual Environment**
 
-**Foundation (Week 1):**
-- ✅ Virtual environment setup
-- ✅ Complete folder structure
-- ✅ Configuration system (config.yaml)
-- ✅ Security module with bcrypt password hashing
-- ✅ Encrypted backup system
-- ✅ Logging system (file + console)
-- ✅ User authentication
-- ✅ Main application entry point
+Open your terminal or command prompt. Go to the project folder:
 
-**Security Hardening (Week 2):**
-- ✅ Rate limiting and lockout protection
-- ✅ Password strength validation
-- ✅ Audit logging system
-- ✅ File permission validation
-- ✅ Performance baseline measurement
-- ✅ Comprehensive test suite (100% pass rate)
+```bash
+cd alp_project
+```
 
-### Coming Soon
+Create a virtual environment:
 
-- 📅 **Week 3-4:** PDF ingestion and ChromaDB integration
-- 📅 **Week 5-6:** RAG (Retrieval-Augmented Generation) chat interface
-- 📅 **Week 7-8:** Consistency check and testing suite
-- 📅 **Week 9-10:** Documentation and polish
-- 📅 **Week 11-12:** Optimization and final delivery
+```bash
+python -m venv venv
+```
 
-## Installation
+**Step 2: Activate the Virtual Environment**
 
-### Prerequisites
+**On Windows:**
+```bash
+venv\Scripts\activate
+```
 
-- Python 3.8 or higher
-- NVIDIA GPU with CUDA support (recommended for production)
-- 8GB+ RAM
-- Windows/Linux/macOS
+**On Mac/Linux:**
+```bash
+source venv/bin/activate
+```
 
-### Setup Instructions
+You should see `(venv)` at the start of your command line.
 
-1. **Clone or navigate to the project:**
-   ```bash
-   cd alp_project
-   ```
+**Step 3: Install Tools**
 
-2. **Activate the virtual environment:**
-   
-   **Windows (PowerShell):**
-   ```powershell
-   .\venv\Scripts\Activate.ps1
-   ```
-   
-   **Linux/macOS:**
-   ```bash
-   source venv/bin/activate
-   ```
+Install all required tools:
 
-3. **Verify installation:**
-   ```bash
-   python test_week1.py
-   ```
-   
-   You should see: `🎉 ALL WEEK 1 TESTS PASSED!`
+```bash
+pip install -r requirements.txt
+```
 
-## Protocol Quickstart
+This will take a few minutes. Wait for it to finish.
 
-- Verify `.env` is safe: `python scripts/verify_no_env.py --project-root .`
-- Make a payload zip: `python scripts/prepare_payload.py --project-root . --output dist/payload.zip`
-- GPU mode requires explicit consent: `python run_protocol.py --mode GPU --confirm` or set `GPU_ALLOWED=1` in env
-- Follow the full `../PROTOCOL.md` for Phases 1-5.
+**Step 4: Verify Installation**
 
-## Usage
+Test that everything works:
 
-### First Run
+```bash
+python main.py
+```
 
-1. **Start the application:**
-   ```bash
-   python main.py
-   ```
+If you see the ALP welcome screen, installation is complete!
 
-2. **Set your master password:**
-   - Minimum 8 characters
-   - This password protects your entire system
-   - **IMPORTANT:** Keep it safe - it cannot be recovered if lost
+---
 
-3. **Explore the menu:**
-   - View statistics
-   - Create backups
-   - Check settings
+## How to Run
 
-### Subsequent Runs
+### First Time Setup
 
-1. **Start the application:**
-   ```bash
-   python main.py
-   ```
+**Step 1: Start ALP**
 
-2. **Enter your master password**
+```bash
+python main.py
+```
 
-3. **Use the menu system** to access features
+**Step 2: Create Your Password**
+
+The first time you run ALP, it will ask you to create a master password.
+
+- Use at least 8 characters
+- Remember this password! You cannot recover it if you forget.
+- This password protects all your data.
+
+**Step 3: Choose What to Do**
+
+You will see a menu with options:
+
+```
+1. Ingest New Books (Process PDFs)
+2. Chat with Knowledge Base
+3. Run Consistency Check
+4. Create Backup
+5. View Statistics
+6. Settings
+0. Exit
+```
+
+### Adding Books (Ingesting PDFs)
+
+**Step 1: Put PDF Files in the Folder**
+
+Copy your PDF books to this folder:
+```
+alp_project/data/new_books/
+```
+
+**Step 2: Run ALP**
+
+```bash
+python main.py
+```
+
+**Step 3: Enter Your Password**
+
+**Step 4: Select "1. Ingest New Books"**
+
+ALP will read all PDF files and learn from them. This takes time:
+- Small book (100 pages): 2-5 minutes
+- Large book (500 pages): 10-20 minutes
+
+Wait until it says "Ingestion complete!"
+
+### Asking Questions (Chat)
+
+**Step 1: Run ALP**
+
+```bash
+python main.py
+```
+
+**Step 2: Enter Your Password**
+
+**Step 3: Select "2. Chat with Knowledge Base"**
+
+**Step 4: Ask Questions**
+
+Type your question and press Enter. For example:
+- "What is the main idea of chapter 3?"
+- "Explain the concept of machine learning"
+- "What does the author say about climate change?"
+
+ALP will answer using only the books you gave it.
+
+**Step 5: Exit Chat**
+
+Type `exit` or `quit` to return to the main menu.
+
+---
+
+## Note on Speed
+
+ALP works on two types of computers:
+
+### On a Laptop (CPU Mode)
+- **Model Used:** TinyLlama (small, 1.1B parameters)
+- **Speed:** Slow (30-60 seconds per answer)
+- **Why Slow:** Your laptop CPU is not designed for AI
+- **Is it Normal:** Yes! This is expected on laptops.
+
+### On a Server with GPU (CUDA Mode)
+- **Model Used:** Llama 3 (large, 8B parameters)
+- **Speed:** Fast (5-10 seconds per answer)
+- **Why Fast:** GPU is designed for AI calculations
+- **Where:** College servers, cloud computers with NVIDIA GPUs
+
+**Important:** If ALP is slow on your laptop, this is normal. It still works correctly, just slower.
+
+---
+
+## Common Problems
+
+See `USER_GUIDE.md` for detailed troubleshooting.
+
+**Quick Fixes:**
+
+1. **"Access Denied" Error**
+   - You entered the wrong password
+   - Try again carefully
+
+2. **"AI is Very Slow"**
+   - You are on a laptop (CPU mode)
+   - This is normal. Wait 30-60 seconds.
+
+3. **"I Don't Know" to Everything**
+   - You didn't add books yet
+   - Run "Ingest New Books" first
+
+4. **"Module Not Found" Error**
+   - Virtual environment not activated
+   - Run: `venv\Scripts\activate` (Windows) or `source venv/bin/activate` (Mac/Linux)
+
+---
 
 ## Project Structure
 
 ```
 alp_project/
-├── config.yaml              # Centralized configuration
-├── main.py                  # Application entry point
-├── requirements.txt         # Python dependencies
-├── test_week1.py           # Week 1 test suite
-├── src/
-│   ├── __init__.py
-│   ├── security.py         # Password hashing, encryption, backups
-│   └── utils.py            # Logging, file operations, helpers
+├── main.py                  # Start here
+├── config.yaml              # Settings
+├── requirements.txt         # Required tools
+├── README.md               # This file
+├── USER_GUIDE.md           # Troubleshooting guide
+├── src/                    # Program code
+│   ├── utils.py            # Helper functions
+│   ├── chat.py             # Question answering
+│   ├── ingest.py           # Book processing
+│   ├── security.py         # Password & encryption
+│   └── audit.py            # Quality checking
 ├── data/
-│   ├── new_books/          # Drop PDFs here (future feature)
-│   ├── chroma_db/          # Vector database (future feature)
+│   ├── new_books/          # Put PDF books here
+│   ├── chroma_db/          # Learned knowledge (database)
 │   └── backups/            # Encrypted backups
-├── tests/
-│   └── test_documents/     # Test PDFs (future feature)
-└── logs/
-    ├── alp.log             # Main log file
-    └── failed_processing.txt  # Failed file log
+└── logs/                   # Activity logs
 ```
-
-## Configuration
-
-Edit `config.yaml` to customize:
-
-- **Model Settings:** LLM and embedding model names
-- **RAG Parameters:** Retrieval count, similarity threshold
-- **Security:** Authentication requirements, backup settings
-- **Performance:** Batch size, timeout, max workers
-- **Logging:** Log level, format, file locations
-
-## Security Features
-
-### Password Protection (Week 1 & 2)
-- **Bcrypt hashing** with 12 rounds (industry standard)
-- **No plain text passwords** stored anywhere
-- **Password strength validation** (uppercase, lowercase, digits)
-- **Rate limiting** - 3 authentication attempts before lockout
-- **Automatic lockout** - 5 minute lockout duration
-- **Lockout expiration** - automatic reset after timeout
-
-### Backup Encryption (Week 1)
-- **Fernet symmetric encryption** (cryptography library)
-- **Automatic backup rotation** (keeps last 5 by default)
-- **Encrypted key storage** alongside backups
-
-### Input Sanitization (Week 1)
-- **Path traversal prevention** on all file operations
-- **Filename sanitization** to prevent security exploits
-
-### Audit Logging (Week 2)
-- **Dedicated security audit log** for all security events
-- **Timestamp tracking** for forensic analysis
-- **Event types:** authentication, password changes, lockouts
-- **Separate from application logs** for security
-
-### File Security (Week 2)
-- **Cross-platform permission validation** (Windows/Unix)
-- **Secure file access checks**
-- **Permission mismatch detection**
-
-## Development Roadmap
-
-### Phase 1: Foundation & Security (Weeks 1-2) ✅ COMPLETE
-- ✅ Setup environment, folder structure
-- ✅ Security module, configuration system
-- ✅ Rate limiting and lockout protection
-- ✅ Password strength validation
-- ✅ Audit logging system
-- ✅ Performance baseline
-- **Deliverable:** Secured system with production-grade hardening
-
-### Phase 2: Robust Ingestion (Weeks 3-4) 🔄 NEXT
-- PDF parsing with PyMuPDF
-- ChromaDB integration
-- Fail-soft error handling
-
-### Phase 3: Intelligence Mode (Weeks 5-6)
-- RAG pipeline implementation
-- Chat interface
-- Source citations
-
-### Phase 4: Test Suite (Weeks 7-8)
-- Comprehensive testing
-- Hallucination detection
-- Performance benchmarks
-
-### Phase 5: Polish & Documentation (Weeks 9-10)
-- User guide
-- Code cleanup
-- Professional documentation
-
-### Phase 6: Optimization & Metrics (Weeks 11-12)
-- Performance tuning
-- Statistics dashboard
-- Final security audit
-
-## Testing
-
-### Run All Week 1 Tests
-```bash
-python test_week1.py
-```
-
-### Run All Week 2 Tests
-```bash
-python test_week2.py
-```
-
-### Run Performance Baseline
-```bash
-python performance_baseline.py
-```
-
-### Test Individual Modules
-```bash
-python src/utils.py      # Test utilities
-python src/security.py   # Test security module
-```
-
-### Check Logs
-```bash
-# View main log
-cat logs/alp.log
-
-# View security audit log
-cat logs/security_audit.log
-
-# View performance baseline
-cat logs/performance_baseline.yaml
-
-# View failed processing log
-cat logs/failed_processing.txt
-```
-
-## Troubleshooting
-
-### "Module not found" errors
-Make sure the virtual environment is activated:
-```bash
-.\venv\Scripts\Activate.ps1  # Windows
-source venv/bin/activate      # Linux/macOS
-```
-
-### "Permission denied" on password file
-The password hash file should have restricted permissions. This is normal and secure.
-
-### "Config file not found"
-Make sure you're running commands from the `alp_project` directory.
-
-## Project Rules
-
-This project follows strict coding standards:
-
-1. **Simple Naming:** Descriptive variable names
-2. **Comments Mandatory:** Every function documented
-3. **No Complex Code:** Functions under 30 lines
-4. **No Plain Text Passwords:** Always hashed
-5. **Backup First:** Before any destructive operations
-6. **Fail-Soft Policy:** Log errors, continue processing
-7. **Log Everything:** Use logging system, not print()
-
-See `TEAM_RULES.txt` for complete standards.
-
-## Tech Stack
-
-- **Language:** Python 3.8+
-- **LLM:** Meta Llama 3 (8B/70B)
-- **Vector DB:** ChromaDB
-- **Framework:** LangChain
-- **Security:** bcrypt, cryptography (Fernet)
-- **PDF Parser:** PyMuPDF (fitz)
-- **Config:** PyYAML
-
-## Contributing
-
-This is a student project following a 12-week development plan. External contributions are not currently accepted, but feedback is welcome!
-
-## License
-
-Educational project - All rights reserved.
-
-## Acknowledgments
-
-- Expert reviewers who scored this project 8.5/10
-- The open-source community for excellent tools (LangChain, ChromaDB, bcrypt)
-- Meta AI for Llama 3
-
-## Contact
-
-For questions about this project, refer to the project handbook (`PROJECT_HANDBOOK.txt`).
 
 ---
 
-**Remember:** This is your Second Brain. Feed it quality knowledge, and it will serve you well.
+## What ALP Can Do
 
-*"Information is everywhere, but wisdom is rare. We are building the bridge."*
+### ✅ What It Does Well
+- Answer questions from your books
+- Show you which book and page the answer came from
+- Say "I don't know" when it doesn't have the answer
+- Work completely offline (no internet needed)
+- Keep your data private and secure
 
+### ❌ What It Cannot Do
+- Answer questions about things not in your books
+- Browse the internet
+- Learn from websites or videos
+- Translate languages (unless your books teach translation)
+- Write long essays (it gives short, factual answers)
+
+---
+
+## Security Features
+
+- **Password Protection:** Your data is locked with a password
+- **Encryption:** Backups are encrypted (scrambled)
+- **No Internet:** Everything stays on your computer
+- **Audit Logs:** Records all important actions
+- **Fail-Safe:** If something breaks, your data is safe
+
+---
+
+## Tips for Best Results
+
+1. **Use Good Books:** Give ALP well-written, clear books
+2. **Ask Clear Questions:** Be specific about what you want to know
+3. **Check Sources:** ALP shows you which book it used
+4. **Be Patient:** On laptops, answers take 30-60 seconds
+5. **Backup Regularly:** Use "Create Backup" option monthly
+
+---
+
+## Technical Details
+
+For developers and advanced users:
+
+- **Language:** Python 3.10+
+- **AI Model (CPU):** TinyLlama-1.1B-Chat-v1.0
+- **AI Model (GPU):** Meta-Llama-3-8B-Instruct
+- **Vector Database:** ChromaDB
+- **PDF Parser:** PyMuPDF (fitz)
+- **Embeddings:** sentence-transformers/all-MiniLM-L6-v2
+- **Security:** bcrypt (password hashing), Fernet (encryption)
+
+---
+
+## Getting Help
+
+1. Read `USER_GUIDE.md` for troubleshooting
+2. Check `logs/alp.log` for error messages
+3. Make sure you followed installation steps exactly
+4. Verify Python version: `python --version` (should be 3.10+)
+
+---
+
+## License
+
+Educational project. All rights reserved.
+
+---
+
+## Remember
+
+- ALP only knows what you teach it (the books you give it)
+- It works offline - no internet needed
+- It's honest - if it doesn't know, it says so
+- It's private - your data never leaves your computer
+
+**"Your Second Brain. Feed it knowledge, and it will serve you well."**
