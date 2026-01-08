@@ -70,7 +70,7 @@ model:
   # LLM Settings (for Week 5-6 generation, NOT Week 3)
   llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
   llm_temperature: 0.1  # Low temperature for factual responses
-  llm_max_tokens: 512
+  llm_max_tokens: 256
   
   # Embedding Model Settings (for Week 3 ingestion)
   embedding_model_name: "sentence-transformers/all-MiniLM-L6-v2"
