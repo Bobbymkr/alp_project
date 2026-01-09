@@ -8,25 +8,32 @@ Follows PROJECT RULES: Security First, User Authentication
 import sys
 import os
 import logging
+import importlib
 from getpass import getpass
 from typing import Optional, Dict, Any
 from datetime import datetime
 
 # Rich imports for dashboard
+Console: Any
+Table: Any
+Panel: Any
+Text: Any
+Align: Any
 try:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
-    from rich.text import Text
-    from rich.align import Align
-
+    Console = importlib.import_module("rich.console").Console
+    Table = importlib.import_module("rich.table").Table
+    Panel = importlib.import_module("rich.panel").Panel
+    Text = importlib.import_module("rich.text").Text
+    Align = importlib.import_module("rich.align").Align
     RICH_AVAILABLE = True
 except ImportError:
     RICH_AVAILABLE = False
     logging.warning("Rich not available. Dashboard will not work.")
 
 # Add src directory to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 from src.utils import (
     load_config,
@@ -34,12 +41,7 @@ from src.utils import (
     ensure_directories_exist,
     display_banner,
 )
-from src import audit
 from src.security import SecurityManager
-from src.analytics import get_system_health, run_latency_test
-from src.chat import create_chat_engine
-from src.ingest import IngestionOrchestrator
-from src.audit import verify_document
 from src.utils import count_files_in_directory, calculate_file_hash
 
 
@@ -109,7 +111,9 @@ class ALPApplication:
 
         max_attempts = 3
         for attempt in range(max_attempts):
-            password = getpass("Enter master password: ")
+            password = getpass(
+                f"Enter master password (Attempt {attempt + 1}/{max_attempts}): "
+            )
 
             if len(password) < 8:
                 print("✗ Password must be at least 8 characters")
@@ -140,6 +144,8 @@ class ALPApplication:
         Returns:
             True if authentication successful, False otherwise
         """
+        assert self.security_manager is not None
+        assert self.logger is not None
         print("\n" + "=" * 60)
         print("AUTHENTICATION REQUIRED")
         print("=" * 60)
@@ -214,13 +220,10 @@ class ALPApplication:
     def ingest_books(self) -> None:
         """Process PDFs from data/new_books directory."""
         assert self.config is not None
+        assert self.logger is not None
         print("\n" + "=" * 60)
         print("INGEST NEW BOOKS")
         print("=" * 60)
-
-        from src.utils import count_files_in_directory, calculate_file_hash
-        from src.ingest import IngestionOrchestrator
-        from src.audit import verify_document
 
         new_books_dir = self.config.get("paths", {}).get(
             "new_books_dir", "data/new_books"
@@ -237,6 +240,8 @@ class ALPApplication:
         print(f"\nFound {pdf_count} PDF file(s) to process")
         print("\nStarting ingestion pipeline...")
         print("=" * 60)
+
+        from src.ingest import IngestionOrchestrator
 
         # Initialize orchestrator
         orchestrator = IngestionOrchestrator(self.config, self.logger)
@@ -301,6 +306,8 @@ class ALPApplication:
 
     def create_backup(self) -> None:
         """Create a backup of the database."""
+        assert self.config is not None
+        assert self.security_manager is not None
         print("\n[Creating Backup...]")
 
         chroma_db_dir = self.config.get("paths", {}).get(
@@ -333,6 +340,9 @@ class ALPApplication:
             print("\n✗ Rich library not available. Cannot display dashboard.")
             print("Please install Rich: pip install rich")
             return
+        assert self.logger is not None
+
+        from src.analytics import get_system_health, run_latency_test
 
         console = Console()
 
@@ -607,10 +617,11 @@ class ALPApplication:
 
     def chat_with_knowledge_base(self) -> None:
         """Interactive chat with the knowledge base using RAG."""
+        assert self.config is not None
+        assert self.logger is not None
         print("\n" + "=" * 60)
         print("CHAT WITH KNOWLEDGE BASE")
         print("=" * 60)
-
         from src.chat import create_chat_engine
 
         # Check if database exists
@@ -711,6 +722,7 @@ class ALPApplication:
         """Interactive selector to run an audit on a chosen document."""
         assert self.config is not None
         assert self.logger is not None
+        from src import audit
         # Use Rich console for nicer formatting if available
         console = Console() if RICH_AVAILABLE else None
         # 1. Connect to ChromaDB and list documents by file_hash
@@ -894,6 +906,9 @@ class ALPApplication:
         if not self.initialize():
             print("\n✗ Application initialization failed")
             return 1
+        assert self.config is not None
+        assert self.logger is not None
+        assert self.security_manager is not None
 
         # Check if authentication is required
         if not self.config.get("security", {}).get("require_authentication", True):
