@@ -188,8 +188,12 @@ class TestSuite:
             if os.path.exists(self.chroma_db_dir):
                 try:
                     import chromadb
+                    from chromadb.config import Settings
 
-                    client = chromadb.PersistentClient(path=self.chroma_db_dir)
+                    client = chromadb.PersistentClient(
+                        path=self.chroma_db_dir,
+                        settings=Settings(anonymized_telemetry=False, allow_reset=True),
+                    )
                     collection = client.get_collection("alp_knowledge_base")
                     initial_db_size = collection.count()
                     client.reset()

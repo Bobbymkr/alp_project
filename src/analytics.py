@@ -145,7 +145,13 @@ class AnalyticsEngine:
                 # Get document count using ChromaDB
                 if CHROMADB_AVAILABLE:
                     try:
-                        client = chromadb.PersistentClient(path=db_path)
+                        client = chromadb.PersistentClient(
+                            path=db_path,
+                            settings=Settings(
+                                anonymized_telemetry=False,
+                                allow_reset=True,
+                            ),
+                        )
                         collections = client.list_collections()
                         stats["collection_count"] = len(collections)
 

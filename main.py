@@ -740,7 +740,10 @@ class ALPApplication:
         persist_directory = chroma_config.get("persist_directory", "data/chroma_db")
 
         try:
-            client = audit.chromadb.PersistentClient(path=persist_directory)
+            client = audit.chromadb.PersistentClient(
+                path=persist_directory,
+                settings=audit.Settings(anonymized_telemetry=False, allow_reset=True),
+            )
             collection = client.get_or_create_collection(name=collection_name)
 
             # Retrieve all entries to extract unique file_hash -> source_file mapping

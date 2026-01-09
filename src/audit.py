@@ -362,7 +362,10 @@ def verify_document(file_hash: str, config: Dict[str, Any], logger: logging.Logg
         collection_name = chroma_config.get('collection_name', 'alp_knowledge_base')
         persist_directory = chroma_config.get('persist_directory', 'data/chroma_db')
         
-        client = chromadb.PersistentClient(path=persist_directory)
+        client = chromadb.PersistentClient(
+            path=persist_directory,
+            settings=Settings(anonymized_telemetry=False, allow_reset=True),
+        )
         collection = client.get_or_create_collection(name=collection_name)
         
         # Retrieve all chunks for this document
