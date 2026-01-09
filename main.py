@@ -34,6 +34,7 @@ from src.utils import (
     ensure_directories_exist,
     display_banner,
 )
+from src import audit
 from src.security import SecurityManager
 
 
@@ -164,9 +165,10 @@ class ALPApplication:
         print("\n1. Ingest New Books (Process PDFs)")
         print("2. Chat with Knowledge Base")
         print("3. Run Consistency Check")
-        print("4. Create Backup")
-        print("5. Show Dashboard 📊")
-        print("6. Settings")
+        print("4. Verify Knowledge (Consistency Check)")
+        print("5. Create Backup")
+        print("6. Show Dashboard ")
+        print("7. Settings")
         print("0. Exit")
         print()
 
@@ -191,10 +193,12 @@ class ALPApplication:
             print("This feature will be implemented in Week 7-8")
             print("Status: Coming Soon")
         elif choice == "4":
-            self.create_backup()
+            self.run_user_audit()
         elif choice == "5":
-            self.show_dashboard()
+            self.create_backup()
         elif choice == "6":
+            self.show_dashboard()
+        elif choice == "7":
             self.display_settings()
         else:
             print("\n✗ Invalid choice. Please try again.")
@@ -696,6 +700,149 @@ class ALPApplication:
         print(f"  - Retrieval Top K: {rag_config.get('retrieval_top_k', 5)}")
         print(f"  - Strict Mode: {rag_config.get('strict_mode', True)}")
         print(f"  - Citations: {rag_config.get('include_citations', True)}")
+
+    def run_user_audit(self) -> None:
+        """Interactive selector to run an audit on a chosen document."""
+        # Use Rich console for nicer formatting if available
+        console = Console() if RICH_AVAILABLE else None
+        # 1. Connect to ChromaDB and list documents by file_hash
+        if not getattr(audit, 'CHROMADB_AVAILABLE', False):
+            msg = "ChromaDB is not available. Cannot list real documents."
+            if console:
+                console.print(f"[red]{msg}[/red]")
+            else:
+                print(msg)
+            input("\nPress Enter to continue...")
+            return
+
+        chroma_config = self.config.get('chromadb', {})
+        collection_name = chroma_config.get('collection_name', 'alp_knowledge_base')
+        persist_directory = chroma_config.get('persist_directory', 'data/chroma_db')
+
+        try:
+            client = audit.chromadb.PersistentClient(path=persist_directory)
+            collection = client.get_or_create_collection(name=collection_name)
+
+            # Retrieve all entries to extract unique file_hash -> source_file mapping
+            results = collection.get(limit=None)
+            metadatas = results.get('metadatas', []) if results else []
+
+            file_map = {}
+            for meta in metadatas:
+                if not isinstance(meta, dict):
+                    continue
+                fh = meta.get('file_hash')
+                sf = meta.get('source_file') or meta.get('source') or None
+                if fh and fh not in file_map:
+                    file_map[fh] = sf
+
+            if not file_map:
+                msg = "No documents found in ChromaDB collection. Ingest documents first."
+                if console:
+                    console.print(f"[yellow]{msg}[/yellow]")
+                else:
+                    print(msg)
+                input("\nPress Enter to continue...")
+                return
+
+            # Prepare ordered list for display
+            docs = list(file_map.items())  # list of (file_hash, source_file)
+
+            # Display options
+            if console:
+                table = Table(title="Select Document to Audit", show_header=True)
+                table.add_column("Index", style="cyan", no_wrap=True, width=6)
+                table.add_column("Source File", style="magenta")
+                table.add_column("Hash (prefix)", style="green")
+                for i, (fh, sf) in enumerate(docs, start=1):
+                    display_name = sf if sf else "Unknown"
+                    table.add_row(str(i), display_name, fh[:16] + "...")
+
+                console.print(table)
+            else:
+                print("Select a document to audit:")
+                for i, (fh, sf) in enumerate(docs, start=1):
+                    print(f"  {i}. {sf or 'Unknown'} ({fh[:16]}...)")
+
+            # 2. Ask User with validation
+            while True:
+                choice = input("Enter document number (or 'q' to cancel): ").strip()
+                if not choice:
+                    continue
+                if choice.lower() in ("q", "quit", "exit"):
+                    print("Cancelled. Returning to main menu...")
+                    return
+                if not choice.isdigit():
+                    print("Invalid input. Please enter a number.")
+                    continue
+
+                idx = int(choice) - 1
+                if idx < 0 or idx >= len(docs):
+                    print(f"Invalid selection. Choose a number between 1 and {len(docs)}")
+                    continue
+
+                chosen_hash, chosen_source = docs[idx]
+                break
+
+        except Exception as e:
+            err = f"Error accessing ChromaDB: {e}"
+            if console:
+                console.print(f"[red]{err}[/red]")
+            else:
+                print(err)
+            input("\nPress Enter to continue...")
+            return
+
+        # 3. Run Backend Logic
+        print("\n[Checking...]")
+
+        try:
+            result = audit.verify_document(chosen_hash, self.config, self.logger)
+        except Exception as e:
+            err = f"Error running audit: {e}"
+            if console:
+                console.print(f"[red]{err}[/red]")
+            else:
+                print(err)
+            input("\nPress Enter to continue...")
+            return
+
+        # 4. Show Result (Traffic light)
+        score = result.get("score", 0)
+        total = result.get("total_questions", 3)
+
+        if console:
+            if score == total:
+                console.print(Panel(f"[green]Audit Passed! Score: {score}/{total}[/green]", title="Audit Result", border_style="green"))
+            elif score == total - 1:
+                console.print(Panel(f"[yellow]Warning. Score: {score}/{total}[/yellow]", title="Audit Result", border_style="yellow"))
+            else:
+                console.print(Panel(f"[red]Critical Error. Score: {score}/{total}[/red]", title="Audit Result", border_style="red"))
+
+            # Show question details
+            qtable = Table(title="Questions / Answers", show_header=True)
+            qtable.add_column("Question", style="white")
+            qtable.add_column("Answer", style="cyan")
+            qtable.add_column("Valid", style="green", width=8)
+
+            for q in result.get("questions", []):
+                qtable.add_row(q.get("question", ""), q.get("answer", ""), str(q.get("is_valid", False)))
+
+            console.print(qtable)
+        else:
+            # Fallback text output
+            if score == total:
+                print(f"\nAudit Passed! Score: {score}/{total}")
+            elif score == total - 1:
+                print(f"\nWarning. Score: {score}/{total}")
+            else:
+                print(f"\nCritical Error. Score: {score}/{total}")
+
+            for q in result.get("questions", []):
+                print(f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}")
+
+        # Return to menu
+        input("\nPress Enter to continue...")
 
     def run(self) -> int:
         """
