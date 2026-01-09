@@ -9,7 +9,7 @@ import sys
 import os
 import logging
 from getpass import getpass
-from typing import Optional
+from typing import Optional, Dict, Any
 from datetime import datetime
 
 # Rich imports for dashboard
@@ -36,6 +36,11 @@ from src.utils import (
 )
 from src import audit
 from src.security import SecurityManager
+from src.analytics import get_system_health, run_latency_test
+from src.chat import create_chat_engine
+from src.ingest import IngestionOrchestrator
+from src.audit import verify_document
+from src.utils import count_files_in_directory, calculate_file_hash
 
 
 class ALPApplication:
@@ -45,10 +50,10 @@ class ALPApplication:
 
     def __init__(self):
         """Initialize the ALP application."""
-        self.config = None
-        self.logger = None
-        self.security_manager = None
-        self.authenticated = False
+        self.config: Optional[Dict[str, Any]] = None
+        self.logger: Optional[logging.Logger] = None
+        self.security_manager: Optional[SecurityManager] = None
+        self.authenticated: bool = False
 
     def initialize(self) -> bool:
         """
@@ -90,6 +95,7 @@ class ALPApplication:
         Returns:
             True if setup successful, False otherwise
         """
+        assert self.security_manager is not None
         print("\n" + "=" * 60)
         print("FIRST TIME SETUP")
         print("=" * 60)
@@ -207,6 +213,7 @@ class ALPApplication:
 
     def ingest_books(self) -> None:
         """Process PDFs from data/new_books directory."""
+        assert self.config is not None
         print("\n" + "=" * 60)
         print("INGEST NEW BOOKS")
         print("=" * 60)
@@ -331,8 +338,6 @@ class ALPApplication:
 
         try:
             # Import analytics engine
-            from src.analytics import get_system_health, run_latency_test
-
             # Clear screen for better UX
             console.clear()
 
@@ -686,6 +691,7 @@ class ALPApplication:
 
     def display_settings(self) -> None:
         """Display current settings."""
+        assert self.config is not None
         print("\n" + "=" * 60)
         print("CURRENT SETTINGS")
         print("=" * 60)
@@ -703,10 +709,12 @@ class ALPApplication:
 
     def run_user_audit(self) -> None:
         """Interactive selector to run an audit on a chosen document."""
+        assert self.config is not None
+        assert self.logger is not None
         # Use Rich console for nicer formatting if available
         console = Console() if RICH_AVAILABLE else None
         # 1. Connect to ChromaDB and list documents by file_hash
-        if not getattr(audit, 'CHROMADB_AVAILABLE', False):
+        if not getattr(audit, "CHROMADB_AVAILABLE", False):
             msg = "ChromaDB is not available. Cannot list real documents."
             if console:
                 console.print(f"[red]{msg}[/red]")
@@ -715,9 +723,9 @@ class ALPApplication:
             input("\nPress Enter to continue...")
             return
 
-        chroma_config = self.config.get('chromadb', {})
-        collection_name = chroma_config.get('collection_name', 'alp_knowledge_base')
-        persist_directory = chroma_config.get('persist_directory', 'data/chroma_db')
+        chroma_config = self.config.get("chromadb", {})
+        collection_name = chroma_config.get("collection_name", "alp_knowledge_base")
+        persist_directory = chroma_config.get("persist_directory", "data/chroma_db")
 
         try:
             client = audit.chromadb.PersistentClient(path=persist_directory)
@@ -725,19 +733,21 @@ class ALPApplication:
 
             # Retrieve all entries to extract unique file_hash -> source_file mapping
             results = collection.get(limit=None)
-            metadatas = results.get('metadatas', []) if results else []
+            metadatas = results.get("metadatas", []) if results else []
 
             file_map = {}
             for meta in metadatas:
                 if not isinstance(meta, dict):
                     continue
-                fh = meta.get('file_hash')
-                sf = meta.get('source_file') or meta.get('source') or None
+                fh = meta.get("file_hash")
+                sf = meta.get("source_file") or meta.get("source") or None
                 if fh and fh not in file_map:
                     file_map[fh] = sf
 
             if not file_map:
-                msg = "No documents found in ChromaDB collection. Ingest documents first."
+                msg = (
+                    "No documents found in ChromaDB collection. Ingest documents first."
+                )
                 if console:
                     console.print(f"[yellow]{msg}[/yellow]")
                 else:
@@ -778,7 +788,9 @@ class ALPApplication:
 
                 idx = int(choice) - 1
                 if idx < 0 or idx >= len(docs):
-                    print(f"Invalid selection. Choose a number between 1 and {len(docs)}")
+                    print(
+                        f"Invalid selection. Choose a number between 1 and {len(docs)}"
+                    )
                     continue
 
                 chosen_hash, chosen_source = docs[idx]
@@ -813,11 +825,29 @@ class ALPApplication:
 
         if console:
             if score == total:
-                console.print(Panel(f"[green]Audit Passed! Score: {score}/{total}[/green]", title="Audit Result", border_style="green"))
+                console.print(
+                    Panel(
+                        f"[green]Audit Passed! Score: {score}/{total}[/green]",
+                        title="Audit Result",
+                        border_style="green",
+                    )
+                )
             elif score == total - 1:
-                console.print(Panel(f"[yellow]Warning. Score: {score}/{total}[/yellow]", title="Audit Result", border_style="yellow"))
+                console.print(
+                    Panel(
+                        f"[yellow]Warning. Score: {score}/{total}[/yellow]",
+                        title="Audit Result",
+                        border_style="yellow",
+                    )
+                )
             else:
-                console.print(Panel(f"[red]Critical Error. Score: {score}/{total}[/red]", title="Audit Result", border_style="red"))
+                console.print(
+                    Panel(
+                        f"[red]Critical Error. Score: {score}/{total}[/red]",
+                        title="Audit Result",
+                        border_style="red",
+                    )
+                )
 
             # Show question details
             qtable = Table(title="Questions / Answers", show_header=True)
@@ -826,7 +856,11 @@ class ALPApplication:
             qtable.add_column("Valid", style="green", width=8)
 
             for q in result.get("questions", []):
-                qtable.add_row(q.get("question", ""), q.get("answer", ""), str(q.get("is_valid", False)))
+                qtable.add_row(
+                    q.get("question", ""),
+                    q.get("answer", ""),
+                    str(q.get("is_valid", False)),
+                )
 
             console.print(qtable)
         else:
@@ -839,7 +873,9 @@ class ALPApplication:
                 print(f"\nCritical Error. Score: {score}/{total}")
 
             for q in result.get("questions", []):
-                print(f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}")
+                print(
+                    f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}"
+                )
 
         # Return to menu
         input("\nPress Enter to continue...")
