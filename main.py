@@ -735,6 +735,23 @@ class ALPApplication:
             input("\nPress Enter to continue...")
             return
 
+        if console:
+            console.print("Select your Focus (Role):")
+            console.print("1. Beginner")
+            console.print("2. Practical Application")
+            console.print("3. Expert Review")
+            console.print("4. Exam Mode (Hard)")
+        else:
+            print("Select your Focus (Role):")
+            print("1. Beginner")
+            print("2. Practical Application")
+            print("3. Expert Review")
+            print("4. Exam Mode (Hard)")
+
+        role_choice = input("Enter role number: ").strip()
+        roles_map = {"1": "beginner", "2": "practical", "3": "expert", "4": "exam"}
+        focus_role = roles_map.get(role_choice, "beginner")
+
         chroma_config = self.config.get("chromadb", {})
         collection_name = chroma_config.get("collection_name", "alp_knowledge_base")
         persist_directory = chroma_config.get("persist_directory", "data/chroma_db")
@@ -824,7 +841,9 @@ class ALPApplication:
         print("\n[Checking...]")
 
         try:
-            result = audit.verify_document(chosen_hash, self.config, self.logger)
+            result = audit.verify_document(
+                chosen_hash, self.config, self.logger, focus_role=focus_role
+            )
         except Exception as e:
             err = f"Error running audit: {e}"
             if console:

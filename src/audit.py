@@ -31,6 +31,7 @@ except ImportError:
 
 # Import existing utilities
 from src.utils import format_timestamp, get_device_and_model
+from src.focus_roles import FOCUS_ROLES
 
 
 class LLMManager:
@@ -171,16 +172,16 @@ class LLMManager:
             raise RuntimeError(error_msg)
 
 
-def generate_quiz(context: str, llm_manager: LLMManager) -> List[str]:
+def generate_quiz(context: str, llm_manager: LLMManager, focus_role: str = "beginner") -> List[str]:
     """
-    Generate 3 specific questions from the provided context.
+    Generate 3 deep reasoning questions from the provided context.
     
-    Uses Llama 3 to analyze the context and create questions that can
-    be answered from the text.
+    Uses the selected focus role to guide question depth and style.
     
     Args:
         context: Text context to generate questions from
         llm_manager: Initialized LLMManager instance
+        focus_role: Role key for guided question generation
         
     Returns:
         List of 3 question strings
@@ -188,52 +189,154 @@ def generate_quiz(context: str, llm_manager: LLMManager) -> List[str]:
     Raises:
         RuntimeError: If LLM generation fails
     """
-    # Limit context size to avoid token limits (first 5000 characters)
-    limited_context = context[:5000] if len(context) > 5000 else context
-    
-    prompt = f"""Based on the following text, generate exactly 3 specific questions that can be answered from this text.
+    def _role_description(role_key: str) -> str:
+        if role_key in FOCUS_ROLES:
+            return FOCUS_ROLES[role_key]
+        return FOCUS_ROLES["beginner"]
+
+    def _clean_question(line: str) -> str:
+        q = line.strip()
+        if not q:
+            return ""
+        for prefix in ["1.", "2.", "3.", "Q1:", "Q2:", "Q3:", "-", "*"]:
+            if q.startswith(prefix):
+                q = q[len(prefix) :].strip()
+        if not q:
+            return ""
+        if not q.endswith("?"):
+            q = q + "?"
+        return q
+
+    def _is_deep_reasoning(q: str) -> bool:
+        q_lower = q.lower().strip()
+        if not q_lower.endswith("?"):
+            return False
+        if q_lower.startswith("what is ") or q_lower.startswith("define "):
+            return False
+        if q_lower.startswith("what are "):
+            return False
+        if "why" in q_lower or "how" in q_lower:
+            return True
+        return q_lower.startswith("explain ") or q_lower.startswith("compare ")
+
+    def _style_hint(role_key: str) -> str:
+        if role_key == "practical":
+            return "Focus on applying this in real systems: tradeoffs, steps, constraints, and implementation decisions."
+        if role_key == "expert":
+            return "Focus on technical limits: failure modes, assumptions, edge cases, and what would break."
+        if role_key == "exam":
+            return "Focus on hard test questions: tricky implications, counterexamples, and reasoning under constraints."
+        return "Focus on learning: connect causes to effects and explain mechanisms."
+
+    # Limit context size to avoid token limits (first 4500 characters)
+    limited_context = context[:4500] if len(context) > 4500 else context
+    role_description = _role_description(focus_role)
+    style_hint = _style_hint(focus_role)
+
+    prompt = f"""You are {role_description}
+
+Based on the text below, generate exactly 3 DEEP REASONING questions.
+- Do NOT ask simple 'What is X?' definition questions.
+- Prefer 'Why does X happen?' or 'How does Y affect Z?'.
+- Every question must be answerable using ONLY the text below.
+- One question per line.
+- Each line must be a single question ending with '?'.
+{style_hint}
 
 Text:
 {limited_context}
 
-Generate exactly 3 questions, one per line. Each question should be specific and answerable from the text above.
-
 Questions:
 """
-    
+
+    logger = logging.getLogger("ALP")
+
     try:
         response = llm_manager.generate_text(prompt, max_tokens=200)
-        
-        # Parse questions from response
-        questions = []
-        for line in response.split('\n'):
-            line = line.strip()
-            # Remove numbering if present (e.g., "1. ", "Q1: ", etc.)
-            if line:
-                # Remove common prefixes
-                for prefix in ['1.', '2.', '3.', 'Q1:', 'Q2:', 'Q3:', '-', '*']:
-                    if line.startswith(prefix):
-                        line = line[len(prefix):].strip()
-                if line and line.endswith('?'):
-                    questions.append(line)
-                elif line and not line.endswith('?'):
-                    # Add question mark if missing
-                    questions.append(line + '?')
-        
-        # Ensure we have exactly 3 questions
+        candidates = []
+        for line in response.split("\n"):
+            q = _clean_question(line)
+            if q:
+                candidates.append(q)
+
+        deduped: List[str] = []
+        seen = set()
+        for q in candidates:
+            key = q.lower().strip()
+            if key not in seen:
+                seen.add(key)
+                deduped.append(q)
+
+        questions: List[str] = []
+        for q in deduped:
+            if _is_deep_reasoning(q):
+                questions.append(q)
+            if len(questions) == 3:
+                break
+
+        attempts = 0
+        while len(questions) < 3 and attempts < 3:
+            attempts += 1
+            used = "\n".join(f"- {q}" for q in questions) if questions else "- (none)"
+            regen_prompt = f"""You are {role_description}
+
+Generate 1 NEW deep reasoning question (WHY/HOW) that is answerable ONLY from the text.
+- Do NOT repeat any question listed in Already used.
+- Output ONLY the question, nothing else.
+- Must end with '?'.
+{style_hint}
+
+Already used:
+{used}
+
+Text:
+{limited_context}
+
+Question:
+"""
+            try:
+                regen = llm_manager.generate_text(regen_prompt, max_tokens=80)
+                first_line = regen.strip().split("\n", 1)[0]
+                q = _clean_question(first_line)
+                if not q or not _is_deep_reasoning(q):
+                    continue
+                key = q.lower().strip()
+                if key in seen:
+                    continue
+                seen.add(key)
+                questions.append(q)
+            except Exception as e:
+                logger.warning(f"Question regeneration failed: {str(e)}")
+                break
+
         while len(questions) < 3:
-            questions.append(f"Question {len(questions) + 1} about the text?")
-        
+            if focus_role == "practical":
+                questions.append("How would you apply the key ideas in this text in a real system, and what constraints would matter most?")
+            elif focus_role in ("expert", "exam"):
+                questions.append("Why would the approach described here fail in some edge cases, based on the text's assumptions and limits?")
+            else:
+                questions.append("How do the main concepts in this text connect to each other, and why does that relationship matter?")
+
         return questions[:3]
-        
     except Exception as e:
         error_msg = f"Error generating quiz: {str(e)}"
-        logging.getLogger('ALP').error(error_msg)
-        # Return default questions on error (fail-soft)
+        logger.error(error_msg)
+        if focus_role == "practical":
+            return [
+                "How would you apply the key ideas in this text in a real system, and what constraints would matter most?",
+                "Why might this approach be hard to implement in practice, based on the text?",
+                "How would you validate that the approach works, using evidence described in the text?",
+            ]
+        if focus_role in ("expert", "exam"):
+            return [
+                "Why would the approach described here fail in some edge cases, based on the text's assumptions and limits?",
+                "How do the text's assumptions constrain the validity of its conclusions, and why?",
+                "How would you test the strongest counterexample implied by the text, and what result would refute it?",
+            ]
         return [
-            "What is the main topic of this text?",
-            "What are the key points mentioned?",
-            "What details are provided in the text?"
+            "Why does the text argue its main point is true, and what evidence does it use?",
+            "How do the key concepts in the text influence each other, and why does that matter?",
+            "Why might a common misunderstanding occur when reading this text, and how does the text address it?",
         ]
 
 
@@ -307,7 +410,12 @@ Answer (using ONLY the context above):
     return answers
 
 
-def verify_document(file_hash: str, config: Dict[str, Any], logger: logging.Logger) -> Dict[str, Any]:
+def verify_document(
+    file_hash: str,
+    config: Dict[str, Any],
+    logger: logging.Logger,
+    focus_role: str = "beginner",
+) -> Dict[str, Any]:
     """
     Verify a document by generating quiz questions and evaluating answers.
     
@@ -405,8 +513,9 @@ def verify_document(file_hash: str, config: Dict[str, Any], logger: logging.Logg
         llm_manager = LLMManager(config, logger)
         
         # Generate quiz questions
-        logger.info("Generating quiz questions...")
-        questions = generate_quiz(context, llm_manager)
+        logger.info(f"Generating quiz questions (focus_role={focus_role})...")
+        print("Generating questions... Please wait.", flush=True)
+        questions = generate_quiz(context, llm_manager, focus_role=focus_role)
         
         # Answer questions
         logger.info("Answering quiz questions...")
