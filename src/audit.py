@@ -222,10 +222,8 @@ def generate_quiz(context: str, llm_manager: LLMManager, focus_role: str = "begi
     def _style_hint(role_key: str) -> str:
         if role_key == "practical":
             return "Focus on applying this in real systems: tradeoffs, steps, constraints, and implementation decisions."
-        if role_key == "expert":
-            return "Focus on technical limits: failure modes, assumptions, edge cases, and what would break."
-        if role_key == "exam":
-            return "Focus on hard test questions: tricky implications, counterexamples, and reasoning under constraints."
+        if role_key == "advanced":
+            return "Focus on complex, challenging questions: deep reasoning, technical limits, edge cases, and synthesis across multiple concepts."
         return "Focus on learning: connect causes to effects and explain mechanisms."
 
     # Limit context size to avoid token limits (first 4500 characters)

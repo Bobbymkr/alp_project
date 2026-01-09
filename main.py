@@ -736,20 +736,18 @@ class ALPApplication:
             return
 
         if console:
-            console.print("Select your Focus (Role):")
-            console.print("1. Beginner")
-            console.print("2. Practical Application")
-            console.print("3. Expert Review")
-            console.print("4. Exam Mode (Hard)")
+            console.print("Select your Depth Level:")
+            console.print("1. Beginner (Basic Overview)")
+            console.print("2. Practical Application (How to use it)")
+            console.print("3. Advanced (Deep Dive / Hard Questions)")
         else:
-            print("Select your Focus (Role):")
-            print("1. Beginner")
-            print("2. Practical Application")
-            print("3. Expert Review")
-            print("4. Exam Mode (Hard)")
+            print("Select your Depth Level:")
+            print("1. Beginner (Basic Overview)")
+            print("2. Practical Application (How to use it)")
+            print("3. Advanced (Deep Dive / Hard Questions)")
 
         role_choice = input("Enter role number: ").strip()
-        roles_map = {"1": "beginner", "2": "practical", "3": "expert", "4": "exam"}
+        roles_map = {"1": "beginner", "2": "practical", "3": "advanced"}
         focus_role = roles_map.get(role_choice, "beginner")
 
         chroma_config = self.config.get("chromadb", {})
