@@ -176,11 +176,11 @@ class ALPApplication:
         print("=" * 60)
         print("\n1. Ingest New Books (Process PDFs)")
         print("2. Chat with Knowledge Base")
-        print("3. Run Consistency Check")
-        print("4. Verify Knowledge (Consistency Check)")
-        print("5. Create Backup")
-        print("6. Show Dashboard ")
-        print("7. Settings")
+        print("3. Run Consistency Check (Audit)")
+        print("4. Create Backup")
+        print("5. Show Dashboard")
+        print("6. Settings")
+        print("7. Performance Tuning (Week 10)")
         print("0. Exit")
         print()
 
@@ -201,17 +201,15 @@ class ALPApplication:
         elif choice == "2":
             self.chat_with_knowledge_base()
         elif choice == "3":
-            print("\n[Feature: Consistency Check]")
-            print("This feature will be implemented in Week 7-8")
-            print("Status: Coming Soon")
-        elif choice == "4":
             self.run_user_audit()
-        elif choice == "5":
+        elif choice == "4":
             self.create_backup()
-        elif choice == "6":
+        elif choice == "5":
             self.show_dashboard()
-        elif choice == "7":
+        elif choice == "6":
             self.display_settings()
+        elif choice == "7":
+            self.run_performance_tuning()
         else:
             print("\n✗ Invalid choice. Please try again.")
 
@@ -718,11 +716,462 @@ class ALPApplication:
         print(f"  - Strict Mode: {rag_config.get('strict_mode', True)}")
         print(f"  - Citations: {rag_config.get('include_citations', True)}")
 
+    def run_performance_tuning(self) -> None:
+        """
+        Week 10: THE TUNER - Performance Optimization & Metrics.
+
+        Interactive menu for running performance tests and tuning parameters.
+        Implements the "Race Mechanics" approach to find the sweet spot.
+        """
+        assert self.config is not None
+        assert self.logger is not None
+
+        console = Console() if RICH_AVAILABLE else None
+
+        # Check if database exists
+        chroma_db_dir = self.config.get("paths", {}).get(
+            "chroma_db_dir", "data/chroma_db"
+        )
+
+        if not os.path.exists(chroma_db_dir):
+            print("\n✗ No knowledge base found!")
+            print("Please ingest documents first (Option 1: Ingest New Books)")
+            input("\nPress Enter to continue...")
+            return
+
+        while True:
+            print("\n" + "=" * 60)
+            print("PERFORMANCE TUNING (Week 10 - THE TUNER)")
+            print("=" * 60)
+            print("\n🏎️  Find the 'Sweet Spot' where Accuracy is high, Latency is low")
+            print("\n1. Run Baseline Check (Current Performance)")
+            print("2. Run Goldilocks Test (Chunk Size Tuning)")
+            print("3. Run Latency Test (Max Tokens Tuning)")
+            print("4. View Current Tuning Config")
+            print("5. View Tuning Results Log")
+            print("6. Run Full Automated Tuning Suite")
+            print("0. Return to Main Menu")
+            print()
+
+            choice = input("Enter your choice: ").strip()
+
+            if choice == "0":
+                break
+            elif choice == "1":
+                self._run_baseline_check(console)
+            elif choice == "2":
+                self._run_chunk_size_test(console)
+            elif choice == "3":
+                self._run_max_tokens_test(console)
+            elif choice == "4":
+                self._show_tuning_config(console)
+            elif choice == "5":
+                self._view_tuning_log(console)
+            elif choice == "6":
+                self._run_automated_tuning(console)
+            else:
+                print("\n✗ Invalid choice. Please try again.")
+
+    def _run_baseline_check(self, console: Any) -> None:
+        """Run baseline performance check."""
+        assert self.logger is not None
+
+        from src.analytics import run_precise_latency_test, get_tuning_config
+
+        print("\n" + "-" * 60)
+        print("BASELINE CHECK - Measuring Current Performance")
+        print("-" * 60)
+
+        # Show current config
+        tuning_config = get_tuning_config("config.yaml", self.logger)
+        print(f"\nCurrent Settings:")
+        print(f"  • Chunk Size: {tuning_config.get('chunk_size', 'Unknown')}")
+        print(f"  • Max Tokens: {tuning_config.get('max_tokens', 'Unknown')}")
+        print(f"  • Device: {tuning_config.get('device', 'Unknown')}")
+
+        print("\n⏳ Running performance test...")
+        print("   (This may take 30-60 seconds on CPU)")
+
+        # Run test
+        result = run_precise_latency_test(
+            "What is this document about?", "config.yaml", self.logger
+        )
+
+        if not result.get("success"):
+            print(f"\n✗ Test failed: {result.get('error', 'Unknown error')}")
+            input("\nPress Enter to continue...")
+            return
+
+        timings = result.get("timings", {})
+        quality = result.get("quality", {})
+        vulnerabilities = result.get("vulnerabilities", [])
+
+        # Display results
+        print("\n" + "=" * 60)
+        print("BASELINE RESULTS")
+        print("=" * 60)
+
+        retrieval_time = timings.get("retrieval_time", 0)
+        generation_time = timings.get("generation_time", 0)
+        total_time = timings.get("total_time", 0)
+
+        # Retrieval assessment
+        if retrieval_time < 1:
+            retrieval_status = "🟢 FAST (<1s)"
+        elif retrieval_time < 2:
+            retrieval_status = "🟡 OK (1-2s)"
+        else:
+            retrieval_status = "🔴 SLOW (>2s)"
+
+        # Generation assessment
+        if generation_time < 30:
+            generation_status = "🟢 FAST (<30s)"
+        elif generation_time < 60:
+            generation_status = "🟡 OK (30-60s)"
+        else:
+            generation_status = "🔴 SLOW (>60s)"
+
+        print(f"\n📊 Retrieval Time: {retrieval_time:.3f}s {retrieval_status}")
+        print(f"📊 Generation Time: {generation_time:.1f}s {generation_status}")
+        print(f"📊 Total Time: {total_time:.1f}s")
+        print(f"📊 Quality Rating: {quality.get('rating', 'Unknown')}")
+        print(f"📊 Answer Complete: {'Yes' if quality.get('is_complete') else 'No'}")
+
+        # Show vulnerabilities
+        if vulnerabilities:
+            print("\n⚠️  VULNERABILITIES DETECTED:")
+            for vuln in vulnerabilities:
+                print(f"   • {vuln}")
+        else:
+            print("\n✓ No vulnerabilities detected")
+
+        # Target assessment
+        print("\n" + "-" * 60)
+        print("TARGET ASSESSMENT (CPU Baseline)")
+        print("-" * 60)
+        print(f"  Retrieval Target: < 1 second {'✓' if retrieval_time < 1 else '✗'}")
+        print(
+            f"  Generation Target: < 60 seconds {'✓' if generation_time < 60 else '✗'}"
+        )
+        print(
+            f"  Quality Target: Good or better {'✓' if quality.get('rating') in ['Good', 'Excellent'] else '✗'}"
+        )
+
+        input("\nPress Enter to continue...")
+
+    def _run_chunk_size_test(self, console: Any) -> None:
+        """Run Goldilocks test for chunk size tuning."""
+        assert self.logger is not None
+
+        from src.analytics import run_precise_latency_test, log_tuning_result
+
+        print("\n" + "-" * 60)
+        print("GOLDILOCKS TEST - Chunk Size Tuning")
+        print("-" * 60)
+        print("\nThis test helps find the optimal chunk_size.")
+        print("  • 256 (Small): Fast, but might miss context")
+        print("  • 512 (Medium): Usually the 'Sweet Spot'")
+        print("  • 1024 (Large): Slow, but more context")
+        print("\n⚠️  Note: This test requires manual config.yaml changes")
+        print("   between tests. We'll guide you through it.")
+
+        test_values = [256, 512, 1024]
+        results = []
+
+        for chunk_size in test_values:
+            print(f"\n{'=' * 60}")
+            print(f"TEST: chunk_size = {chunk_size}")
+            print(f"{'=' * 60}")
+            print(f"\n1. Open config.yaml")
+            print(f"2. Find 'chunk_size' under 'text_processing'")
+            print(f"3. Change it to: {chunk_size}")
+            print(f"4. Save the file")
+
+            ready = input(
+                f"\nPress Enter when ready to test chunk_size={chunk_size} (or 's' to skip): "
+            ).strip()
+
+            if ready.lower() == "s":
+                print(f"Skipping chunk_size={chunk_size}")
+                continue
+
+            print(f"\n⏳ Running test with chunk_size={chunk_size}...")
+
+            # Reload config
+            self.config = load_config()
+
+            result = run_precise_latency_test(
+                "What is this document about?", "config.yaml", self.logger
+            )
+
+            if result.get("success"):
+                timings = result.get("timings", {})
+                quality = result.get("quality", {})
+
+                total_time = timings.get("total_time", 0)
+                rating = quality.get("rating", "Unknown")
+
+                print(f"\n✓ Result: Time={total_time:.1f}s | Quality={rating}")
+
+                results.append(
+                    {"chunk_size": chunk_size, "time": total_time, "quality": rating}
+                )
+
+                # Log result
+                log_tuning_result(
+                    "CHUNK_SIZE",
+                    "chunk_size",
+                    chunk_size,
+                    timings,
+                    rating,
+                    "",
+                    "config.yaml",
+                    self.logger,
+                )
+            else:
+                print(f"\n✗ Test failed: {result.get('error', 'Unknown')}")
+
+        # Summary
+        if results:
+            print("\n" + "=" * 60)
+            print("GOLDILOCKS TEST SUMMARY")
+            print("=" * 60)
+            for r in results:
+                print(
+                    f"  chunk_size={r['chunk_size']}: Time={r['time']:.1f}s | Quality={r['quality']}"
+                )
+
+            # Recommendation
+            good_results = [r for r in results if r["quality"] in ["Good", "Excellent"]]
+            if good_results:
+                fastest = min(good_results, key=lambda x: x["time"])
+                print(f"\n💡 RECOMMENDATION: Use chunk_size={fastest['chunk_size']}")
+                print(f"   (Fastest with Good/Excellent quality)")
+
+        input("\nPress Enter to continue...")
+
+    def _run_max_tokens_test(self, console: Any) -> None:
+        """Run latency test for max_tokens tuning."""
+        assert self.logger is not None
+
+        from src.analytics import run_precise_latency_test, log_tuning_result
+
+        print("\n" + "-" * 60)
+        print("LATENCY TEST - Max Tokens Tuning")
+        print("-" * 60)
+        print("\nThis test helps find the optimal max_tokens.")
+        print("  • 256: Very short answers, fastest")
+        print("  • 512: Quick answers (recommended for MVP)")
+        print("  • 1024: Detailed answers, slower")
+        print("\n⚠️  Note: This test requires manual config.yaml changes")
+
+        test_values = [256, 512, 1024]
+        results = []
+
+        for max_tokens in test_values:
+            print(f"\n{'=' * 60}")
+            print(f"TEST: max_tokens = {max_tokens}")
+            print(f"{'=' * 60}")
+            print(f"\n1. Open config.yaml")
+            print(f"2. Find 'llm_max_tokens' under 'model'")
+            print(f"3. Change it to: {max_tokens}")
+            print(f"4. Save the file")
+
+            ready = input(
+                f"\nPress Enter when ready to test max_tokens={max_tokens} (or 's' to skip): "
+            ).strip()
+
+            if ready.lower() == "s":
+                print(f"Skipping max_tokens={max_tokens}")
+                continue
+
+            print(f"\n⏳ Running test with max_tokens={max_tokens}...")
+
+            # Reload config
+            self.config = load_config()
+
+            result = run_precise_latency_test(
+                "What is this document about?", "config.yaml", self.logger
+            )
+
+            if result.get("success"):
+                timings = result.get("timings", {})
+                quality = result.get("quality", {})
+
+                generation_time = timings.get("generation_time", 0)
+                total_time = timings.get("total_time", 0)
+                rating = quality.get("rating", "Unknown")
+                is_complete = quality.get("is_complete", False)
+
+                print(
+                    f"\n✓ Result: Gen={generation_time:.1f}s | Total={total_time:.1f}s | Quality={rating}"
+                )
+                print(
+                    f"  Answer Complete: {'Yes' if is_complete else 'No (TRUNCATION WARNING)'}"
+                )
+
+                results.append(
+                    {
+                        "max_tokens": max_tokens,
+                        "gen_time": generation_time,
+                        "total_time": total_time,
+                        "quality": rating,
+                        "complete": is_complete,
+                    }
+                )
+
+                # Log result
+                log_tuning_result(
+                    "MAX_TOKENS",
+                    "max_tokens",
+                    max_tokens,
+                    timings,
+                    rating,
+                    f"Complete: {is_complete}",
+                    "config.yaml",
+                    self.logger,
+                )
+            else:
+                print(f"\n✗ Test failed: {result.get('error', 'Unknown')}")
+
+        # Summary
+        if results:
+            print("\n" + "=" * 60)
+            print("LATENCY TEST SUMMARY")
+            print("=" * 60)
+            for r in results:
+                complete_mark = "✓" if r["complete"] else "✗"
+                print(
+                    f"  max_tokens={r['max_tokens']}: Gen={r['gen_time']:.1f}s | Quality={r['quality']} | Complete={complete_mark}"
+                )
+
+            # Recommendation
+            complete_results = [r for r in results if r["complete"]]
+            if complete_results:
+                fastest = min(complete_results, key=lambda x: x["gen_time"])
+                print(f"\n💡 RECOMMENDATION: Use max_tokens={fastest['max_tokens']}")
+                print(f"   (Fastest with complete answers)")
+            else:
+                print("\n⚠️  WARNING: No tests produced complete answers!")
+                print("   Consider increasing max_tokens")
+
+        input("\nPress Enter to continue...")
+
+    def _show_tuning_config(self, console: Any) -> None:
+        """Display current tuning configuration."""
+        assert self.logger is not None
+
+        from src.analytics import get_tuning_config
+
+        print("\n" + "-" * 60)
+        print("CURRENT TUNING CONFIGURATION")
+        print("-" * 60)
+
+        config = get_tuning_config("config.yaml", self.logger)
+
+        print(f"\n📊 Text Processing:")
+        print(f"   • chunk_size: {config.get('chunk_size', 'Unknown')}")
+        print(f"   • chunk_overlap: {config.get('chunk_overlap', 'Unknown')}")
+
+        print(f"\n📊 Model Settings:")
+        print(f"   • max_tokens: {config.get('max_tokens', 'Unknown')}")
+        print(f"   • temperature: {config.get('temperature', 'Unknown')}")
+        print(f"   • device: {config.get('device', 'Unknown')}")
+
+        print(f"\n📊 RAG Settings:")
+        print(f"   • retrieval_top_k: {config.get('retrieval_top_k', 'Unknown')}")
+
+        # Show tuning targets if defined
+        targets = config.get("tuning_targets", {})
+        if targets:
+            print(f"\n📊 Tuning Targets:")
+            print(
+                f"   • retrieval_target: {targets.get('retrieval_target_seconds', 'Not set')}s"
+            )
+            print(
+                f"   • generation_target: {targets.get('generation_target_seconds', 'Not set')}s"
+            )
+
+        input("\nPress Enter to continue...")
+
+    def _view_tuning_log(self, console: Any) -> None:
+        """View the tuning results log file."""
+        results_file = "logs/tuning_results.txt"
+
+        print("\n" + "-" * 60)
+        print("TUNING RESULTS LOG")
+        print("-" * 60)
+
+        if not os.path.exists(results_file):
+            print(f"\n✗ No tuning results found at {results_file}")
+            print("Run some tuning tests first!")
+            input("\nPress Enter to continue...")
+            return
+
+        try:
+            with open(results_file, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            if content.strip():
+                print(f"\n{content}")
+            else:
+                print("\n(Log file is empty)")
+        except Exception as e:
+            print(f"\n✗ Error reading log: {e}")
+
+        input("\nPress Enter to continue...")
+
+    def _run_automated_tuning(self, console: Any) -> None:
+        """Run the full automated tuning suite."""
+        assert self.logger is not None
+
+        print("\n" + "-" * 60)
+        print("AUTOMATED TUNING SUITE")
+        print("-" * 60)
+        print("\nThis will run the automated tuning script.")
+        print("It tests multiple configurations and finds the optimal settings.")
+        print("\n⚠️  This may take 10-30 minutes on CPU!")
+
+        confirm = input("\nProceed with automated tuning? (y/n): ").strip().lower()
+
+        if confirm != "y":
+            print("Cancelled.")
+            input("\nPress Enter to continue...")
+            return
+
+        # Check if script exists
+        script_path = "scripts/run_tuning_test.py"
+        if not os.path.exists(script_path):
+            print(f"\n✗ Tuning script not found: {script_path}")
+            input("\nPress Enter to continue...")
+            return
+
+        print("\n⏳ Starting automated tuning...")
+        print("=" * 60)
+
+        import subprocess
+
+        try:
+            result = subprocess.run(
+                [sys.executable, script_path], capture_output=False, text=True
+            )
+
+            if result.returncode == 0:
+                print("\n✓ Automated tuning completed!")
+                print("Check logs/tuning_results.txt for detailed results.")
+            else:
+                print(f"\n✗ Tuning script exited with code {result.returncode}")
+        except Exception as e:
+            print(f"\n✗ Error running tuning script: {e}")
+
+        input("\nPress Enter to continue...")
+
     def run_user_audit(self) -> None:
         """Interactive selector to run an audit on a chosen document."""
         assert self.config is not None
         assert self.logger is not None
         from src import audit
+
         # Use Rich console for nicer formatting if available
         console = Console() if RICH_AVAILABLE else None
         # 1. Connect to ChromaDB and list documents by file_hash

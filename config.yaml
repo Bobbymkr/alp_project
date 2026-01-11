@@ -1,6 +1,7 @@
 # ALP Configuration File
-# Version: 3.0 (Week 3 - PDF Ingestion System)
+# Version: 4.0 (Week 10 - Optimization & Metrics Tuning)
 # Description: Centralized settings for the Autonomous Learning Partner
+# TUNED FOR: CPU Baseline (Safe, Stable, Reliable)
 
 # Day 7: Project Configuration Skeleton
 project:
@@ -10,7 +11,7 @@ project:
 # System Settings
 system:
   project_name: "Autonomous Learning Partner"
-  version: "3.0.0"
+  version: "4.0.0"  # Week 10: Optimization Release
   environment: "development"
 
 # Paths Configuration
@@ -63,18 +64,18 @@ security:
 llm:
   model_name: "llama3"
   temperature: 0.1
-  max_tokens: 1024
+  max_tokens: 512  # Week 10: Optimized for Quick Answer mode (30-50% faster)
 
 # Model Configuration
 model:
   # LLM Settings (for Week 5-6 generation, NOT Week 3)
   llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
   llm_temperature: 0.1  # Low temperature for factual responses
-  llm_max_tokens: 256
+  llm_max_tokens: 512  # Week 10: Consolidated to 512 (Quick Answer mode)
   
   # Embedding Model Settings (for Week 3 ingestion)
   embedding_model_name: "sentence-transformers/all-MiniLM-L6-v2"
-  embedding_device: "cuda"  # "cuda" for GPU, "cpu" for CPU
+  embedding_device: "cpu"  # Week 10: CPU baseline for stability (change to "cuda" for GPU)
   
 # ChromaDB Configuration
 chromadb:
@@ -83,12 +84,16 @@ chromadb:
   distance_metric: "cosine"  # cosine, l2, ip
 
 # Text Processing Configuration
+# Week 10: Goldilocks Tuning - 512 is the "Sweet Spot"
+# - 256: Fast but may miss context
+# - 512: Balanced (RECOMMENDED for MVP)
+# - 1024: Slow but more context
 text_processing:
-  chunk_size: 500  # CHARACTERS (not tokens) - approximately 125 tokens
+  chunk_size: 512  # Week 10: Optimized "Sweet Spot" (CHARACTERS, ~128 tokens)
   chunk_overlap: 50  # CHARACTERS
   separators: ["\n\n", "\n", ". ", " ", ""]
   min_chunk_size: 100  # Minimum viable chunk (characters)
-  max_chunk_size: 1000  # Maximum chunk size (characters)
+  max_chunk_size: 1024  # Week 10: Capped to prevent memory overflow on CPU
 
 # RAG (Retrieval-Augmented Generation) Settings
 rag:
@@ -136,4 +141,35 @@ features:
   web_crawling_enabled: false  # Future feature
   ocr_enabled: false  # Future feature
   bias_detection_enabled: false  # Future feature
+
+# =============================================================================
+# WEEK 10: PERFORMANCE TUNING CONFIGURATION
+# =============================================================================
+# These settings control the automated tuning system.
+# DO NOT modify unless you understand the performance implications.
+
+tuning:
+  # Test Parameters (Goldilocks Test)
+  chunk_sizes_to_test: [256, 512, 1024]
+  max_tokens_to_test: [256, 512, 1024]
+  
+  # Test Query (used for latency measurements)
+  test_query: "What is this document about?"
+  
+  # Target Performance (CPU Baseline)
+  # These are the "acceptable" thresholds for CPU mode
+  target_retrieval_time_seconds: 5.0  # Max acceptable retrieval time
+  target_generation_time_seconds: 60.0  # Max acceptable generation time on CPU
+  target_total_time_seconds: 65.0  # Max acceptable total response time
+  
+  # Quality Thresholds
+  min_answer_length: 50  # Minimum characters for valid answer
+  require_punctuation: true  # Answer must end with punctuation
+  
+  # Tuning Results File
+  results_file: "logs/tuning_results.txt"
+  
+  # MVP Configuration Lock
+  # Set to true after finding optimal settings to prevent accidental changes
+  config_locked: false
 

@@ -56,13 +56,52 @@ desktop.ini
 .pytest_cache/
 .coverage
 htmlcov/
+.tox/
+.nox/
+.coverage.*
+.coverage
+.hypothesis/
 
 # Temporary files
 *.tmp
 *.bak
-temp/
+*.cache
+*.swp
+*~.nib
 
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
 
+# PyTorch
+*.pth
+*.pt
+*.ckpt
+
+# Model downloads
+models/
+checkpoints/
+*.safetensors
+
+# Documentation builds
+docs/_build/
+site/
+
+# Backup files
+*.backup
+*.backup.*
+
+# Frontend (VULNERABILITY 4: NODE_MODULES SIZE)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env
+frontend/.env.local
+
+# GitHub Actions workflow artifacts
+.github/workflows/*.log
+.github/workflows/*.txt
 
 #Ignore vscode AI rules
 .github\instructions\codacy.instructions.md
+

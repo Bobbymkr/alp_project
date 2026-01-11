@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALP Web Interface</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 800px;
+            width: 100%;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #dc3545;
+        }
+
+        .status-dot.online {
+            background: #28a745;
+        }
+
+        .status-text {
+            color: #333;
+            font-size: 0.9em;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .ask-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .ask-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .ask-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .clear-button {
+            background: #f8f9fa;
+            color: #333;
+        }
+
+        .clear-button:hover {
+            background: #e9ecef0;
+        }
+
+        .response-container {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+        }
+
+        .answer-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .answer-text {
+            color: #444;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .sources-container {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #dee2e6;
+        }
+
+        .sources-title {
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .sources-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .source-item {
+            padding: 8px 12px;
+            background: white;
+            border-radius: 3px;
+            margin-bottom: 5px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .loading-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 5px;
+            margin-top: 20px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .api-config {
+            margin-top: 30px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 5px;
+            color: #333;
+            font-size: 0.85em;
+        }
+
+        .api-config label {
+            display: inline-block;
+            margin-right: 10px;
+        }
+
+        .api-config input {
+            width: 200px;
+            padding: 5px 10px;
+            border: 1px solid #667eea;
+            border-radius: 3px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 ALP Web Interface</h1>
+        <p class="subtitle">Autonomous Learning Partner - Ask Questions About Your Documents</p>
+
+        <div class="status" id="status">
+            <div class="status-dot" id="status-dot"></div>
+            <div class="status-text" id="status-text">Connecting to API...</div>
+        </div>
+
+        <div class="input-group">
+            <label for="question">Your Question:</label>
+            <textarea
+                id="question"
+                placeholder="Ask a question about your documents..."></textarea>
+        </div>
+
+        <div class="button-container">
+            <button class="ask-button" id="ask-button" onclick="askQuestion()">Ask Question</button>
+            <button class="clear-button" onclick="clearResponse()">Clear</button>
+        </div>
+
+        <div id="loading" class="loading-container hidden">
+            <div class="spinner"></div>
+            <span>Thinking... This may take 30-60 seconds on CPU</span>
+        </div>
+
+        <div id="response-container" class="response-container hidden">
+            <div class="answer-label">Answer:</div>
+            <div class="answer-text" id="answer"></div>
+            <div class="sources-container hidden" id="sources-container">
+                <div class="sources-title">Sources:</div>
+                <ul class="sources-list" id="sources-list"></ul>
+            </div>
+        </div>
+
+        <div id="error" class="error-message hidden"></div>
+
+        <div class="api-config">
+            <strong>API Configuration:</strong>
+            <br><br>
+            <label for="api-url">API URL:</label>
+            <input type="text" id="api-url" value="http://localhost:8000" placeholder="http://localhost:8000">
+            <button onclick="checkStatus()" style="padding: 5px 15px; margin-left: 10px;">Check</button>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        let API_URL = 'http://localhost:8000';
+
+        // DOM Elements
+        const questionInput = document.getElementById('question');
+        const askButton = document.getElementById('ask-button');
+        const loadingDiv = document.getElementById('loading');
+        const responseContainer = document.getElementById('response-container');
+        const answerDiv = document.getElementById('answer');
+        const sourcesContainer = document.getElementById('sources-container');
+        const sourcesList = document.getElementById('sources-list');
+        const errorDiv = document.getElementById('error');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const apiUrlInput = document.getElementById('api-url');
+
+        // Initialize
+        window.onload = function() {
+            checkStatus();
+        };
+
+        // Update API URL from input
+        apiUrlInput.addEventListener('change', function() {
+            API_URL = apiUrlInput.value.trim();
+            checkStatus();
+        });
+
+        // Check API Status
+        async function checkStatus() {
+            try {
+                const response = await fetch(`${API_URL}/status`);
+                const data = await response.json();
+
+                if (data.status === 'online') {
+                    statusDot.classList.add('online');
+                    statusText.textContent = `Online (${data.device} - ${data.document_count} documents)`;
+                    errorDiv.classList.add('hidden');
+                } else {
+                    statusDot.classList.remove('online');
+                    statusText.textContent = 'Offline';
+                }
+            } catch (error) {
+                statusDot.classList.remove('online');
+                statusText.textContent = 'Cannot connect to API';
+            }
+        }
+
+        // Ask Question
+        async function askQuestion() {
+            const question = questionInput.value.trim();
+
+            if (!question) {
+                showError('Please enter a question');
+                return;
+            }
+
+            // Show loading
+            askButton.disabled = true;
+            loadingDiv.classList.remove('hidden');
+            responseContainer.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+
+            try {
+                // VULNERABILITY 1: THE "DISCONNECTED" STATE
+                // Check if API URL is set correctly
+                console.log(`Sending request to: ${API_URL}/chat`);
+
+                const response = await fetch(`${API_URL}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ query: question })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Display answer
+                answerDiv.textContent = data.answer;
+                responseContainer.classList.remove('hidden');
+
+                // Display sources if available
+                if (data.sources && data.sources.length > 0) {
+                    sourcesList.innerHTML = '';
+                    data.sources.forEach(source => {
+                        const li = document.createElement('li');
+                        li.className = 'source-item';
+                        li.textContent = `${source.file} (Page ${source.page}) - Relevance: ${Math.round((1 - source.relevance) * 100)}%`;
+                        sourcesList.appendChild(li);
+                    });
+                    sourcesContainer.classList.remove('hidden');
+                } else {
+                    sourcesContainer.classList.add('hidden');
+                }
+
+            } catch (error) {
+                showError(`Failed to connect to API: ${error.message}`);
+                console.error('Error:', error);
+            } finally {
+                // Hide loading
+                askButton.disabled = false;
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        // Clear Response
+        function clearResponse() {
+            questionInput.value = '';
+            responseContainer.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+            questionInput.focus();
+        }
+
+        // Show Error
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+        }
+
+        // Enter key to submit
+        questionInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                askQuestion();
+            }
+        });
+    </script>
+</body>
+</html>
