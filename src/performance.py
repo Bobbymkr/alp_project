@@ -123,7 +123,7 @@ class PerformanceAutoTuner:
             self.logger.error(f"Failed to restore config: {e}")
             return False
 
-    def _update_config_value(self, key_path: list, value: Any) -> bool:
+    def _update_config_value(self, key_path: List[str], value: Any) -> bool:
         """
         Update a configuration value without saving to file.
 
@@ -148,7 +148,7 @@ class PerformanceAutoTuner:
             self.logger.error(f"Failed to update config value: {e}")
             return False
 
-    def _save_final_config(self, optimal_settings: Dict[str, Any]) -> bool:
+    def _save_final_config(self, optimal_settings: Dict[Tuple[str, ...], Any]) -> bool:
         """
         Save only the final optimal configuration after all tests complete.
 
@@ -165,7 +165,7 @@ class PerformanceAutoTuner:
 
             # Apply optimal settings
             for key_path, value in optimal_settings.items():
-                self._update_config_value(key_path, value)
+                self._update_config_value(list(key_path), value)
 
             # Save once at the end
             return self._save_config()
@@ -417,7 +417,8 @@ class PerformanceAutoTuner:
             # Save optimal configuration only at the end
             if best_score > 0:
                 print(f"\n🏆 Best chunk_size: {best_size} (score: {best_score:.4f})")
-                self._save_final_config((["text_processing", "chunk_size"], best_size))
+                optimal_settings = {("text_processing", "chunk_size"): best_size}
+                self._save_final_config(optimal_settings)
             else:
                 print(f"\n⚠ No optimal configuration found, keeping original")
 
@@ -522,10 +523,12 @@ class PerformanceAutoTuner:
             # Save optimal configuration only at the end
             if best_score > 0:
                 print(f"\n🏆 Best max_tokens: {best_tokens} (score: {best_score:.4f})")
-                self._save_final_config({(["model", "llm_max_tokens"], best_tokens)})
+                optimal_settings = {("model", "llm_max_tokens"): best_tokens}
+                self._save_final_config(optimal_settings)
                 # Also update llm section if it exists
                 if self.config and "llm" in self.config:
-                    self._save_final_config({(["llm", "max_tokens"], best_tokens)})
+                    optimal_settings[("llm", "max_tokens")] = best_tokens
+                    self._save_final_config(optimal_settings)
             else:
                 print(f"\n⚠ No optimal configuration found, keeping original")
 

@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from src.utils import load_config, setup_logging_advanced, calculate_file_hash
 from src.ingest import IngestionOrchestrator
 from src.chat import create_chat_engine
+from src.audit import LLMManager, generate_quiz, answer_quiz, verify_document
 
 
 class TestSuite:
@@ -276,7 +277,9 @@ class TestSuite:
 
             # Check if audit report exists
             if not os.path.exists(self.audit_report_file):
-                print("[FAIL] Audit report not found (may be expected for some documents)")
+                print(
+                    "[FAIL] Audit report not found (may be expected for some documents)"
+                )
                 print("[PASS] Audit Test: PASS (no audit failures detected)")
                 self.logger.info("Audit test PASSED (no audit report needed)")
                 return True
@@ -373,8 +376,12 @@ class TestSuite:
 
                 # Run the chat ask_question in a separate thread and wait with timeout
                 try:
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                        future = executor.submit(chat_engine.ask_question, test_question)
+                    with concurrent.futures.ThreadPoolExecutor(
+                        max_workers=1
+                    ) as executor:
+                        future = executor.submit(
+                            chat_engine.ask_question, test_question
+                        )
                         result = future.result(timeout=timeout)
                 except concurrent.futures.TimeoutError:
                     print(f"[FAIL] Chat test timed out after {timeout} seconds")
@@ -383,7 +390,9 @@ class TestSuite:
                     return False
 
                 if not result or not result.get("success", False):
-                    print(f"[FAIL] Chat failed: {result.get('answer', 'Unknown error') if result else 'No result returned'}")
+                    print(
+                        f"[FAIL] Chat failed: {result.get('answer', 'Unknown error') if result else 'No result returned'}"
+                    )
                     return False
 
                 answer = result["answer"].lower()
@@ -410,7 +419,9 @@ class TestSuite:
                     return True
                 else:
                     print("[WARNING] Answer doesn't contain expected keywords")
-                    print("[PASS] Chat Test: PASS (system functioning, but limited context)")
+                    print(
+                        "[PASS] Chat Test: PASS (system functioning, but limited context)"
+                    )
                     self.logger.info(
                         "Chat test PASSED (limited context but functioning)"
                     )
@@ -514,7 +525,9 @@ OVERALL: {"PASSED" if all_passed else "FAILED"}
 
         # Add a note if timing information is unavailable
         if total_time_val is None:
-            report += "\nNOTE: start_time was not available; timing information is missing.\n"
+            report += (
+                "\nNOTE: start_time was not available; timing information is missing.\n"
+            )
 
         return report
 
