@@ -290,9 +290,10 @@
         </div>
     </div>
 
+    <script src="config.js"></script>
     <script>
         // Configuration
-        let API_URL = 'http://localhost:8000';
+        let API_URL = CONFIG.apiUrl;
 
         // DOM Elements
         const questionInput = document.getElementById('question');
@@ -321,7 +322,14 @@
         // Check API Status
         async function checkStatus() {
             try {
-                const response = await fetch(`${API_URL}/status`);
+                const headers = {};
+                if (CONFIG.apiKey) {
+                    headers['X-API-Key'] = CONFIG.apiKey;
+                }
+
+                const response = await fetch(`${API_URL}/status`, {
+                    headers: headers
+                });
                 const data = await response.json();
 
                 if (data.status === 'online') {
@@ -354,15 +362,20 @@
             errorDiv.classList.add('hidden');
 
             try {
-                // VULNERABILITY 1: THE "DISCONNECTED" STATE
                 // Check if API URL is set correctly
                 console.log(`Sending request to: ${API_URL}/chat`);
 
+                // Build headers
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+                if (CONFIG.apiKey) {
+                    headers['X-API-Key'] = CONFIG.apiKey;
+                }
+
                 const response = await fetch(`${API_URL}/chat`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: headers,
                     body: JSON.stringify({ query: question })
                 });
 

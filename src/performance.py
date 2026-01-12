@@ -1,10 +1,10 @@
 """
 Performance Optimization Module - Auto-Tuner
-Version: 1.0 (Week 11 - THE TUNER)
+Version: 1.0 (Week 10 - THE TUNER)
 Description: Automated configuration optimization based on performance testing
 Follows PROJECT RULES: Security First, Robust Error Handling, Clean Code
 
-This module automates the optimization logic from Week 10, replacing manual
+This module automates optimization logic from Week 10, replacing manual
 tuning with an algorithm that finds the "Sweet Spot" for performance.
 """
 
@@ -77,26 +77,124 @@ class PerformanceAutoTuner:
             self.logger.error(f"Failed to save config: {e}")
             return False
 
+    def _backup_config(self) -> Optional[str]:
+        """
+        Create backup of current configuration.
+
+        Returns:
+            Backup file path if successful, None otherwise
+        """
+        try:
+            import shutil
+            from datetime import datetime
+
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_path = f"{self.config_path}.backup_{timestamp}"
+
+            shutil.copy2(self.config_path, backup_path)
+            self.logger.info(f"Configuration backed up to: {backup_path}")
+
+            return backup_path
+
+        except Exception as e:
+            self.logger.error(f"Failed to backup config: {e}")
+            return None
+
+    def _restore_config(self, backup_path: str) -> bool:
+        """
+        Restore configuration from backup.
+
+        Args:
+            backup_path: Path to backup file
+
+        Returns:
+            True if restore successful, False otherwise
+        """
+        try:
+            import shutil
+
+            shutil.copy2(backup_path, self.config_path)
+            self.logger.info(f"Configuration restored from: {backup_path}")
+
+            # Reload config to restore in-memory state
+            return self._load_config()
+
+        except Exception as e:
+            self.logger.error(f"Failed to restore config: {e}")
+            return False
+
+    def _update_config_value(self, key_path: list, value: Any) -> bool:
+        """
+        Update a configuration value without saving to file.
+
+        Args:
+            key_path: List of nested keys (e.g., ["text_processing", "chunk_size"])
+            value: Value to set
+
+        Returns:
+            True if update successful, False otherwise
+        """
+        try:
+            config = self.config
+            for key in key_path[:-1]:
+                if key not in config:
+                    config[key] = {}
+                config = config[key]
+
+            config[key_path[-1]] = value
+            return True
+
+        except Exception as e:
+            self.logger.error(f"Failed to update config value: {e}")
+            return False
+
+    def _save_final_config(self, optimal_settings: Dict[str, Any]) -> bool:
+        """
+        Save only the final optimal configuration after all tests complete.
+
+        Args:
+            optimal_settings: Dictionary of optimal settings to save
+
+        Returns:
+            True if save successful, False otherwise
+        """
+        try:
+            # Load fresh config to ensure clean state
+            if not self._load_config():
+                return False
+
+            # Apply optimal settings
+            for key_path, value in optimal_settings.items():
+                self._update_config_value(key_path, value)
+
+            # Save once at the end
+            return self._save_config()
+
+        except Exception as e:
+            self.logger.error(f"Failed to save final config: {e}")
+            return False
+
     def _update_chunk_size(self, chunk_size: int) -> None:
-        """Update chunk_size in config."""
-        if self.config:
-            if "text_processing" not in self.config:
-                self.config["text_processing"] = {}
-            self.config["text_processing"]["chunk_size"] = chunk_size
-            self._save_config()
+        """
+        Update chunk_size in config in-memory only.
+
+        Note: This does NOT save to file immediately.
+        Use _save_final_config() to apply changes.
+        """
+        self._update_config_value(["text_processing", "chunk_size"], chunk_size)
 
     def _update_max_tokens(self, max_tokens: int) -> None:
-        """Update max_tokens in config."""
-        if self.config:
-            if "model" not in self.config:
-                self.config["model"] = {}
-            self.config["model"]["llm_max_tokens"] = max_tokens
+        """
+        Update max_tokens in config in-memory only.
 
-            # Also update llm section if it exists
-            if "llm" in self.config:
-                self.config["llm"]["max_tokens"] = max_tokens
+        Note: This does NOT save to file immediately.
+        Use _save_final_config() to apply changes.
+        """
+        self._update_config_value(["model", "llm_max_tokens"], max_tokens)
 
-            self._save_config()
+        # Also update llm section if it exists
+        if self.config and "llm" in self.config:
+            self._update_config_value(["llm", "max_tokens"], max_tokens)
 
     def _run_latency_test(self, test_query: str) -> Dict[str, float]:
         """
@@ -126,44 +224,81 @@ class PerformanceAutoTuner:
 
     def _check_answer_quality(self, test_query: str) -> Tuple[str, bool, float]:
         """
-        Check the quality of an answer.
+        Check the quality of an answer based on latency test results.
 
         Returns:
             Tuple of (quality_rating, is_complete, accuracy_score)
+
+        Note: This is a simplified quality assessment based on answer metrics.
+        For production use, implement semantic similarity comparison against
+        ground truth test queries using embedding-based metrics (BLEU, ROUGE).
         """
-        # This is a simplified quality check
-        # In production, you would run the actual query and evaluate
+        if not ANALYTICS_AVAILABLE:
+            self.logger.error("Analytics module not available for quality check")
+            return "Unknown", False, 0.0
 
-        # For now, use timing as a proxy for quality
-        # Faster is better, but we penalize extremely fast times
-        latency = self._run_latency_test(test_query)
-        total_time = latency.get("total_time", 60)
+        try:
+            # Run latency test to get answer metrics
+            latency = self._run_latency_test(test_query)
 
-        # Accuracy score based on timing (inverse relationship)
-        # Assuming optimal time is around 30-45 seconds for quality
-        if 30 <= total_time <= 45:
-            accuracy_score = 0.9  # High accuracy
-        elif 15 <= total_time < 30:
-            accuracy_score = 0.8  # Good accuracy, fast
-        elif 45 < total_time <= 60:
-            accuracy_score = 0.7  # OK accuracy, slow
-        elif total_time < 15:
-            accuracy_score = 0.5  # Too fast = low quality
-        else:
-            accuracy_score = 0.3  # Too slow = bad experience
+            # Get quality metrics from latency test
+            answer_length = latency.get("answer_length", 0)
+            is_complete = latency.get("is_complete", False)
+            chunks_retrieved = latency.get("chunks_retrieved", 0)
+            retrieval_time = latency.get("retrieval_time", 0)
+            generation_time = latency.get("generation_time", 0)
 
-        # Quality rating
-        if accuracy_score >= 0.8:
-            quality = "Good"
-        elif accuracy_score >= 0.6:
-            quality = "OK"
-        else:
-            quality = "Bad"
+            # Quality Assessment Logic
+            # 1. Answer should be long enough to be meaningful
+            length_score = 0.0
+            if answer_length >= 50:
+                length_score = 0.5  # Meets minimum
+            if answer_length >= 100:
+                length_score = 0.8  # Good length
+            if answer_length >= 200:
+                length_score = 1.0  # Excellent length
 
-        # Check if complete (based on timing)
-        is_complete = total_time > 10  # More than 10s = likely complete
+            # 2. Answer should be complete (ends with punctuation)
+            completeness_score = 1.0 if is_complete else 0.3
 
-        return quality, is_complete, accuracy_score
+            # 3. Retrieved relevant chunks
+            retrieval_score = 0.0
+            if chunks_retrieved >= 1:
+                retrieval_score = 0.5  # Found some context
+            if chunks_retrieved >= 3:
+                retrieval_score = 0.8  # Good context
+            if chunks_retrieved >= 5:
+                retrieval_score = 1.0  # Excellent context
+
+            # 4. Reasonable retrieval time (not too fast or too slow)
+            time_score = 0.0
+            if 0.1 <= retrieval_time <= 5.0:
+                time_score = 1.0  # Good retrieval time
+            elif retrieval_time > 0:
+                time_score = 0.5  # Acceptable retrieval time
+
+            # Calculate combined accuracy score
+            # Weighted average: completeness (40%), length (30%), retrieval (20%), time (10%)
+            accuracy_score = (
+                completeness_score * 0.40
+                + length_score * 0.30
+                + retrieval_score * 0.20
+                + time_score * 0.10
+            )
+
+            # Quality rating
+            if accuracy_score >= 0.8:
+                quality = "Good"
+            elif accuracy_score >= 0.6:
+                quality = "OK"
+            else:
+                quality = "Needs Improvement"
+
+            return quality, is_complete, accuracy_score
+
+        except Exception as e:
+            self.logger.error(f"Error checking answer quality: {e}")
+            return "Error", False, 0.0
 
     def _calculate_score(self, accuracy: float, time_seconds: float) -> float:
         """
@@ -203,67 +338,96 @@ class PerformanceAutoTuner:
         if sizes is None:
             sizes = [256, 512, 1024]
 
+        # Store original value for later
         original_chunk_size = self.config.get("text_processing", {}).get(
             "chunk_size", 500
         )
+
+        # Create backup before testing
+        backup_path = self._backup_config()
+        if not backup_path:
+            self.logger.error("Failed to create config backup, aborting test")
+            return {}
 
         print("\n" + "=" * 60)
         print("GOLDILOCKS TEST - Chunk Size Optimization")
         print("=" * 60)
         print(f"Testing sizes: {sizes}")
         print(f"Test query: '{test_query}'")
+        print(f"Config backup: {backup_path}")
         print("-" * 60)
 
         results = {}
+        best_score = 0
+        best_size = original_chunk_size
 
-        for size in sizes:
-            print(f"\n🔧 Testing chunk_size = {size}...")
+        try:
+            for size in sizes:
+                print(f"\n🔧 Testing chunk_size = {size}...")
 
-            # Update config
-            self._update_chunk_size(size)
+                # Update config in-memory only (does NOT save to file)
+                self._update_chunk_size(size)
 
-            # Run latency test
-            latency = self._run_latency_test(test_query)
+                # Run latency test
+                latency = self._run_latency_test(test_query)
 
-            # Get quality metrics
-            quality, is_complete, accuracy = self._check_answer_quality(test_query)
+                # Get quality metrics
+                quality, is_complete, accuracy = self._check_answer_quality(test_query)
 
-            total_time = latency.get("total_time", 0)
+                total_time = latency.get("total_time", 0)
 
-            # Calculate combined score
-            score = self._calculate_score(accuracy, total_time)
+                # Calculate combined score
+                score = self._calculate_score(accuracy, total_time)
 
-            results[size] = {
-                "latency": latency,
-                "quality": quality,
-                "is_complete": is_complete,
-                "accuracy": accuracy,
-                "score": score,
-            }
+                results[size] = {
+                    "latency": latency,
+                    "quality": quality,
+                    "is_complete": is_complete,
+                    "accuracy": accuracy,
+                    "score": score,
+                }
 
-            # Log result
-            if ANALYTICS_AVAILABLE:
-                log_tuning_result(
-                    "CHUNK_SIZE_AUTO",
-                    "chunk_size",
-                    size,
-                    latency,
-                    quality,
-                    f"Score={score:.4f}, Accuracy={accuracy:.2f}",
-                    self.config_path,
-                    self.logger,
-                )
+                # Track best configuration
+                if score > best_score:
+                    best_score = score
+                    best_size = size
 
-            # Display result
-            print(f"  ✓ Total Time: {total_time:.1f}s")
-            print(f"  ✓ Quality: {quality}")
-            print(f"  ✓ Accuracy: {accuracy:.2f}")
-            print(f"  ✓ Score: {score:.4f}")
+                # Log result
+                if ANALYTICS_AVAILABLE:
+                    log_tuning_result(
+                        "CHUNK_SIZE_AUTO",
+                        "chunk_size",
+                        size,
+                        latency,
+                        quality,
+                        f"Score={score:.4f}, Accuracy={accuracy:.2f}",
+                        self.config_path,
+                        self.logger,
+                    )
 
-        # Restore original chunk_size
-        self._update_chunk_size(original_chunk_size)
+                # Display result
+                print(f"  ✓ Total Time: {total_time:.1f}s")
+                print(f"  ✓ Quality: {quality}")
+                print(f"  ✓ Accuracy: {accuracy:.2f}")
+                print(f"  ✓ Score: {score:.4f}")
 
-        return results
+            # Restore original in-memory config
+            self._update_chunk_size(original_chunk_size)
+
+            # Save optimal configuration only at the end
+            if best_score > 0:
+                print(f"\n🏆 Best chunk_size: {best_size} (score: {best_score:.4f})")
+                self._save_final_config((["text_processing", "chunk_size"], best_size))
+            else:
+                print(f"\n⚠ No optimal configuration found, keeping original")
+
+            return results
+
+        except Exception as e:
+            self.logger.error(f"Error during chunk size testing: {e}")
+            self._restore_config(backup_path)
+            self.logger.info("Configuration restored from backup")
+            return {}
 
     def test_max_tokens(
         self, test_query: str, tokens: list = None
@@ -281,65 +445,97 @@ class PerformanceAutoTuner:
         if tokens is None:
             tokens = [256, 512, 1024]
 
+        # Store original value for later
         original_max_tokens = self.config.get("model", {}).get("llm_max_tokens", 512)
+
+        # Create backup before testing
+        backup_path = self._backup_config()
+        if not backup_path:
+            self.logger.error("Failed to create config backup, aborting test")
+            return {}
 
         print("\n" + "=" * 60)
         print("LATENCY TEST - Max Tokens Optimization")
         print("=" * 60)
         print(f"Testing values: {tokens}")
         print(f"Test query: '{test_query}'")
+        print(f"Config backup: {backup_path}")
         print("-" * 60)
 
         results = {}
+        best_score = 0
+        best_tokens = original_max_tokens
 
-        for token_count in tokens:
-            print(f"\n🔧 Testing max_tokens = {token_count}...")
+        try:
+            for token_count in tokens:
+                print(f"\n🔧 Testing max_tokens = {token_count}...")
 
-            # Update config
-            self._update_max_tokens(token_count)
+                # Update config in-memory only (does NOT save to file)
+                self._update_max_tokens(token_count)
 
-            # Run latency test
-            latency = self._run_latency_test(test_query)
+                # Run latency test
+                latency = self._run_latency_test(test_query)
 
-            # Get quality metrics
-            quality, is_complete, accuracy = self._check_answer_quality(test_query)
+                # Get quality metrics
+                quality, is_complete, accuracy = self._check_answer_quality(test_query)
 
-            total_time = latency.get("total_time", 0)
+                total_time = latency.get("total_time", 0)
 
-            # Calculate combined score
-            score = self._calculate_score(accuracy, total_time)
+                # Calculate combined score
+                score = self._calculate_score(accuracy, total_time)
 
-            results[token_count] = {
-                "latency": latency,
-                "quality": quality,
-                "is_complete": is_complete,
-                "accuracy": accuracy,
-                "score": score,
-            }
+                results[token_count] = {
+                    "latency": latency,
+                    "quality": quality,
+                    "is_complete": is_complete,
+                    "accuracy": accuracy,
+                    "score": score,
+                }
 
-            # Log result
-            if ANALYTICS_AVAILABLE:
-                log_tuning_result(
-                    "MAX_TOKENS_AUTO",
-                    "max_tokens",
-                    token_count,
-                    latency,
-                    quality,
-                    f"Score={score:.4f}, Accuracy={accuracy:.2f}",
-                    self.config_path,
-                    self.logger,
-                )
+                # Track best configuration
+                if score > best_score:
+                    best_score = score
+                    best_tokens = token_count
 
-            # Display result
-            print(f"  ✓ Total Time: {total_time:.1f}s")
-            print(f"  ✓ Quality: {quality}")
-            print(f"  ✓ Accuracy: {accuracy:.2f}")
-            print(f"  ✓ Score: {score:.4f}")
+                # Log result
+                if ANALYTICS_AVAILABLE:
+                    log_tuning_result(
+                        "MAX_TOKENS_AUTO",
+                        "max_tokens",
+                        token_count,
+                        latency,
+                        quality,
+                        f"Score={score:.4f}, Accuracy={accuracy:.2f}",
+                        self.config_path,
+                        self.logger,
+                    )
 
-        # Restore original max_tokens
-        self._update_max_tokens(original_max_tokens)
+                # Display result
+                print(f"  ✓ Total Time: {total_time:.1f}s")
+                print(f"  ✓ Quality: {quality}")
+                print(f"  ✓ Accuracy: {accuracy:.2f}")
+                print(f"  ✓ Score: {score:.4f}")
 
-        return results
+            # Restore original in-memory config
+            self._update_max_tokens(original_max_tokens)
+
+            # Save optimal configuration only at the end
+            if best_score > 0:
+                print(f"\n🏆 Best max_tokens: {best_tokens} (score: {best_score:.4f})")
+                self._save_final_config({(["model", "llm_max_tokens"], best_tokens)})
+                # Also update llm section if it exists
+                if self.config and "llm" in self.config:
+                    self._save_final_config({(["llm", "max_tokens"], best_tokens)})
+            else:
+                print(f"\n⚠ No optimal configuration found, keeping original")
+
+            return results
+
+        except Exception as e:
+            self.logger.error(f"Error during max tokens testing: {e}")
+            self._restore_config(backup_path)
+            self.logger.info("Configuration restored from backup")
+            return {}
 
     def auto_optimize_config(
         self, test_query: str = "What is this document about?"

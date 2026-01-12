@@ -721,10 +721,12 @@ class ALPApplication:
         Week 10: THE TUNER - Performance Optimization & Metrics.
 
         Interactive menu for running performance tests and tuning parameters.
-        Implements the "Race Mechanics" approach to find the sweet spot.
+        Implements "Race Mechanics" approach to find sweet spot.
         """
-        assert self.config is not None
-        assert self.logger is not None
+        if self.config is None:
+            raise RuntimeError("Configuration not initialized")
+        if self.logger is None:
+            raise RuntimeError("Logger not initialized")
 
         console = Console() if RICH_AVAILABLE else None
 
