@@ -11,7 +11,7 @@ tuning with an algorithm that finds the "Sweet Spot" for performance.
 import os
 import yaml
 import logging
-from typing import Dict, Any, Tuple, Optional
+from typing import Dict, Any, Tuple, Optional, List
 from datetime import datetime
 
 # Import existing functions
@@ -406,10 +406,10 @@ class PerformanceAutoTuner:
                     )
 
                 # Display result
-                print(f"  ✓ Total Time: {total_time:.1f}s")
-                print(f"  ✓ Quality: {quality}")
-                print(f"  ✓ Accuracy: {accuracy:.2f}")
-                print(f"  ✓ Score: {score:.4f}")
+                print(f"  [PASS] Total Time: {total_time:.1f}s")
+                print(f"  [PASS] Quality: {quality}")
+                print(f"  [PASS] Accuracy: {accuracy:.2f}")
+                print(f"  [PASS] Score: {score:.4f}")
 
             # Restore original in-memory config
             self._update_chunk_size(original_chunk_size)
@@ -420,7 +420,7 @@ class PerformanceAutoTuner:
                 optimal_settings = {("text_processing", "chunk_size"): best_size}
                 self._save_final_config(optimal_settings)
             else:
-                print(f"\n⚠ No optimal configuration found, keeping original")
+                print(f"\n[WARN] No optimal configuration found, keeping original")
 
             return results
 
@@ -512,10 +512,10 @@ class PerformanceAutoTuner:
                     )
 
                 # Display result
-                print(f"  ✓ Total Time: {total_time:.1f}s")
-                print(f"  ✓ Quality: {quality}")
-                print(f"  ✓ Accuracy: {accuracy:.2f}")
-                print(f"  ✓ Score: {score:.4f}")
+                print(f"  [PASS] Total Time: {total_time:.1f}s")
+                print(f"  [PASS] Quality: {quality}")
+                print(f"  [PASS] Accuracy: {accuracy:.2f}")
+                print(f"  [PASS] Score: {score:.4f}")
 
             # Restore original in-memory config
             self._update_max_tokens(original_max_tokens)
@@ -530,7 +530,7 @@ class PerformanceAutoTuner:
                     optimal_settings[("llm", "max_tokens")] = best_tokens
                     self._save_final_config(optimal_settings)
             else:
-                print(f"\n⚠ No optimal configuration found, keeping original")
+                print(f"\n[WARN] No optimal configuration found, keeping original")
 
             return results
 
@@ -565,7 +565,7 @@ class PerformanceAutoTuner:
             "chroma_db_dir", "data/chroma_db"
         )
         if not os.path.exists(chroma_db_dir):
-            print("\n⚠️  WARNING: No knowledge base found!")
+            print("\n[WARN]️  WARNING: No knowledge base found!")
             print("Please ingest documents first.")
             return {"error": "No documents ingested"}
 

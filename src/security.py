@@ -849,17 +849,17 @@ if __name__ == "__main__":
     # Test password hashing
     test_password = "TestPassword123"
     hashed = sm.hash_password(test_password)
-    print(f"✓ Password hashed: {len(hashed)} bytes")
+    print(f"[PASS] Password hashed: {len(hashed)} bytes")
     
     # Test password verification
     if sm.verify_password(test_password, hashed):
-        print("✓ Password verification successful")
+        print("[PASS] Password verification successful")
     else:
         print("✗ Password verification failed")
     
     # Test wrong password
     if not sm.verify_password("WrongPassword", hashed):
-        print("✓ Wrong password correctly rejected")
+        print("[PASS] Wrong password correctly rejected")
     
     print("\nSecurity module tests completed!")
 

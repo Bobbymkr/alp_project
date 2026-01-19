@@ -181,7 +181,7 @@ class ChatEngine:
             doc_count = self.collection.count()
             
             self.logger.info(f"ChromaDB connected: {doc_count} documents in collection")
-            print(f"✓ ChromaDB connected: {doc_count} documents available")
+            print(f"[PASS] ChromaDB connected: {doc_count} documents available")
             
             return True
             
@@ -231,7 +231,7 @@ class ChatEngine:
             if self.tokenizer.pad_token is None:
                 self.tokenizer.pad_token = self.tokenizer.eos_token
             
-            print(f"✓ Tokenizer loaded")
+            print(f"[PASS] Tokenizer loaded")
             
             # Load model
             model = AutoModelForCausalLM.from_pretrained(
@@ -246,7 +246,7 @@ class ChatEngine:
             if self.device == "cpu":
                 model = model.to(self.device)
             
-            print(f"✓ Model loaded on {self.device}")
+            print(f"[PASS] Model loaded on {self.device}")
             
             # Create pipeline
             self.llm_pipeline = pipeline(
@@ -262,7 +262,7 @@ class ChatEngine:
             )
             
             self.logger.info(f"LLM initialized: {self.model_name} on {self.device}")
-            print(f"✓ LLM ready for questions\n")
+            print(f"[PASS] LLM ready for questions\n")
             
             return True
             
@@ -480,7 +480,7 @@ ANSWER:"""
             self.logger.info(f"Answer generated in {generation_time:.2f}s")
             
             if self.device == "cpu":
-                print(f"✓ Answer generated in {generation_time:.2f}s\n")
+                print(f"[PASS] Answer generated in {generation_time:.2f}s\n")
             
             return answer
             
@@ -684,7 +684,7 @@ if __name__ == "__main__":
     engine = create_chat_engine(config, logger)
     
     if engine:
-        print("✓ Chat engine created successfully")
+        print("[PASS] Chat engine created successfully")
         
         # Test question
         test_question = "What is this document about?"
