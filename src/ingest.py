@@ -14,6 +14,7 @@ from dataclasses import dataclass
 # PyMuPDF for PDF processing
 try:
     import fitz  # PyMuPDF
+
     PYMUPDF_AVAILABLE = True
 except ImportError:
     PYMUPDF_AVAILABLE = False
@@ -30,7 +31,7 @@ try:
             from langchain.text_splitter import RecursiveCharacterTextSplitter
         except (ImportError, ValueError):
             raise ImportError("LangChain text splitter not available")
-    
+
     # Try LangChain 1.x Document import
     try:
         from langchain_core.documents import Document
@@ -40,10 +41,11 @@ try:
             from langchain.schema import Document
         except (ImportError, ValueError):
             raise ImportError("LangChain Document not available")
-    
+
     LANGCHAIN_AVAILABLE = True
 except (ImportError, ValueError) as e:
     LANGCHAIN_AVAILABLE = False
+
     # Don't log warning at import time (may be due to dependency issues)
     # Create a minimal Document class for type hints
     class Document:
@@ -51,30 +53,38 @@ except (ImportError, ValueError) as e:
             self.page_content = page_content
             self.metadata = metadata or {}
 
+
 # sentence-transformers for embeddings
 try:
     from sentence_transformers import SentenceTransformer
+
     SENTENCE_TRANSFORMERS_AVAILABLE = True
 except (ImportError, ValueError) as e:
     # ValueError can occur with Keras compatibility issues
     SENTENCE_TRANSFORMERS_AVAILABLE = False
-    logging.warning(f"sentence-transformers not available: {e}. Embedding generation will not work.")
+    logging.warning(
+        f"sentence-transformers not available: {e}. Embedding generation will not work."
+    )
 
 # tqdm for progress tracking
 try:
     from tqdm import tqdm
+
     TQDM_AVAILABLE = True
 except ImportError:
     TQDM_AVAILABLE = False
     logging.warning("tqdm not available. Progress bars will not be shown.")
+
     # Create a minimal tqdm replacement
     def tqdm(iterable=None, **kwargs):
         return iterable if iterable else range(0)
+
 
 # ChromaDB for vector storage
 try:
     import chromadb
     from chromadb.config import Settings
+
     CHROMADB_AVAILABLE = True
 except ImportError:
     CHROMADB_AVAILABLE = False
@@ -91,12 +101,13 @@ from src.utils import (
     format_timestamp,
     load_processing_history,
     save_processing_history,
-    add_processing_record
+    add_processing_record,
 )
 
 # Audit module for consistency checking (Week 5)
 try:
     from src.audit import verify_document as audit_verify_document
+
     AUDIT_AVAILABLE = True
 except ImportError:
     AUDIT_AVAILABLE = False
@@ -107,7 +118,7 @@ except ImportError:
 class ProcessingResult:
     """
     Result of processing a single file.
-    
+
     Attributes:
         success: Whether processing succeeded
         file_path: Path to the processed file
@@ -115,6 +126,7 @@ class ProcessingResult:
         error_message: Error message if failed, None if successful
         processing_time: Time taken to process in seconds
     """
+
     success: bool
     file_path: str
     chunks_created: int = 0
@@ -126,7 +138,7 @@ class ProcessingResult:
 class IngestionReport:
     """
     Report of directory processing operation.
-    
+
     Attributes:
         success_count: Number of successfully processed files
         failure_count: Number of failed files
@@ -134,6 +146,7 @@ class IngestionReport:
         total_chunks: Total number of chunks created
         processing_time: Total processing time in seconds
     """
+
     success_count: int = 0
     failure_count: int = 0
     total_files: int = 0
@@ -144,79 +157,81 @@ class IngestionReport:
 class PDFProcessor:
     """
     Extracts text and information from PDF files.
-    
+
     This class reads PDF files and pulls out the text content so we can
     learn from it. Think of it as a "PDF reader" that converts book pages
     into text that the computer can understand.
-    
+
     It handles problems gracefully (fail-soft):
     - If one page fails, it continues with other pages
     - If a PDF is corrupted, it logs the error and moves on
     - If a PDF is password-protected, it skips it
-    
+
     Responsibilities:
     - Check if PDF files are valid before processing
     - Extract text from each page
     - Get metadata (title, author, page count)
     - Handle errors without crashing the system
-    
+
     Example:
         >>> processor = PDFProcessor(config, logger)
         >>> text_pages = processor.extract_text("book.pdf")
         >>> if text_pages:
         ...     print(f"Extracted {len(text_pages)} pages")
     """
-    
+
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
         Initialize PDF processor.
-        
+
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
         """
         self.config = config
         self.logger = logger
-    
+
     def extract_text(self, pdf_path: str) -> Optional[List[Tuple[str, int]]]:
         """
         Extract text from PDF file, preserving page numbers.
-        
+
         Uses:
         - validate_pdf_file() from src.utils
         - sanitize_filename() from src.utils
         - log_failed_file() from src.utils on errors
-        
+
         Implements fail-soft: logs errors and returns None instead of crashing.
-        
+
         Args:
             pdf_path: Path to PDF file
-            
+
         Returns:
             List of tuples (text_content, page_number) where page_number is 1-indexed,
             or None on error. Each tuple represents one page of the PDF.
         """
         if not PYMUPDF_AVAILABLE:
-            error_msg = "PyMuPDF (fitz) not available. Install with: pip install pymupdf"
+            error_msg = (
+                "PyMuPDF (fitz) not available. Install with: pip install pymupdf"
+            )
             self.logger.error(error_msg)
             log_failed_file(pdf_path, error_msg, self.config)
             return None
-        
+
         # Validate PDF file first (uses existing utility)
         if not self.validate_pdf(pdf_path):
             error_msg = "PDF file validation failed"
             self.logger.error(f"{error_msg}: {pdf_path}")
             log_failed_file(pdf_path, error_msg, self.config)
             return None
-        
+
         # Sanitize filename for security (uses existing utility)
         safe_filename = sanitize_filename(pdf_path)
         self.logger.debug(f"Extracting text from: {safe_filename}")
-        
+
         try:
             # Open PDF document
             doc = fitz.open(pdf_path)
-            
+
             # Extract text page by page (handles large files better)
             # Return list of (text_content, page_number) tuples to preserve page numbers
             page_data = []
@@ -224,58 +239,62 @@ class PDFProcessor:
                 try:
                     page = doc[page_num]
                     page_text = page.get_text()
-                    
+
                     if page_text.strip():  # Only add non-empty pages
                         # Store as tuple: (text_content, page_number)
                         # page_number is 1-indexed (page 1, 2, 3...)
                         page_data.append((page_text, page_num + 1))
                 except Exception as page_error:
                     # Log page error but continue with other pages (fail-soft)
-                    self.logger.warning(f"Error extracting page {page_num} from {pdf_path}: {page_error}")
+                    self.logger.warning(
+                        f"Error extracting page {page_num} from {pdf_path}: {page_error}"
+                    )
                     continue
-            
+
             doc.close()
-            
+
             # Return list of page tuples
             if page_data:
-                self.logger.info(f"Successfully extracted text from {pdf_path} ({len(page_data)} pages)")
+                self.logger.info(
+                    f"Successfully extracted text from {pdf_path} ({len(page_data)} pages)"
+                )
                 return page_data
             else:
                 error_msg = "No text extracted from PDF (may be image-only or empty)"
                 self.logger.warning(f"{error_msg}: {pdf_path}")
                 log_failed_file(pdf_path, error_msg, self.config)
                 return None
-                
+
         except fitz.FileDataError as e:
             # Corrupted PDF file
             error_msg = f"PDF file is corrupted: {str(e)}"
             self.logger.error(f"{error_msg}: {pdf_path}")
             log_failed_file(pdf_path, error_msg, self.config)
             return None
-            
+
         except fitz.PasswordError:
             # Encrypted/Password-protected PDF
             error_msg = "PDF is password-protected (encrypted)"
             self.logger.warning(f"{error_msg}: {pdf_path}")
             log_failed_file(pdf_path, error_msg, self.config)
             return None
-            
+
         except Exception as e:
             # Any other error
             error_msg = f"Unexpected error extracting text: {str(e)}"
             self.logger.error(f"{error_msg}: {pdf_path}")
             log_failed_file(pdf_path, error_msg, self.config)
             return None
-    
+
     def extract_metadata(self, pdf_path: str) -> Dict[str, Any]:
         """
         Extract PDF metadata (title, author, page count, etc.).
-        
+
         Implements fail-soft: returns minimal metadata on error.
-        
+
         Args:
             pdf_path: Path to PDF file
-            
+
         Returns:
             Dictionary with metadata fields:
             - title: PDF title
@@ -301,9 +320,9 @@ class PDFProcessor:
                 "modification_date": None,
                 "page_count": 0,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-        
+
         # Validate PDF first
         if not self.validate_pdf(pdf_path):
             error_msg = "PDF validation failed"
@@ -318,41 +337,41 @@ class PDFProcessor:
                 "modification_date": None,
                 "page_count": 0,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-        
+
         try:
             # Open PDF document
             doc = fitz.open(pdf_path)
-            
+
             # Extract metadata
             metadata = doc.metadata
-            
+
             # Get page count
             page_count = len(doc)
-            
+
             doc.close()
-            
+
             # Format dates (PyMuPDF returns as strings)
-            creation_date = metadata.get('creationDate', '')
-            mod_date = metadata.get('modDate', '')
-            
+            creation_date = metadata.get("creationDate", "")
+            mod_date = metadata.get("modDate", "")
+
             result = {
-                "title": metadata.get('title', '').strip() or None,
-                "author": metadata.get('author', '').strip() or None,
-                "subject": metadata.get('subject', '').strip() or None,
-                "creator": metadata.get('creator', '').strip() or None,
-                "producer": metadata.get('producer', '').strip() or None,
+                "title": metadata.get("title", "").strip() or None,
+                "author": metadata.get("author", "").strip() or None,
+                "subject": metadata.get("subject", "").strip() or None,
+                "creator": metadata.get("creator", "").strip() or None,
+                "producer": metadata.get("producer", "").strip() or None,
                 "creation_date": creation_date if creation_date else None,
                 "modification_date": mod_date if mod_date else None,
                 "page_count": page_count,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-            
+
             self.logger.debug(f"Extracted metadata from {pdf_path}: {page_count} pages")
             return result
-            
+
         except fitz.FileDataError as e:
             # Corrupted PDF
             error_msg = f"PDF file is corrupted: {str(e)}"
@@ -367,9 +386,9 @@ class PDFProcessor:
                 "modification_date": None,
                 "page_count": 0,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-            
+
         except fitz.PasswordError:
             # Encrypted PDF
             error_msg = "PDF is password-protected (encrypted)"
@@ -384,9 +403,9 @@ class PDFProcessor:
                 "modification_date": None,
                 "page_count": 0,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-            
+
         except Exception as e:
             # Any other error
             error_msg = f"Error extracting metadata: {str(e)}"
@@ -401,66 +420,70 @@ class PDFProcessor:
                 "modification_date": None,
                 "page_count": 0,
                 "file_size_mb": get_file_size_mb(pdf_path),
-                "file_path": pdf_path
+                "file_path": pdf_path,
             }
-    
+
     def validate_pdf(self, pdf_path: str) -> bool:
         """
         Validate PDF before processing.
-        
+
         Uses validate_pdf_file() from src.utils.
-        
+
         Args:
             pdf_path: Path to PDF file
-            
+
         Returns:
             True if PDF is valid, False otherwise
         """
         # Use existing utility
         return validate_pdf_file(pdf_path)
-    
+
     def get_page_count(self, pdf_path: str) -> int:
         """
         Get number of pages in PDF.
-        
+
         Implements fail-soft: returns 0 on error instead of crashing.
-        
+
         Args:
             pdf_path: Path to PDF file
-            
+
         Returns:
             Number of pages, 0 on error
         """
         if not PYMUPDF_AVAILABLE:
-            self.logger.warning(f"PyMuPDF not available, cannot get page count: {pdf_path}")
+            self.logger.warning(
+                f"PyMuPDF not available, cannot get page count: {pdf_path}"
+            )
             return 0
-        
+
         # Validate PDF first
         if not self.validate_pdf(pdf_path):
-            self.logger.warning(f"PDF validation failed, cannot get page count: {pdf_path}")
+            self.logger.warning(
+                f"PDF validation failed, cannot get page count: {pdf_path}"
+            )
             return 0
-        
+
         try:
             # Open PDF document
             doc = fitz.open(pdf_path)
             page_count = len(doc)
             doc.close()
-            
+
             self.logger.debug(f"PDF {pdf_path} has {page_count} pages")
             return page_count
-            
+
         except fitz.FileDataError as e:
             # Corrupted PDF
             error_msg = f"PDF file is corrupted: {str(e)}"
             self.logger.warning(f"{error_msg}: {pdf_path}")
             return 0
-            
+
         except fitz.PasswordError:
             # Encrypted PDF
             error_msg = "PDF is password-protected (encrypted)"
             self.logger.warning(f"{error_msg}: {pdf_path}")
             return 0
-            
+
         except Exception as e:
             # Any other error
             error_msg = f"Error getting page count: {str(e)}"
@@ -471,73 +494,73 @@ class PDFProcessor:
 class TextChunker:
     """
     Breaks long text into smaller, manageable pieces (chunks).
-    
+
     Why do we need this? AI models can only process limited amounts of text
     at once. A 300-page book is too large, so we split it into smaller chunks
     (like paragraphs or sections) that the AI can handle.
-    
+
     The chunker is smart:
     - It tries to split at natural boundaries (paragraphs, sentences)
     - It keeps related information together
     - Each chunk is about 500 characters (roughly 1-2 paragraphs)
     - Chunks overlap slightly to maintain context
-    
+
     IMPORTANT: chunk_size is in CHARACTERS, not words or tokens.
     - 500 characters ≈ 125 tokens ≈ 1-2 paragraphs
-    
+
     Responsibilities:
     - Split text into optimal-sized chunks
     - Preserve meaning (don't split mid-sentence)
     - Attach metadata (source file, page number) to each chunk
     - Validate chunk quality
-    
+
     Example:
         >>> chunker = TextChunker(config, logger)
         >>> chunks = chunker.chunk_text(long_text, metadata)
         >>> print(f"Created {len(chunks)} chunks")
     """
-    
+
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
         Initialize text chunker.
-        
+
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
         """
         self.config = config
         self.logger = logger
-        
+
         # Load from existing config structure
-        text_config = config.get('text_processing', {})
-        self.chunk_size = text_config.get('chunk_size', 500)  # characters
-        self.chunk_overlap = text_config.get('chunk_overlap', 50)  # characters
-        self.separators = text_config.get('separators', ["\n\n", "\n", ". ", " ", ""])
-        self.min_chunk_size = text_config.get('min_chunk_size', 100)
-        self.max_chunk_size = text_config.get('max_chunk_size', 1000)
-        
+        text_config = config.get("text_processing", {})
+        self.chunk_size = text_config.get("chunk_size", 500)  # characters
+        self.chunk_overlap = text_config.get("chunk_overlap", 50)  # characters
+        self.separators = text_config.get("separators", ["\n\n", "\n", ". ", " ", ""])
+        self.min_chunk_size = text_config.get("min_chunk_size", 100)
+        self.max_chunk_size = text_config.get("max_chunk_size", 1000)
+
         # Initialize LangChain text splitter
         if LANGCHAIN_AVAILABLE:
             self.text_splitter = RecursiveCharacterTextSplitter(
                 chunk_size=self.chunk_size,
                 chunk_overlap=self.chunk_overlap,
                 separators=self.separators,
-                length_function=len  # Count characters, not tokens
+                length_function=len,  # Count characters, not tokens
             )
         else:
             self.text_splitter = None
             self.logger.warning("LangChain not available. Text chunking will not work.")
-    
+
     def chunk_text(self, text: str, metadata: Dict[str, Any]) -> List[Document]:
         """
         Split text into chunks with metadata.
-        
+
         Implements fail-soft: returns empty list on error instead of crashing.
-        
+
         Args:
             text: Text to chunk
             metadata: Metadata to attach to each chunk (source_file, file_hash, etc.)
-            
+
         Returns:
             List of LangChain Document objects with metadata attached
         """
@@ -545,104 +568,122 @@ class TextChunker:
             error_msg = "LangChain not available. Cannot chunk text."
             self.logger.error(error_msg)
             return []
-        
+
         if not text or not text.strip():
             self.logger.warning("Empty text provided for chunking")
             return []
-        
+
         try:
             # Create initial document
             initial_doc = Document(page_content=text, metadata=metadata.copy())
-            
+
             # Split into chunks using LangChain
             chunks = self.text_splitter.split_documents([initial_doc])
-            
+
             # Add chunk-specific metadata to each chunk
             for idx, chunk in enumerate(chunks):
                 # Add chunk index to metadata
-                chunk.metadata['chunk_index'] = idx
-                chunk.metadata['total_chunks'] = len(chunks)
-                chunk.metadata['chunk_size'] = len(chunk.page_content)
-                
+                chunk.metadata["chunk_index"] = idx
+                chunk.metadata["total_chunks"] = len(chunks)
+                chunk.metadata["chunk_size"] = len(chunk.page_content)
+
                 # Ensure all original metadata is preserved
                 for key, value in metadata.items():
                     if key not in chunk.metadata:
                         chunk.metadata[key] = value
-            
-            self.logger.info(f"Text chunked into {len(chunks)} chunks (chunk_size: {self.chunk_size} chars)")
+
+            self.logger.info(
+                f"Text chunked into {len(chunks)} chunks (chunk_size: {self.chunk_size} chars)"
+            )
             return chunks
-            
+
         except Exception as e:
             error_msg = f"Error chunking text: {str(e)}"
             self.logger.error(error_msg)
             return []
-    
+
     def validate_chunks(self, chunks: List[Document]) -> bool:
         """
         Validate that chunks meet quality requirements.
-        
+
         Validates:
         - Chunks are not empty
         - Chunk sizes are within min/max bounds
         - All chunks have required metadata
         - Chunk count is reasonable
-        
+
         Args:
             chunks: List of Document chunk objects
-            
+
         Returns:
             True if all chunks are valid, False otherwise
         """
         if not chunks:
             self.logger.warning("No chunks to validate")
             return False
-        
+
         try:
             valid_count = 0
             invalid_reasons = []
-            
+
             for idx, chunk in enumerate(chunks):
                 # Check chunk is not empty
                 if not chunk.page_content or not chunk.page_content.strip():
                     invalid_reasons.append(f"Chunk {idx} is empty")
                     continue
-                
+
                 # Check chunk size
                 chunk_size = len(chunk.page_content)
                 if chunk_size < self.min_chunk_size:
-                    invalid_reasons.append(f"Chunk {idx} too small ({chunk_size} < {self.min_chunk_size})")
+                    invalid_reasons.append(
+                        f"Chunk {idx} too small ({chunk_size} < {self.min_chunk_size})"
+                    )
                     continue
-                
+
                 if chunk_size > self.max_chunk_size:
-                    invalid_reasons.append(f"Chunk {idx} too large ({chunk_size} > {self.max_chunk_size})")
+                    invalid_reasons.append(
+                        f"Chunk {idx} too large ({chunk_size} > {self.max_chunk_size})"
+                    )
                     continue
-                
+
                 # Check required metadata
-                required_metadata = ['chunk_index', 'total_chunks', 'chunk_size']
-                missing_metadata = [key for key in required_metadata if key not in chunk.metadata]
+                required_metadata = ["chunk_index", "total_chunks", "chunk_size"]
+                missing_metadata = [
+                    key for key in required_metadata if key not in chunk.metadata
+                ]
                 if missing_metadata:
-                    invalid_reasons.append(f"Chunk {idx} missing metadata: {missing_metadata}")
+                    invalid_reasons.append(
+                        f"Chunk {idx} missing metadata: {missing_metadata}"
+                    )
                     continue
-                
+
                 valid_count += 1
-            
+
             # Log validation results
             if invalid_reasons:
-                self.logger.warning(f"Chunk validation found {len(invalid_reasons)} issues: {invalid_reasons[:5]}")
+                self.logger.warning(
+                    f"Chunk validation found {len(invalid_reasons)} issues: {invalid_reasons[:5]}"
+                )
                 if len(invalid_reasons) > 5:
-                    self.logger.warning(f"... and {len(invalid_reasons) - 5} more issues")
-            
+                    self.logger.warning(
+                        f"... and {len(invalid_reasons) - 5} more issues"
+                    )
+
             # Consider valid if at least 80% of chunks are valid
             validity_ratio = valid_count / len(chunks) if chunks else 0
             is_valid = validity_ratio >= 0.8
-            
+
             if is_valid:
-                self.logger.debug(f"Chunk validation passed: {valid_count}/{len(chunks)} chunks valid")
+                self.logger.debug(
+                    f"Chunk validation passed: {valid_count}/{len(chunks)} chunks valid"
+                )
             else:
-                self.logger.warning(f"Chunk validation failed: {valid_count}/{len(chunks)} chunks valid ({validity_ratio:.1%})")
-            
+                self.logger.warning(
+                    f"Chunk validation failed: {valid_count}/{len(chunks)} chunks valid ({validity_ratio:.1%})"
+                )
+
             return is_valid
-            
+
         except Exception as e:
             error_msg = f"Error validating chunks: {str(e)}"
             self.logger.error(error_msg)
@@ -652,41 +693,41 @@ class TextChunker:
 class EmbeddingGenerator:
     """
     Converts text chunks into mathematical representations (vectors).
-    
+
     Why do we need this? Computers can't understand text directly. We need
     to convert text into numbers (vectors) so the computer can:
     - Compare similarity between texts
     - Search for relevant information quickly
     - Store knowledge efficiently
-    
+
     Think of it like creating a "fingerprint" for each piece of text.
     Similar texts have similar fingerprints.
-    
+
     Model used: sentence-transformers/all-MiniLM-L6-v2
     - This is different from the chat model (TinyLlama/Llama3)
     - This model is specifically for creating embeddings
     - It's fast and works well for search
-    
+
     Supports both CPU and GPU:
     - GPU: Fast processing (seconds)
     - CPU: Slower but works on any computer (minutes)
-    
+
     Responsibilities:
     - Load the embedding model when needed
     - Convert text chunks into vectors (embeddings)
     - Process multiple chunks efficiently (batching)
     - Handle errors gracefully (GPU fallback to CPU)
-    
+
     Example:
         >>> generator = EmbeddingGenerator(config, logger)
         >>> embeddings = generator.generate_embeddings(chunks)
         >>> print(f"Generated {len(embeddings)} embeddings")
     """
-    
+
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
         Initialize embedding generator.
-        
+
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
@@ -694,68 +735,78 @@ class EmbeddingGenerator:
         self.config = config
         self.logger = logger
         self.model = None
-        
+
         # Load from existing config structure
-        model_config = config.get('model', {})
-        self.model_name = model_config.get('embedding_model_name', 
-                                           'sentence-transformers/all-MiniLM-L6-v2')
-        self.device = model_config.get('embedding_device', 'cuda')
-        
+        model_config = config.get("model", {})
+        self.model_name = model_config.get(
+            "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
+        )
+        self.device = model_config.get("embedding_device", "cuda")
+
         # Performance settings
-        perf_config = config.get('performance', {})
-        self.batch_size = perf_config.get('batch_size', 32)
-    
+        perf_config = config.get("performance", {})
+        self.batch_size = perf_config.get("batch_size", 32)
+
     def initialize_model(self) -> None:
         """
         Lazy load the embedding model.
-        
+
         Falls back to CPU if GPU unavailable.
         Only loads when first needed.
-        
+
         Implements fail-soft: logs errors but doesn't crash.
         """
         if self.model is not None:
             # Model already loaded
             return
-        
+
         if not SENTENCE_TRANSFORMERS_AVAILABLE:
             error_msg = "sentence-transformers not available. Cannot initialize model."
             self.logger.error(error_msg)
             raise ImportError(error_msg)
-        
+
         try:
             # Determine device (with fallback)
             target_device = self.device
-            
+
             # Check if CUDA is available if device is 'cuda'
-            if target_device == 'cuda':
+            if target_device == "cuda":
                 try:
                     import torch
+
                     if not torch.cuda.is_available():
-                        self.logger.warning("CUDA requested but not available. Falling back to CPU.")
-                        target_device = 'cpu'
+                        self.logger.warning(
+                            "CUDA requested but not available. Falling back to CPU."
+                        )
+                        target_device = "cpu"
                 except ImportError:
                     self.logger.warning("PyTorch not available. Using CPU.")
-                    target_device = 'cpu'
-            
+                    target_device = "cpu"
+
             # Load model
-            self.logger.info(f"Loading embedding model: {self.model_name} on {target_device}")
+            self.logger.info(
+                f"Loading embedding model: {self.model_name} on {target_device}"
+            )
             self.model = SentenceTransformer(self.model_name, device=target_device)
-            
+
             # Update device if it was changed
             if target_device != self.device:
                 self.device = target_device
-                self.logger.info(f"Model loaded on {target_device} (fallback from {self.device})")
+                self.logger.info(
+                    f"Model loaded on {target_device} (fallback from {self.device})"
+                )
             else:
                 self.logger.info(f"Model loaded successfully on {target_device}")
-            
+
         except Exception as e:
             # Try CPU fallback if GPU failed
-            if self.device == 'cuda':
-                self.logger.warning(f"GPU loading failed: {e}. Attempting CPU fallback...")
+            if self.device == "cuda":
+                self.logger.warning(
+                    f"GPU loading failed: {e}. Attempting CPU fallback..."
+                )
                 try:
-                    self.device = 'cpu'
-                    self.model = SentenceTransformer(self.model_name, device='cpu')
+                    self.device = "cpu"
+                    self.model = SentenceTransformer(self.model_name, device="cpu")
                     self.logger.info("Model loaded successfully on CPU (fallback)")
                 except Exception as cpu_error:
                     error_msg = f"Failed to load model on both GPU and CPU: {cpu_error}"
@@ -765,26 +816,26 @@ class EmbeddingGenerator:
                 error_msg = f"Failed to load embedding model: {e}"
                 self.logger.error(error_msg)
                 raise RuntimeError(error_msg)
-    
+
     def generate_embeddings(self, chunks: List[Document]) -> List[List[float]]:
         """
         Generate embeddings for chunks.
-        
+
         Uses batch processing for efficiency.
         Shows progress with tqdm.
-        
+
         Implements fail-soft: returns empty list on error instead of crashing.
-        
+
         Args:
             chunks: List of Document chunks to embed
-            
+
         Returns:
             List of embedding vectors (one per chunk)
         """
         if not chunks:
             self.logger.warning("No chunks provided for embedding generation")
             return []
-        
+
         # Initialize model if not already loaded
         if self.model is None:
             try:
@@ -793,25 +844,27 @@ class EmbeddingGenerator:
                 error_msg = f"Cannot initialize model for embedding generation: {e}"
                 self.logger.error(error_msg)
                 return []
-        
+
         try:
             # Extract text from chunks
             texts = [chunk.page_content for chunk in chunks]
-            
+
             # Generate embeddings with batch processing and progress tracking
             if TQDM_AVAILABLE:
                 # Show progress bar
                 embeddings = []
                 total_batches = (len(texts) + self.batch_size - 1) // self.batch_size
-                
-                with tqdm(total=len(texts), desc="Generating embeddings", unit="chunk") as pbar:
+
+                with tqdm(
+                    total=len(texts), desc="Generating embeddings", unit="chunk"
+                ) as pbar:
                     for i in range(0, len(texts), self.batch_size):
-                        batch_texts = texts[i:i + self.batch_size]
+                        batch_texts = texts[i : i + self.batch_size]
                         batch_embeddings = self.model.encode(
                             batch_texts,
                             batch_size=len(batch_texts),
                             show_progress_bar=False,
-                            normalize_embeddings=True
+                            normalize_embeddings=True,
                         )
                         embeddings.extend(batch_embeddings.tolist())
                         pbar.update(len(batch_texts))
@@ -821,57 +874,65 @@ class EmbeddingGenerator:
                     texts,
                     batch_size=self.batch_size,
                     show_progress_bar=False,
-                    normalize_embeddings=True
+                    normalize_embeddings=True,
                 ).tolist()
-            
-            self.logger.info(f"Generated {len(embeddings)} embeddings (device: {self.device})")
+
+            self.logger.info(
+                f"Generated {len(embeddings)} embeddings (device: {self.device})"
+            )
             return embeddings
-            
+
         except Exception as e:
             error_msg = f"Error generating embeddings: {str(e)}"
             self.logger.error(error_msg)
-            
+
             # Try CPU fallback if GPU error
-            if self.device == 'cuda' and ('cuda' in str(e).lower() or 'gpu' in str(e).lower()):
+            if self.device == "cuda" and (
+                "cuda" in str(e).lower() or "gpu" in str(e).lower()
+            ):
                 self.logger.warning("GPU error detected. Attempting CPU fallback...")
                 try:
                     # Reinitialize on CPU
                     self.model = None
-                    self.device = 'cpu'
+                    self.device = "cpu"
                     self.initialize_model()
-                    
+
                     # Retry on CPU
                     texts = [chunk.page_content for chunk in chunks]
                     embeddings = self.model.encode(
                         texts,
                         batch_size=self.batch_size,
                         show_progress_bar=False,
-                        normalize_embeddings=True
+                        normalize_embeddings=True,
                     ).tolist()
-                    
-                    self.logger.info(f"Generated {len(embeddings)} embeddings on CPU (fallback)")
+
+                    self.logger.info(
+                        f"Generated {len(embeddings)} embeddings on CPU (fallback)"
+                    )
                     return embeddings
                 except Exception as fallback_error:
                     error_msg = f"CPU fallback also failed: {fallback_error}"
                     self.logger.error(error_msg)
                     return []
-            
+
             return []
-    
-    def batch_process(self, chunks: List[Document], batch_size: int) -> List[List[float]]:
+
+    def batch_process(
+        self, chunks: List[Document], batch_size: int
+    ) -> List[List[float]]:
         """
         Process chunks in batches.
-        
+
         Args:
             chunks: List of Document chunks to process
             batch_size: Number of chunks per batch
-            
+
         Returns:
             List of embedding vectors
         """
         if not chunks:
             return []
-        
+
         # Initialize model if needed
         if self.model is None:
             try:
@@ -879,32 +940,32 @@ class EmbeddingGenerator:
             except Exception as e:
                 self.logger.error(f"Cannot initialize model: {e}")
                 return []
-        
+
         try:
             texts = [chunk.page_content for chunk in chunks]
             embeddings = []
-            
+
             for i in range(0, len(texts), batch_size):
-                batch_texts = texts[i:i + batch_size]
+                batch_texts = texts[i : i + batch_size]
                 batch_embeddings = self.model.encode(
                     batch_texts,
                     batch_size=len(batch_texts),
                     show_progress_bar=False,
-                    normalize_embeddings=True
+                    normalize_embeddings=True,
                 )
                 embeddings.extend(batch_embeddings.tolist())
-            
+
             return embeddings
-            
+
         except Exception as e:
             error_msg = f"Error in batch processing: {str(e)}"
             self.logger.error(error_msg)
             return []
-    
+
     def get_model_info(self) -> Dict[str, Any]:
         """
         Get model information for logging.
-        
+
         Returns:
             Dictionary with model details:
             - model_name: Name of the model
@@ -917,9 +978,9 @@ class EmbeddingGenerator:
             "model_name": self.model_name,
             "device": self.device,
             "batch_size": self.batch_size,
-            "is_loaded": self.model is not None
+            "is_loaded": self.model is not None,
         }
-        
+
         if self.model is not None:
             try:
                 # Get embedding dimension by encoding a test string
@@ -927,29 +988,29 @@ class EmbeddingGenerator:
                 info["embedding_dimension"] = len(test_embedding[0])
             except Exception:
                 info["embedding_dimension"] = None
-        
+
         return info
 
 
 class ChromaDBManager:
     """
     Manages the knowledge database where we store learned information.
-    
+
     ChromaDB is like a smart library that stores:
     - Text chunks from your books
     - Vector embeddings (mathematical representations)
     - Metadata (which book, which page)
-    
+
     Why ChromaDB? It's designed for AI applications:
     - Fast similarity search (find relevant information quickly)
     - Persistent storage (data saved to disk)
     - Efficient for large amounts of text
-    
+
     Think of it as a librarian that:
     - Organizes all your book knowledge
     - Finds relevant information when you ask questions
     - Remembers where each piece of information came from
-    
+
     Responsibilities:
     - Set up the database collection
     - Store text chunks with their embeddings
@@ -957,7 +1018,7 @@ class ChromaDBManager:
     - Track metadata (source file, page numbers)
     - Provide statistics (how many documents stored)
     - Support backup operations
-    
+
     Example:
         >>> manager = ChromaDBManager(config, logger)
         >>> manager.initialize_collection()
@@ -965,11 +1026,11 @@ class ChromaDBManager:
         >>> stats = manager.get_collection_stats()
         >>> print(f"Database contains {stats['document_count']} documents")
     """
-    
+
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
         Initialize ChromaDB manager.
-        
+
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
@@ -978,69 +1039,80 @@ class ChromaDBManager:
         self.logger = logger
         self.client = None
         self.collection = None
-        
+
         # Load from existing config structure
-        chroma_config = config.get('chromadb', {})
-        self.collection_name = chroma_config.get('collection_name', 'alp_knowledge_base')
-        self.persist_directory = chroma_config.get('persist_directory', 'data/chroma_db')
-        self.distance_metric = chroma_config.get('distance_metric', 'cosine')
-    
+        chroma_config = config.get("chromadb", {})
+        self.collection_name = chroma_config.get(
+            "collection_name", "alp_knowledge_base"
+        )
+        self.persist_directory = chroma_config.get(
+            "persist_directory", "data/chroma_db"
+        )
+        self.distance_metric = chroma_config.get("distance_metric", "cosine")
+
     def initialize_collection(self) -> None:
         """
         Initialize ChromaDB collection with existing config.
-        
+
         Creates collection if it doesn't exist.
         Loads existing collection if it does.
-        
+
         Implements fail-soft: logs errors but doesn't crash.
         """
         # If already initialized, skip
         if self.collection is not None and self.client is not None:
             return
-        
+
         if not CHROMADB_AVAILABLE:
             error_msg = "ChromaDB not available. Install with: pip install chromadb"
             self.logger.error(error_msg)
             return
-        
+
         try:
             # Ensure persist directory exists
             os.makedirs(self.persist_directory, exist_ok=True)
-            
+
             # Initialize ChromaDB client with persistence
             self.client = chromadb.PersistentClient(
                 path=self.persist_directory,
-                settings=Settings(
-                    anonymized_telemetry=False,
-                    allow_reset=True
-                )
+                settings=Settings(anonymized_telemetry=False, allow_reset=True),
             )
-            
+
             # Get or create collection
             try:
                 # Try to get existing collection (without metadata requirement)
                 self.collection = self.client.get_collection(name=self.collection_name)
-                self.logger.info(f"Loaded existing ChromaDB collection: {self.collection_name}")
+                self.logger.info(
+                    f"Loaded existing ChromaDB collection: {self.collection_name}"
+                )
             except Exception:
                 # Collection doesn't exist, create it
                 try:
                     self.collection = self.client.create_collection(
                         name=self.collection_name,
-                        metadata={"hnsw:space": self.distance_metric}
+                        metadata={"hnsw:space": self.distance_metric},
                     )
-                    self.logger.info(f"Created new ChromaDB collection: {self.collection_name}")
+                    self.logger.info(
+                        f"Created new ChromaDB collection: {self.collection_name}"
+                    )
                 except Exception as create_error:
                     # Collection might have been created between get and create
                     # Try to get it again
                     try:
-                        self.collection = self.client.get_collection(name=self.collection_name)
-                        self.logger.info(f"Loaded existing ChromaDB collection: {self.collection_name} (after create attempt)")
+                        self.collection = self.client.get_collection(
+                            name=self.collection_name
+                        )
+                        self.logger.info(
+                            f"Loaded existing ChromaDB collection: {self.collection_name} (after create attempt)"
+                        )
                     except Exception:
                         # If still fails, raise the original create error
                         raise create_error
-            
-            self.logger.info(f"ChromaDB collection initialized: {self.collection_name} (distance: {self.distance_metric})")
-            
+
+            self.logger.info(
+                f"ChromaDB collection initialized: {self.collection_name} (distance: {self.distance_metric})"
+            )
+
         except Exception as e:
             error_msg = f"Error initializing ChromaDB collection: {str(e)}"
             self.logger.error(error_msg)
@@ -1048,12 +1120,17 @@ class ChromaDBManager:
             if self.collection is None:
                 self.client = None
                 self.collection = None
-    
-    def add_documents(self, chunks: List[Any], embeddings: List[List[float]], 
-                     file_hash: str, metadata: Dict[str, Any]) -> bool:
+
+    def add_documents(
+        self,
+        chunks: List[Any],
+        embeddings: List[List[float]],
+        file_hash: str,
+        metadata: Dict[str, Any],
+    ) -> bool:
         """
         Add documents to collection with metadata.
-        
+
         Metadata structure:
         {
             "source_file": "path/to/file.pdf",
@@ -1062,15 +1139,15 @@ class ChromaDBManager:
             "chunk_index": 0,
             "processed_at": "2026-01-01T12:00:00Z"
         }
-        
+
         Implements fail-soft: returns False on error instead of crashing.
-        
+
         Args:
             chunks: List of document chunks (LangChain Document objects)
             embeddings: List of embedding vectors
             file_hash: SHA256 hash of source file
             metadata: Additional metadata dictionary
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -1078,7 +1155,7 @@ class ChromaDBManager:
             error_msg = "ChromaDB not available. Cannot add documents."
             self.logger.error(error_msg)
             return False
-        
+
         # Initialize collection if not already initialized
         if self.collection is None:
             try:
@@ -1087,49 +1164,54 @@ class ChromaDBManager:
                 error_msg = f"Cannot initialize collection: {str(e)}"
                 self.logger.error(error_msg)
                 return False
-        
+
         if self.collection is None:
             error_msg = "ChromaDB collection not initialized"
             self.logger.error(error_msg)
             return False
-        
+
         if not chunks or not embeddings:
             self.logger.warning("No chunks or embeddings provided")
             return False
-        
+
         if len(chunks) != len(embeddings):
-            error_msg = f"Mismatch: {len(chunks)} chunks but {len(embeddings)} embeddings"
+            error_msg = (
+                f"Mismatch: {len(chunks)} chunks but {len(embeddings)} embeddings"
+            )
             self.logger.error(error_msg)
             return False
-        
+
         try:
             # Extract texts from chunks
-            texts = [chunk.page_content if hasattr(chunk, 'page_content') else str(chunk) for chunk in chunks]
-            
+            texts = [
+                chunk.page_content if hasattr(chunk, "page_content") else str(chunk)
+                for chunk in chunks
+            ]
+
             # Prepare metadata for each chunk
             # Combine base metadata with chunk-specific metadata
             metadatas = []
             ids = []
-            
+
             for idx, chunk in enumerate(chunks):
                 # Get chunk metadata (from LangChain Document or dict)
                 chunk_metadata = {}
-                if hasattr(chunk, 'metadata'):
+                if hasattr(chunk, "metadata"):
                     chunk_metadata = chunk.metadata.copy()
-                elif isinstance(chunk, dict) and 'metadata' in chunk:
-                    chunk_metadata = chunk['metadata'].copy()
-                
+                elif isinstance(chunk, dict) and "metadata" in chunk:
+                    chunk_metadata = chunk["metadata"].copy()
+
                 # Merge with provided metadata
                 combined_metadata = metadata.copy()
                 combined_metadata.update(chunk_metadata)
-                
+
                 # Ensure file_hash is in metadata
-                combined_metadata['file_hash'] = file_hash
-                
+                combined_metadata["file_hash"] = file_hash
+
                 # Add processed timestamp if not present
-                if 'processed_at' not in combined_metadata:
-                    combined_metadata['processed_at'] = format_timestamp()
-                
+                if "processed_at" not in combined_metadata:
+                    combined_metadata["processed_at"] = format_timestamp()
+
                 # Convert all metadata values to strings (ChromaDB requirement)
                 string_metadata = {}
                 for key, value in combined_metadata.items():
@@ -1139,87 +1221,90 @@ class ChromaDBManager:
                         string_metadata[key] = str(value)
                     else:
                         string_metadata[key] = str(value)
-                
+
                 metadatas.append(string_metadata)
-                
+
                 # Generate unique ID for each chunk
                 # Format: file_hash_chunk_index
                 chunk_id = f"{file_hash}_{idx}"
                 ids.append(chunk_id)
-            
+
             # Add to collection
             self.collection.add(
-                embeddings=embeddings,
-                documents=texts,
-                metadatas=metadatas,
-                ids=ids
+                embeddings=embeddings, documents=texts, metadatas=metadatas, ids=ids
             )
-            
-            self.logger.info(f"Added {len(chunks)} documents to ChromaDB collection (file_hash: {file_hash[:16]}...)")
+
+            self.logger.info(
+                f"Added {len(chunks)} documents to ChromaDB collection (file_hash: {file_hash[:16]}...)"
+            )
             return True
-            
+
         except Exception as e:
             error_msg = f"Error adding documents to ChromaDB: {str(e)}"
             self.logger.error(error_msg)
             return False
-    
+
     def check_duplicate(self, file_hash: str) -> bool:
         """
         Check if file already processed using SHA256 hash.
-        
+
         Queries ChromaDB metadata for matching file_hash.
-        
+
         Implements fail-soft: returns False on error (assumes not duplicate).
-        
+
         Args:
             file_hash: SHA256 hash of file
-            
+
         Returns:
             True if duplicate found, False otherwise
         """
         if not CHROMADB_AVAILABLE:
             # If ChromaDB not available, assume not duplicate
             return False
-        
+
         # Initialize collection if not already initialized
         if self.collection is None:
             try:
                 self.initialize_collection()
             except Exception as e:
-                self.logger.warning(f"Cannot initialize collection for duplicate check: {str(e)}")
+                self.logger.warning(
+                    f"Cannot initialize collection for duplicate check: {str(e)}"
+                )
                 return False
-        
+
         if self.collection is None:
             # Collection not available, assume not duplicate
             return False
-        
+
         try:
             # Query collection for documents with matching file_hash
             # Use where clause to filter by file_hash metadata
             results = self.collection.get(
                 where={"file_hash": file_hash},
-                limit=1  # Only need to know if any exist
+                limit=1,  # Only need to know if any exist
             )
-            
+
             # If any results found, it's a duplicate
-            if results and len(results.get('ids', [])) > 0:
-                self.logger.info(f"Duplicate file detected (file_hash: {file_hash[:16]}...)")
+            if results and len(results.get("ids", [])) > 0:
+                self.logger.info(
+                    f"Duplicate file detected (file_hash: {file_hash[:16]}...)"
+                )
                 return True
-            
+
             return False
-            
+
         except Exception as e:
             # On error, assume not duplicate (fail-soft)
             error_msg = f"Error checking for duplicate: {str(e)}"
             self.logger.warning(error_msg)
             return False
-    
+
     def get_collection_stats(self) -> Dict[str, Any]:
         """
         Get collection statistics.
-        
+
         Implements fail-soft: returns minimal stats on error.
-        
+
         Returns:
             Dictionary with statistics:
             - document_count: Number of documents in collection
@@ -1232,17 +1317,17 @@ class ChromaDBManager:
             "collection_name": self.collection_name,
             "distance_metric": self.distance_metric,
             "is_initialized": False,
-            "persist_directory": self.persist_directory
+            "persist_directory": self.persist_directory,
         }
-        
+
         if not CHROMADB_AVAILABLE:
             stats["error"] = "ChromaDB not available"
             return stats
-        
+
         if self.collection is None:
             stats["error"] = "Collection not initialized"
             return stats
-        
+
         try:
             # Get count of documents in collection
             # Use peek to get a sample (limit=1) and check total
@@ -1251,36 +1336,38 @@ class ChromaDBManager:
                 # For large collections, ChromaDB doesn't provide direct count
                 # So we use get() with limit=None to get all IDs
                 all_data = self.collection.get(limit=None)
-                document_count = len(all_data.get('ids', []))
+                document_count = len(all_data.get("ids", []))
             except Exception:
                 # Fallback: try peek
                 peek_data = self.collection.peek(limit=1)
-                document_count = len(peek_data.get('ids', [])) if peek_data else 0
-            
+                document_count = len(peek_data.get("ids", [])) if peek_data else 0
+
             stats["document_count"] = document_count
             stats["is_initialized"] = True
-            
-            self.logger.debug(f"Collection stats: {document_count} documents in {self.collection_name}")
-            
+
+            self.logger.debug(
+                f"Collection stats: {document_count} documents in {self.collection_name}"
+            )
+
         except Exception as e:
             error_msg = f"Error getting collection stats: {str(e)}"
             self.logger.warning(error_msg)
             stats["error"] = error_msg
-        
+
         return stats
-    
+
     def backup_collection(self, security_manager) -> Optional[str]:
         """
         Backup collection using existing SecurityManager.
-        
+
         Integrates with SecurityManager.create_backup()
         Follows RULE 5: BACKUP FIRST
-        
+
         Implements fail-soft: returns None on error instead of crashing.
-        
+
         Args:
             security_manager: SecurityManager instance
-            
+
         Returns:
             Backup file path if successful, None otherwise
         """
@@ -1288,26 +1375,25 @@ class ChromaDBManager:
             error_msg = "SecurityManager not provided for backup"
             self.logger.error(error_msg)
             return None
-        
+
         if not CHROMADB_AVAILABLE:
             error_msg = "ChromaDB not available. Cannot backup collection."
             self.logger.error(error_msg)
             return None
-        
+
         if not os.path.exists(self.persist_directory):
             error_msg = f"ChromaDB directory does not exist: {self.persist_directory}"
             self.logger.error(error_msg)
             return None
-        
+
         try:
             # Use SecurityManager to create backup
             # Backup the entire persist_directory
             backup_name = f"chromadb_{self.collection_name}"
             backup_path = security_manager.create_backup(
-                source_dir=self.persist_directory,
-                backup_name=backup_name
+                source_dir=self.persist_directory, backup_name=backup_name
             )
-            
+
             if backup_path:
                 self.logger.info(f"ChromaDB collection backed up: {backup_path}")
                 return backup_path
@@ -1315,7 +1401,7 @@ class ChromaDBManager:
                 error_msg = "Backup creation failed (SecurityManager returned None)"
                 self.logger.error(error_msg)
                 return None
-                
+
         except Exception as e:
             error_msg = f"Error backing up ChromaDB collection: {str(e)}"
             self.logger.error(error_msg)
@@ -1325,26 +1411,26 @@ class ChromaDBManager:
 class IngestionOrchestrator:
     """
     The conductor that coordinates the entire book learning process.
-    
+
     This is the "boss" class that manages all the workers:
     - PDFProcessor (reads PDFs)
     - TextChunker (splits text)
     - EmbeddingGenerator (creates vectors)
     - ChromaDBManager (stores knowledge)
-    
+
     Think of it like a factory assembly line:
     1. PDF comes in
     2. Text is extracted
     3. Text is split into chunks
     4. Chunks are converted to embeddings
     5. Everything is stored in the database
-    
+
     Implements fail-soft policy:
     - If one PDF fails, others continue processing
     - Errors are logged but don't crash the system
     - Progress is tracked and reported
     - Statistics are collected
-    
+
     Responsibilities:
     - Scan directories for PDF files
     - Coordinate all processing steps
@@ -1352,67 +1438,165 @@ class IngestionOrchestrator:
     - Show progress to the user
     - Generate comprehensive reports
     - Update processing history
-    
+
     Example:
         >>> orchestrator = IngestionOrchestrator(config, logger)
         >>> result = orchestrator.process_single_file("book.pdf")
         >>> if result.success:
         ...     print(f"Created {result.chunks_created} chunks")
     """
-    
+
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
         Initialize ingestion orchestrator.
-        
+
         Args:
             config: Configuration dictionary
             logger: Logger instance for logging
         """
         self.config = config
         self.logger = logger
-        
+
         # Initialize components
         self.pdf_processor = PDFProcessor(config, logger)
         self.text_chunker = TextChunker(config, logger)
         self.embedding_generator = EmbeddingGenerator(config, logger)
         self.chromadb_manager = ChromaDBManager(config, logger)
-        
+
         # Load from existing config
-        paths = config.get('paths', {})
-        self.new_books_dir = paths.get('new_books_dir', 'data/new_books')
-        
+        paths = config.get("paths", {})
+        self.new_books_dir = paths.get("new_books_dir", "data/new_books")
+
         # Ingestion settings
-        ingestion_config = config.get('ingestion', {})
-        self.max_file_size_mb = ingestion_config.get('max_file_size_mb', 100)
-        self.skip_existing = ingestion_config.get('skip_existing', True)
-        self.show_progress = ingestion_config.get('show_progress_bar', True)
-    
+        ingestion_config = config.get("ingestion", {})
+        self.max_file_size_mb = ingestion_config.get("max_file_size_mb", 100)
+        self.skip_existing = ingestion_config.get("skip_existing", True)
+        self.show_progress = ingestion_config.get("show_progress_bar", True)
+
     def process_directory(self, directory: Optional[str] = None) -> IngestionReport:
         """
         Process all PDFs in directory.
-        
+
         Uses:
         - count_files_in_directory() from src.utils
         - validate_pdf_file() from src.utils
         - log_failed_file() from src.utils
         - calculate_file_hash() from src.utils
         - tqdm for progress tracking
-        
+
         Args:
             directory: Directory to process (uses config default if None)
-            
+
         Returns:
             IngestionReport with processing results
         """
-        # TODO: Day 6 - Implement directory processing with progress tracking
-        pass
-    
+        import time
+        from datetime import datetime
+
+        start_time = time.time()
+
+        # Use provided directory or default
+        target_directory = directory or self.new_books_dir
+        self.logger.info(f"Processing directory: {target_directory}")
+
+        # Check if directory exists
+        if not os.path.exists(target_directory):
+            error_msg = f"Directory not found: {target_directory}"
+            self.logger.error(error_msg)
+            return IngestionReport(
+                success=False,
+                files_processed=0,
+                chunks_created=0,
+                failed_files=[error_msg],
+                processing_time=0.0,
+                success_rate=0.0,
+            )
+
+        # Get list of PDF files
+        try:
+            all_files = os.listdir(target_directory)
+            pdf_files = [f for f in all_files if f.lower().endswith(".pdf")]
+        except Exception as e:
+            error_msg = f"Failed to read directory: {e}"
+            self.logger.error(error_msg)
+            return IngestionReport(
+                success=False,
+                files_processed=0,
+                chunks_created=0,
+                failed_files=[error_msg],
+                processing_time=0.0,
+                success_rate=0.0,
+            )
+
+        if not pdf_files:
+            self.logger.info("No PDF files found in directory")
+            return IngestionReport(
+                success=True,
+                files_processed=0,
+                chunks_created=0,
+                failed_files=[],
+                processing_time=0.0,
+                success_rate=1.0,
+            )
+
+        self.logger.info(f"Found {len(pdf_files)} PDF files to process")
+
+        # Process each file
+        files_processed = 0
+        total_chunks_created = 0
+        failed_files = []
+
+        for pdf_file in pdf_files:
+            file_path = os.path.join(target_directory, pdf_file)
+
+            self.logger.info(f"Processing: {pdf_file}")
+
+            # Process single file
+            result = self.process_single_file(file_path)
+
+            if result.success:
+                files_processed += 1
+                total_chunks_created += result.chunks_created
+                self.logger.info(
+                    f"Success: {pdf_file} ({result.chunks_created} chunks)"
+                )
+            else:
+                failed_files.append(f"{pdf_file}: {result.error_message}")
+                self.logger.error(f"Failed: {pdf_file} - {result.error_message}")
+
+        # Calculate final statistics
+        processing_time = time.time() - start_time
+        total_files = len(pdf_files)
+        success_rate = files_processed / total_files if total_files > 0 else 0.0
+
+        # Create final report
+        report = IngestionReport(
+            success=files_processed > 0,
+            files_processed=files_processed,
+            chunks_created=total_chunks_created,
+            failed_files=failed_files,
+            processing_time=processing_time,
+            success_rate=success_rate,
+        )
+
+        # Log summary
+        self.logger.info("=" * 60)
+        self.logger.info("INGESTION SUMMARY")
+        self.logger.info("=" * 60)
+        self.logger.info(f"Files processed: {files_processed}/{total_files}")
+        self.logger.info(f"Total chunks created: {total_chunks_created}")
+        self.logger.info(f"Failed files: {len(failed_files)}")
+        self.logger.info(f"Processing time: {processing_time:.2f} seconds")
+        self.logger.info(f"Success rate: {success_rate:.1%}")
+
+        return report
+
     def process_single_file(self, file_path: str) -> ProcessingResult:
         """
         Process a single PDF file through the pipeline.
-        
+
         Implements fail-soft: errors logged, processing continues.
-        
+
         Pipeline stages:
         1. Validate PDF
         2. Check for duplicates (if skip_existing enabled)
@@ -1421,16 +1605,16 @@ class IngestionOrchestrator:
         5. Generate embeddings
         6. Store in ChromaDB
         7. Update processing history
-        
+
         Args:
             file_path: Path to PDF file
-            
+
         Returns:
             ProcessingResult with success status and details
         """
         # Start timer for performance tracking
         start_time = time.time()
-        
+
         # Wrap entire method in try-except for fail-soft error handling
         try:
             # Step 1: Validate file path exists
@@ -1443,12 +1627,12 @@ class IngestionOrchestrator:
                     file_path=file_path,
                     chunks_created=0,
                     error_message=error_msg,
-                    processing_time=time.time() - start_time
+                    processing_time=time.time() - start_time,
                 )
-            
+
             # Step 2: Calculate file hash for duplicate detection
             file_hash = calculate_file_hash(file_path)
-            
+
             # Step 3: Check for duplicates if skip_existing is enabled
             if self.skip_existing:
                 # Ensure ChromaDB is initialized for duplicate check
@@ -1456,23 +1640,27 @@ class IngestionOrchestrator:
                     try:
                         self.chromadb_manager.initialize_collection()
                     except Exception as e:
-                        self.logger.warning(f"Cannot initialize collection for duplicate check: {e}")
-                
+                        self.logger.warning(
+                            f"Cannot initialize collection for duplicate check: {e}"
+                        )
+
                 if self.chromadb_manager.check_duplicate(file_hash):
-                    self.logger.info(f"File already processed (duplicate detected): {file_path}")
+                    self.logger.info(
+                        f"File already processed (duplicate detected): {file_path}"
+                    )
                     return ProcessingResult(
                         success=True,
                         file_path=file_path,
                         chunks_created=0,
                         error_message=None,
-                        processing_time=time.time() - start_time
+                        processing_time=time.time() - start_time,
                     )
-            
+
             # Step 4: Extract metadata
             metadata = self.pdf_processor.extract_metadata(file_path)
-            metadata['source_file'] = file_path
-            metadata['file_hash'] = file_hash
-            
+            metadata["source_file"] = file_path
+            metadata["file_hash"] = file_hash
+
             # Step 5: Extract text (page-by-page)
             page_data = self.pdf_processor.extract_text(file_path)
             if page_data is None:
@@ -1484,9 +1672,9 @@ class IngestionOrchestrator:
                     file_path=file_path,
                     chunks_created=0,
                     error_message=error_msg,
-                    processing_time=time.time() - start_time
+                    processing_time=time.time() - start_time,
                 )
-            
+
             # Ensure ChromaDB collection is initialized before processing pages
             if self.chromadb_manager.collection is None:
                 try:
@@ -1500,57 +1688,75 @@ class IngestionOrchestrator:
                         file_path=file_path,
                         chunks_created=0,
                         error_message=error_msg,
-                        processing_time=time.time() - start_time
+                        processing_time=time.time() - start_time,
                     )
-            
+
             # Step 6: Process each page
             total_chunks = 0
-            
+
             for text_content, page_number in page_data:
                 try:
                     # Create page-specific metadata with page_number
                     page_metadata = {**metadata, "page_number": page_number}
-                    
+
                     # Chunk the page text
                     try:
-                        chunks = self.text_chunker.chunk_text(text_content, page_metadata)
+                        chunks = self.text_chunker.chunk_text(
+                            text_content, page_metadata
+                        )
                         if not chunks:
-                            self.logger.warning(f"No chunks created for page {page_number} in {file_path}")
+                            self.logger.warning(
+                                f"No chunks created for page {page_number} in {file_path}"
+                            )
                             continue
                     except Exception as chunk_error:
-                        self.logger.warning(f"Error chunking page {page_number} in {file_path}: {chunk_error}")
+                        self.logger.warning(
+                            f"Error chunking page {page_number} in {file_path}: {chunk_error}"
+                        )
                         continue
-                    
+
                     # Generate embeddings for chunks
                     try:
-                        embeddings = self.embedding_generator.generate_embeddings(chunks)
+                        embeddings = self.embedding_generator.generate_embeddings(
+                            chunks
+                        )
                         if not embeddings or len(embeddings) != len(chunks):
-                            self.logger.warning(f"Embedding generation failed for page {page_number} in {file_path}")
+                            self.logger.warning(
+                                f"Embedding generation failed for page {page_number} in {file_path}"
+                            )
                             continue
                     except Exception as embed_error:
-                        self.logger.warning(f"Error generating embeddings for page {page_number} in {file_path}: {embed_error}")
+                        self.logger.warning(
+                            f"Error generating embeddings for page {page_number} in {file_path}: {embed_error}"
+                        )
                         continue
-                    
+
                     # Store chunks in ChromaDB
                     try:
                         success = self.chromadb_manager.add_documents(
                             chunks, embeddings, file_hash, page_metadata
                         )
                         if not success:
-                            self.logger.warning(f"Failed to store chunks for page {page_number} in {file_path}")
+                            self.logger.warning(
+                                f"Failed to store chunks for page {page_number} in {file_path}"
+                            )
                             continue
-                        
+
                         # Accumulate total chunks created
                         total_chunks += len(chunks)
                     except Exception as store_error:
-                        self.logger.warning(f"Error storing chunks for page {page_number} in {file_path}: {store_error}")
+                        self.logger.warning(
+                            f"Error storing chunks for page {page_number} in {file_path}: {store_error}"
+                        )
                         continue
-                        
+
                 except Exception as page_error:
                     # Log page-level error but continue with other pages
-                    self.logger.warning(f"Unexpected error processing page {page_number} in {file_path}: {page_error}")
+                    self.logger.warning(
+                        f"Unexpected error processing page {page_number} in {file_path}: {page_error}"
+                    )
                     continue
-            
+
             # Step 7: Save processing history
             processing_time = time.time() - start_time
             try:
@@ -1559,44 +1765,54 @@ class IngestionOrchestrator:
                     "success" if total_chunks > 0 else "failed",
                     self.config,
                     chunks_created=total_chunks,
-                    processing_time_seconds=processing_time
+                    processing_time_seconds=processing_time,
                 )
             except Exception as history_error:
                 # Log but don't fail if history saving fails
-                self.logger.warning(f"Error saving processing history for {file_path}: {history_error}")
-            
+                self.logger.warning(
+                    f"Error saving processing history for {file_path}: {history_error}"
+                )
+
             # Step 7.5: Run audit verification (Week 5 - Consistency Check)
             if total_chunks > 0 and AUDIT_AVAILABLE:
                 try:
                     self.logger.info(f"Running audit verification for {file_path}")
-                    audit_result = audit_verify_document(file_hash, self.config, self.logger)
-                    score = audit_result.get('score', 0)
-                    total_questions = audit_result.get('total_questions', 3)
-                    status = audit_result.get('status', 'ERROR')
-                    
+                    audit_result = audit_verify_document(
+                        file_hash, self.config, self.logger
+                    )
+                    score = audit_result.get("score", 0)
+                    total_questions = audit_result.get("total_questions", 3)
+                    status = audit_result.get("status", "ERROR")
+
                     # Print audit score
                     print(f"Audit Score: {score}/{total_questions}")
                     if score < 2:
-                        print(f"WARNING: Low confidence ({status}) - document may need review")
+                        print(
+                            f"WARNING: Low confidence ({status}) - document may need review"
+                        )
                     else:
                         print(f"Audit Status: {status}")
-                    
-                    self.logger.info(f"Audit completed: {score}/{total_questions} - {status}")
+
+                    self.logger.info(
+                        f"Audit completed: {score}/{total_questions} - {status}"
+                    )
                 except Exception as audit_error:
                     # Fail-soft: Log audit error but don't crash ingestion
                     error_msg = f"Audit verification failed: {str(audit_error)}"
                     self.logger.warning(error_msg)
                     # Continue processing - audit failure should not stop ingestion
-            
+
             # Step 8: Return result
             if total_chunks > 0:
-                self.logger.info(f"Successfully processed {file_path}: {total_chunks} chunks created in {processing_time:.2f}s")
+                self.logger.info(
+                    f"Successfully processed {file_path}: {total_chunks} chunks created in {processing_time:.2f}s"
+                )
                 return ProcessingResult(
                     success=True,
                     file_path=file_path,
                     chunks_created=total_chunks,
                     error_message=None,
-                    processing_time=processing_time
+                    processing_time=processing_time,
                 )
             else:
                 error_msg = "No chunks were created (all pages may have failed)"
@@ -1607,9 +1823,9 @@ class IngestionOrchestrator:
                     file_path=file_path,
                     chunks_created=0,
                     error_message=error_msg,
-                    processing_time=processing_time
+                    processing_time=processing_time,
                 )
-                
+
         except Exception as e:
             # Fail-soft: catch all exceptions and return failure result
             error_msg = f"Unexpected error processing file: {str(e)}"
@@ -1620,28 +1836,28 @@ class IngestionOrchestrator:
                 file_path=file_path,
                 chunks_created=0,
                 error_message=error_msg,
-                processing_time=time.time() - start_time
+                processing_time=time.time() - start_time,
             )
-    
+
     def get_pending_files(self) -> List[str]:
         """
         Get list of files to process.
-        
+
         Uses:
         - count_files_in_directory() from src.utils
         - validate_pdf_file() from src.utils
         - sanitize_filename() from src.utils
-        
+
         Returns:
             List of file paths ready for processing
         """
         # TODO: Day 6 - Implement file discovery with duplicate checking
         pass
-    
+
     def generate_report(self) -> IngestionReport:
         """
         Generate comprehensive processing report.
-        
+
         Returns:
             IngestionReport with statistics
         """
@@ -1650,18 +1866,19 @@ class IngestionOrchestrator:
 
 
 # Module-level convenience function
-def create_ingestion_orchestrator(config: Dict[str, Any], logger: logging.Logger) -> IngestionOrchestrator:
+def create_ingestion_orchestrator(
+    config: Dict[str, Any], logger: logging.Logger
+) -> IngestionOrchestrator:
     """
     Create and initialize an IngestionOrchestrator instance.
-    
+
     Convenience function for easy instantiation.
-    
+
     Args:
         config: Configuration dictionary
         logger: Logger instance
-        
+
     Returns:
         Initialized IngestionOrchestrator
     """
     return IngestionOrchestrator(config, logger)
-

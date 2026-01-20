@@ -60,16 +60,17 @@ def test_ingestion_engine():
     print("=" * 60)
 
     try:
-        from src.ingest import IngestionEngine
+        import logging
+        from src.ingest import IngestionOrchestrator
         from src.utils import load_config
         from src.security import SecurityManager
 
         config = load_config()
         security = SecurityManager(config)
 
-        # Initialize ingestion engine
-        ingest_engine = IngestionEngine(config, security, logging.getLogger())
-        print("[PASS] IngestionEngine initialized")
+        # Initialize ingestion orchestrator (correct constructor signature)
+        ingest_engine = IngestionOrchestrator(config, logging.getLogger())
+        print("[PASS] IngestionOrchestrator initialized")
 
         # Test directory scanning
         pdf_dir = "data/new_books"
@@ -106,6 +107,7 @@ def test_chat_engine():
     print("=" * 60)
 
     try:
+        import logging
         from src.chat import ChatEngine
         from src.utils import load_config
 
@@ -200,10 +202,11 @@ def test_end_to_end_workflow():
         print("[PASS] Step 1: Configuration & Security")
 
         # Step 2: Initialize engines
-        from src.ingest import IngestionEngine
+        import logging
+        from src.ingest import IngestionOrchestrator
         from src.chat import ChatEngine
 
-        ingest_engine = IngestionEngine(config, security, logging.getLogger())
+        ingest_engine = IngestionOrchestrator(config, logging.getLogger())
         chat_engine = ChatEngine(config, logging.getLogger())
         print("[PASS] Step 2: Engines initialized")
 

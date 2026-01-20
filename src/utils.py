@@ -38,6 +38,39 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
         raise yaml.YAMLError(f"Error parsing configuration file: {e}")
 
 
+def save_config(config: Dict[str, Any], config_path: str = "config.yaml") -> None:
+    """
+    Save configuration to YAML file with atomic write.
+
+    Args:
+        config: Configuration dictionary to save
+        config_path: Path to configuration file
+
+    Raises:
+        IOError: If file cannot be written
+        yaml.YAMLError: If config cannot be serialized
+
+    Example:
+        >>> config = load_config()
+        >>> config['model']['embedding_device'] = 'cuda'
+        >>> save_config(config)
+        [SUCCESS] Configuration saved successfully
+    """
+    try:
+        # Write to temporary file first (atomic operation)
+        temp_path = config_path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as file:
+            yaml.safe_dump(config, file, default_flow_style=False, sort_keys=False)
+
+        # Rename temp file to actual file (atomic on Unix, near-atomic on Windows)
+        os.replace(temp_path, config_path)
+
+    except IOError as e:
+        raise IOError(f"Failed to write configuration file: {e}")
+    except yaml.YAMLError as e:
+        raise yaml.YAMLError(f"Error serializing configuration: {e}")
+
+
 def setup_logging(log_file_path: str) -> None:
     """
     Set up logging system to write to a file.

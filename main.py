@@ -116,25 +116,25 @@ class ALPApplication:
             )
 
             if len(password) < 8:
-                print("✗ Password must be at least 8 characters")
+                print("[FAIL] Password must be at least 8 characters")
                 continue
 
             password_confirm = getpass("Confirm master password: ")
 
             if password != password_confirm:
-                print("✗ Passwords do not match")
+                print("[FAIL] Passwords do not match")
                 continue
 
             # Set the password
             if self.security_manager.set_master_password(password):
-                print("\n✓ Master password set successfully!")
+                print("\n[SUCCESS] Master password set successfully!")
                 self.logger.info("Master password configured")
                 return True
             else:
-                print("✗ Error setting password")
+                print("[FAIL] Error setting password")
                 return False
 
-        print("\n✗ Too many failed attempts")
+        print("\n[FAIL] Too many failed attempts")
         return False
 
     def authenticate_user(self) -> bool:
@@ -157,15 +157,15 @@ class ALPApplication:
             )
 
             if self.security_manager.authenticate(password):
-                print("✓ Authentication successful!")
+                print("[SUCCESS] Authentication successful!")
                 self.logger.info("User authenticated successfully")
                 self.authenticated = True
                 return True
             else:
-                print("✗ Authentication failed - incorrect password")
+                print("[FAIL] Authentication failed - incorrect password")
                 self.logger.warning(f"Failed authentication attempt {attempt}")
 
-        print("\n✗ Maximum authentication attempts exceeded")
+        print("\n[FAIL] Maximum authentication attempts exceeded")
         self.logger.error("Authentication failed - max attempts exceeded")
         return False
 
@@ -211,7 +211,7 @@ class ALPApplication:
         elif choice == "7":
             self.run_performance_tuning()
         else:
-            print("\n✗ Invalid choice. Please try again.")
+            print("\n[FAIL] Invalid choice. Please try again.")
 
         return True
 
@@ -231,7 +231,7 @@ class ALPApplication:
         pdf_count = count_files_in_directory(new_books_dir)
 
         if pdf_count == 0:
-            print(f"\n✗ No PDF files found in {new_books_dir}")
+            print(f"\n[FAIL] No PDF files found in {new_books_dir}")
             print("Please add PDF files to the directory and try again.")
             return
 
@@ -263,7 +263,7 @@ class ALPApplication:
                 result = orchestrator.process_single_file(pdf_path)
 
                 if result.success:
-                    print(f"✓ Success!")
+                    print(f"[PASS] Success!")
                     print(f"  - Chunks created: {result.chunks_created}")
                     print(f"  - Processing time: {result.processing_time:.2f}s")
                     success_count += 1
@@ -277,11 +277,11 @@ class ALPApplication:
                             f"Could not calculate hash for {pdf_path}: {e}"
                         )
                 else:
-                    print(f"✗ Failed: {result.error_message}")
+                    print(f"[FAIL] Failed: {result.error_message}")
                     failure_count += 1
 
             except Exception as e:
-                print(f"✗ Unexpected error: {e}")
+                print(f"[FAIL] Unexpected error: {e}")
                 self.logger.error(f"Unexpected error processing {pdf_path}: {e}")
                 failure_count += 1
 
@@ -290,8 +290,8 @@ class ALPApplication:
         print("INGESTION SUMMARY")
         print("=" * 60)
         print(f"Total files: {pdf_count}")
-        print(f"✓ Successful: {success_count}")
-        print(f"✗ Failed: {failure_count}")
+        print(f"[PASS] Successful: {success_count}")
+        print(f"[FAIL] Failed: {failure_count}")
         print("=" * 60)
 
         # Show audit results if any files were processed successfully
@@ -299,7 +299,7 @@ class ALPApplication:
             print("\n📊 Audit scores are displayed above for each document")
             print("   Check logs/audit_report.txt for detailed results")
 
-        print("\n✓ Ingestion complete!")
+        print("\n[PASS] Ingestion complete!")
         input("\nPress Enter to continue...")
 
     def create_backup(self) -> None:
@@ -313,7 +313,7 @@ class ALPApplication:
         )
 
         if not os.path.exists(chroma_db_dir):
-            print("✗ No database found to backup")
+            print("[FAIL] No database found to backup")
             return
 
         backup_path = self.security_manager.create_backup(
@@ -321,13 +321,13 @@ class ALPApplication:
         )
 
         if backup_path:
-            print(f"✓ Backup created successfully: {backup_path}")
+            print(f"[PASS] Backup created successfully: {backup_path}")
 
             # Cleanup old backups
             max_backups = self.config.get("backup", {}).get("max_backup_count", 5)
             self.security_manager.cleanup_old_backups(max_backups)
         else:
-            print("✗ Backup failed")
+            print("[FAIL] Backup failed")
 
     def show_dashboard(self) -> None:
         """
@@ -335,7 +335,7 @@ class ALPApplication:
         This replaces the basic statistics display with a professional dashboard.
         """
         if not RICH_AVAILABLE:
-            print("\n✗ Rich library not available. Cannot display dashboard.")
+            print("\n[FAIL] Rich library not available. Cannot display dashboard.")
             print("Please install Rich: pip install rich")
             return
         assert self.logger is not None
@@ -628,7 +628,7 @@ class ALPApplication:
         )
 
         if not os.path.exists(chroma_db_dir):
-            print("\n✗ No knowledge base found!")
+            print("\n[FAIL] No knowledge base found!")
             print("Please ingest documents first (Option 1: Ingest New Books)")
             input("\nPress Enter to continue...")
             return
@@ -641,7 +641,7 @@ class ALPApplication:
         chat_engine = create_chat_engine(self.config, self.logger)
 
         if not chat_engine:
-            print("\n✗ Failed to initialize chat engine")
+            print("\n[FAIL] Failed to initialize chat engine")
             print("Check logs for details")
             input("\nPress Enter to continue...")
             return
@@ -666,7 +666,7 @@ class ALPApplication:
                     continue
 
                 if question.lower() in ["exit", "quit", "q"]:
-                    print("\n✓ Returning to main menu...")
+                    print("\n[PASS] Returning to main menu...")
                     break
 
                 if question.lower() == "help":
@@ -686,13 +686,13 @@ class ALPApplication:
                     print()
                     print(chat_engine.format_response(result))
                 else:
-                    print(f"\n✗ Error: {result['answer']}")
+                    print(f"\n[FAIL] Error: {result['answer']}")
 
             except KeyboardInterrupt:
-                print("\n\n✓ Chat interrupted. Returning to main menu...")
+                print("\n\n[PASS] Chat interrupted. Returning to main menu...")
                 break
             except Exception as e:
-                print(f"\n✗ Error: {e}")
+                print(f"\n[FAIL] Error: {e}")
                 self.logger.error(f"Error in chat loop: {e}")
 
         print()
@@ -736,7 +736,7 @@ class ALPApplication:
         )
 
         if not os.path.exists(chroma_db_dir):
-            print("\n✗ No knowledge base found!")
+            print("\n[FAIL] No knowledge base found!")
             print("Please ingest documents first (Option 1: Ingest New Books)")
             input("\nPress Enter to continue...")
             return
@@ -772,7 +772,7 @@ class ALPApplication:
             elif choice == "6":
                 self._run_automated_tuning(console)
             else:
-                print("\n✗ Invalid choice. Please try again.")
+                print("\n[FAIL] Invalid choice. Please try again.")
 
     def _run_baseline_check(self, console: Any) -> None:
         """Run baseline performance check."""
@@ -800,7 +800,7 @@ class ALPApplication:
         )
 
         if not result.get("success"):
-            print(f"\n✗ Test failed: {result.get('error', 'Unknown error')}")
+            print(f"\n[FAIL] Test failed: {result.get('error', 'Unknown error')}")
             input("\nPress Enter to continue...")
             return
 
@@ -845,18 +845,18 @@ class ALPApplication:
             for vuln in vulnerabilities:
                 print(f"   • {vuln}")
         else:
-            print("\n✓ No vulnerabilities detected")
+            print("\n[PASS] No vulnerabilities detected")
 
         # Target assessment
         print("\n" + "-" * 60)
         print("TARGET ASSESSMENT (CPU Baseline)")
         print("-" * 60)
-        print(f"  Retrieval Target: < 1 second {'✓' if retrieval_time < 1 else '✗'}")
+        print(f"  Retrieval Target: < 1 second {'[PASS]' if retrieval_time < 1 else '[FAIL]'}")
         print(
-            f"  Generation Target: < 60 seconds {'✓' if generation_time < 60 else '✗'}"
+            f"  Generation Target: < 60 seconds {'[PASS]' if generation_time < 60 else '[FAIL]'}"
         )
         print(
-            f"  Quality Target: Good or better {'✓' if quality.get('rating') in ['Good', 'Excellent'] else '✗'}"
+            f"  Quality Target: Good or better {'[PASS]' if quality.get('rating') in ['Good', 'Excellent'] else '[FAIL]'}"
         )
 
         input("\nPress Enter to continue...")
@@ -913,7 +913,7 @@ class ALPApplication:
                 total_time = timings.get("total_time", 0)
                 rating = quality.get("rating", "Unknown")
 
-                print(f"\n✓ Result: Time={total_time:.1f}s | Quality={rating}")
+                print(f"\n[PASS] Result: Time={total_time:.1f}s | Quality={rating}")
 
                 results.append(
                     {"chunk_size": chunk_size, "time": total_time, "quality": rating}
@@ -931,7 +931,7 @@ class ALPApplication:
                     self.logger,
                 )
             else:
-                print(f"\n✗ Test failed: {result.get('error', 'Unknown')}")
+                print(f"\n[FAIL] Test failed: {result.get('error', 'Unknown')}")
 
         # Summary
         if results:
@@ -1006,7 +1006,7 @@ class ALPApplication:
                 is_complete = quality.get("is_complete", False)
 
                 print(
-                    f"\n✓ Result: Gen={generation_time:.1f}s | Total={total_time:.1f}s | Quality={rating}"
+                    f"\n[PASS] Result: Gen={generation_time:.1f}s | Total={total_time:.1f}s | Quality={rating}"
                 )
                 print(
                     f"  Answer Complete: {'Yes' if is_complete else 'No (TRUNCATION WARNING)'}"
@@ -1034,7 +1034,7 @@ class ALPApplication:
                     self.logger,
                 )
             else:
-                print(f"\n✗ Test failed: {result.get('error', 'Unknown')}")
+                print(f"\n[FAIL] Test failed: {result.get('error', 'Unknown')}")
 
         # Summary
         if results:
@@ -1042,7 +1042,7 @@ class ALPApplication:
             print("LATENCY TEST SUMMARY")
             print("=" * 60)
             for r in results:
-                complete_mark = "✓" if r["complete"] else "✗"
+                complete_mark = "[PASS]" if r["complete"] else "[FAIL]"
                 print(
                     f"  max_tokens={r['max_tokens']}: Gen={r['gen_time']:.1f}s | Quality={r['quality']} | Complete={complete_mark}"
                 )
@@ -1105,7 +1105,7 @@ class ALPApplication:
         print("-" * 60)
 
         if not os.path.exists(results_file):
-            print(f"\n✗ No tuning results found at {results_file}")
+            print(f"\n[FAIL] No tuning results found at {results_file}")
             print("Run some tuning tests first!")
             input("\nPress Enter to continue...")
             return
@@ -1119,7 +1119,7 @@ class ALPApplication:
             else:
                 print("\n(Log file is empty)")
         except Exception as e:
-            print(f"\n✗ Error reading log: {e}")
+            print(f"\n[FAIL] Error reading log: {e}")
 
         input("\nPress Enter to continue...")
 
@@ -1144,7 +1144,7 @@ class ALPApplication:
         # Check if script exists
         script_path = "scripts/run_tuning_test.py"
         if not os.path.exists(script_path):
-            print(f"\n✗ Tuning script not found: {script_path}")
+            print(f"\n[FAIL] Tuning script not found: {script_path}")
             input("\nPress Enter to continue...")
             return
 
@@ -1159,12 +1159,12 @@ class ALPApplication:
             )
 
             if result.returncode == 0:
-                print("\n✓ Automated tuning completed!")
+                print("\n[PASS] Automated tuning completed!")
                 print("Check logs/tuning_results.txt for detailed results.")
             else:
-                print(f"\n✗ Tuning script exited with code {result.returncode}")
+                print(f"\n[FAIL] Tuning script exited with code {result.returncode}")
         except Exception as e:
-            print(f"\n✗ Error running tuning script: {e}")
+            print(f"\n[FAIL] Error running tuning script: {e}")
 
         input("\nPress Enter to continue...")
 
@@ -1375,7 +1375,7 @@ class ALPApplication:
 
         # Initialize application
         if not self.initialize():
-            print("\n✗ Application initialization failed")
+            print("\n[FAIL] Application initialization failed")
             return 1
         assert self.config is not None
         assert self.logger is not None
@@ -1399,7 +1399,7 @@ class ALPApplication:
                     return 1
 
         # Main application loop
-        print("\n✓ Welcome to ALP!")
+        print("\n[PASS] Welcome to ALP!")
         self.logger.info("User session started")
 
         try:
@@ -1421,7 +1421,7 @@ class ALPApplication:
             self.logger.info("User session interrupted (Ctrl+C)")
             return 0
         except Exception as e:
-            print(f"\n✗ Unexpected error: {e}")
+            print(f"\n[FAIL] Unexpected error: {e}")
             self.logger.error(f"Unexpected error in main loop: {e}", exc_info=True)
             return 1
 

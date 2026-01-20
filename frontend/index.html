@@ -265,6 +265,15 @@
             <button class="clear-button" onclick="clearResponse()">Clear</button>
         </div>
 
+        <div class="input-group">
+            <label>Document Management:</label>
+            <div class="button-container">
+                <button onclick="ingestDocuments()" style="background: #28a745;">Ingest Documents</button>
+                <button onclick="listDocuments()" style="background: #007bff;">List Documents</button>
+                <button onclick="createBackup()" style="background: #6c757d;">Create Backup</button>
+            </div>
+        </div>
+
         <div id="loading" class="loading-container hidden">
             <div class="spinner"></div>
             <span>Thinking... This may take 30-60 seconds on CPU</span>
@@ -287,6 +296,10 @@
             <label for="api-url">API URL:</label>
             <input type="text" id="api-url" value="http://localhost:8000" placeholder="http://localhost:8000">
             <button onclick="checkStatus()" style="padding: 5px 15px; margin-left: 10px;">Check</button>
+        </div>
+
+        <div class="status" id="documents-status" style="margin-top: 20px; display: none;">
+            <div class="status-text" id="documents-text"></div>
         </div>
     </div>
 
@@ -433,6 +446,123 @@
                 askQuestion();
             }
         });
+
+        // Document Management Functions
+        async function ingestDocuments() {
+            try {
+                askButton.disabled = true;
+                loadingDiv.classList.remove('hidden');
+                errorDiv.classList.add('hidden');
+                
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+                if (CONFIG.apiKey) {
+                    headers['X-API-Key'] = CONFIG.apiKey;
+                }
+
+                const response = await fetch(`${API_URL}/ingest`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({})
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showDocumentsStatus(`✅ Ingestion complete: ${data.files_processed} files processed, ${data.chunks_created} chunks created`);
+                } else {
+                    showError(`Ingestion failed: ${data.detail}`);
+                }
+
+            } catch (error) {
+                showError(`Failed to ingest documents: ${error.message}`);
+            } finally {
+                askButton.disabled = false;
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        async function listDocuments() {
+            try {
+                askButton.disabled = true;
+                loadingDiv.classList.remove('hidden');
+                errorDiv.classList.add('hidden');
+                
+                const headers = {};
+                if (CONFIG.apiKey) {
+                    headers['X-API-Key'] = CONFIG.apiKey;
+                }
+
+                const response = await fetch(`${API_URL}/documents`, {
+                    method: 'GET',
+                    headers: headers
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showDocumentsStatus(`📚 Documents: ${data.total_count} files in database`);
+                    
+                    // Display documents in answer area
+                    answerDiv.textContent = JSON.stringify(data.documents, null, 2);
+                    responseContainer.classList.remove('hidden');
+                    sourcesContainer.classList.add('hidden');
+                } else {
+                    showError(`Failed to list documents: ${data.detail}`);
+                }
+
+            } catch (error) {
+                showError(`Failed to list documents: ${error.message}`);
+            } finally {
+                askButton.disabled = false;
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        async function createBackup() {
+            try {
+                askButton.disabled = true;
+                loadingDiv.classList.remove('hidden');
+                errorDiv.classList.add('hidden');
+                
+                const headers = {};
+                if (CONFIG.apiKey) {
+                    headers['X-API-Key'] = CONFIG.apiKey;
+                }
+
+                const response = await fetch(`${API_URL}/backup`, {
+                    method: 'POST',
+                    headers: headers
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showDocumentsStatus(`💾 Backup created: ${data.backup_path}`);
+                } else {
+                    showError(`Backup failed: ${data.detail}`);
+                }
+
+            } catch (error) {
+                showError(`Failed to create backup: ${error.message}`);
+            } finally {
+                askButton.disabled = false;
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        function showDocumentsStatus(message) {
+            const docStatus = document.getElementById('documents-status');
+            const docText = document.getElementById('documents-text');
+            
+            docText.textContent = message;
+            docStatus.style.display = 'block';
+            
+            setTimeout(() => {
+                docStatus.style.display = 'none';
+            }, 5000);
+        }
     </script>
 </body>
 </html>

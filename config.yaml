@@ -1,210 +1,124 @@
-# ALP Configuration File
-# Version: 4.0.0 (Week 10 - Optimization & Metrics Tuning)
-# Description: Centralized settings for the Autonomous Learning Partner
-# TUNED FOR: CPU Baseline (Safe, Stable, Reliable)
-
-# Project Information
 project:
-  name: "ALP"
-  # Note: Version tracking moved to system.version below
-  # project.version retained for backward compatibility
-  version: "4.0.0"
-
-# System Settings
+  name: ALP
+  version: 4.0.0
 system:
-  project_name: "Autonomous Learning Partner"
-  version: "4.0.0"  # Week 10: Optimization Release (Authoritative version)
-  environment: "development"
-
-# Paths Configuration
+  project_name: Autonomous Learning Partner
+  version: 4.0.0
+  environment: development
 paths:
-  # Day 7: Basic paths (relative paths for portability)
-  data_folder: "./data"
-  chroma_db_path: "./data/chroma_db"
-  new_books_folder: "./data/new_books"
-  log_file: "./logs/alp.log"
-  # Additional paths (Week 2+)
-  data_dir: "data"
-  new_books_dir: "data/new_books"
-  chroma_db_dir: "data/chroma_db"
-  backups_dir: "data/backups"
-  logs_dir: "logs"
-  test_documents_dir: "tests/test_documents"
-
-# Logging Configuration
+  data_folder: ./data
+  chroma_db_path: ./data/chroma_db
+  new_books_folder: ./data/new_books
+  log_file: ./logs/alp.log
+  data_dir: data
+  new_books_dir: data/new_books
+  chroma_db_dir: data/chroma_db
+  backups_dir: data/backups
+  logs_dir: logs
+  test_documents_dir: tests/test_documents
 logging:
-  log_file: "logs/alp.log"
-  log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
-  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-  failed_processing_log: "logs/failed_processing.txt"
-  ingestion_history_file: "logs/ingestion_history.json"  # Week 3: Processing history
-
-# Security Settings
+  log_file: logs/alp.log
+  log_level: INFO
+  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  failed_processing_log: logs/failed_processing.txt
+  ingestion_history_file: logs/ingestion_history.json
 security:
-  # Day 7: Secret key path
-  secret_key_path: "./.env"
-  # Week 1+ settings
-  password_hash_file: "data/.password_hash"
+  secret_key_path: ./.env
+  password_hash_file: data/.password_hash
   backup_encryption_enabled: true
   require_authentication: true
-  
-  # Week 2: Rate Limiting & Lockout Settings
   max_login_attempts: 3
-  lockout_duration_seconds: 300  # 5 minutes
-  
-  # Week 2: Password Strength Requirements
+  lockout_duration_seconds: 300
   min_password_length: 8
   require_uppercase: true
   require_lowercase: true
   require_digit: true
-  require_special: false  # Optional special characters
-  
-  # Week 2: Audit Logging
-  audit_log_file: "logs/security_audit.log"
-
-# Day 7: LLM Configuration
+  require_special: false
+  audit_log_file: logs/security_audit.log
 llm:
-  model_name: "llama3"
+  model_name: llama3
   temperature: 0.1
-  max_tokens: 512  # Week 10: Optimized for Quick Answer mode (30-50% faster)
-  # TRADE-OFF: Reduced from 1024 to 512 for speed.
-  # May truncate long answers. Increase if answers feel incomplete.
-
-# Model Configuration
+  max_tokens: 512
 model:
-  # LLM Settings (for Week 5-6 generation, NOT Week 3)
-  llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
-  llm_temperature: 0.1  # Low temperature for factual responses
-  llm_max_tokens: 512  # Week 10: Consolidated to 512 (Quick Answer mode)
-  # NOTE: Unified with llm.max_tokens above. Use llm.max_tokens for tuning.
-  
-  # Embedding Model Settings (for Week 3 ingestion)
-  embedding_model_name: "sentence-transformers/all-MiniLM-L6-v2"
-  embedding_device: "cpu"  # Week 10: CPU baseline for stability (change to "cuda" for GPU)
-  
-# ChromaDB Configuration
+  llm_model_name: meta-llama/Meta-Llama-3-8B-Instruct
+  llm_temperature: 0.1
+  llm_max_tokens: 512
+  embedding_model_name: sentence-transformers/all-MiniLM-L6-v2
+  embedding_device: cpu
 chromadb:
-  collection_name: "alp_knowledge_base"
-  persist_directory: "data/chroma_db"
-  distance_metric: "cosine"  # cosine, l2, ip
-
-# Text Processing Configuration
-# Week 10: Goldilocks Tuning - 512 is the "Sweet Spot"
-# - 256: Fast but may miss context
-# - 512: Balanced (RECOMMENDED for MVP)
-# - 1024: Slow but more context
-#
-# IMPORTANT: Changed from 500 to 512 in Week 10.
-# Existing documents in database use 500-character chunks.
-# For optimal performance, re-ingest documents with new chunk size.
+  collection_name: alp_knowledge_base
+  persist_directory: data/chroma_db
+  distance_metric: cosine
 text_processing:
-  chunk_size: 512  # Week 10: Optimized "Sweet Spot" (CHARACTERS, ~128 tokens)
-  chunk_overlap: 50  # CHARACTERS
-  separators: ["\n\n", "\n", ". ", " ", ""]
-  min_chunk_size: 100  # Minimum viable chunk (characters)
-  max_chunk_size: 1024  # Week 10: Capped to prevent memory overflow on CPU
+  chunk_size: 256
+  chunk_overlap: 50
+  separators:
+  - '
 
-# RAG (Retrieval-Augmented Generation) Settings
+
+    '
+  - '
+
+    '
+  - '. '
+  - ' '
+  - ''
+  min_chunk_size: 100
+  max_chunk_size: 1024
 rag:
-  retrieval_top_k: 5  # Number of chunks to retrieve
-  similarity_threshold: 0.7  # Minimum similarity score
-  strict_mode: true  # Only answer from retrieved context
+  retrieval_top_k: 5
+  similarity_threshold: 0.7
+  strict_mode: true
   include_citations: true
-
-# Performance Settings
 performance:
   batch_size: 32
-  max_workers: 4  # For parallel processing
-  timeout_seconds: 300  # 5 minutes
-
-# Backup Settings
+  max_workers: 4
+  timeout_seconds: 300
 backup:
   auto_backup_enabled: true
   backup_frequency_days: 7
-  max_backup_count: 5  # Keep last 5 backups
+  max_backup_count: 5
   compression_enabled: true
-
-# Ingestion Configuration (Week 3: PDF Ingestion System)
 ingestion:
-  # File Processing
-  supported_formats: [".pdf"]
+  supported_formats:
+  - .pdf
   max_file_size_mb: 100
-  skip_existing: true  # Skip already processed files (check by hash)
-  
-  # PDF Processing
-  pdf_extract_images: false  # Text only for now
-  pdf_extract_tables: false  # Future feature
-  
-  # Error Handling
+  skip_existing: true
+  pdf_extract_images: false
+  pdf_extract_tables: false
   max_retries: 2
   retry_delay_seconds: 5
-  continue_on_error: true  # Fail-soft enabled (RULE 6)
-  
-  # Progress Tracking
+  continue_on_error: true
   show_progress_bar: true
-  log_progress_interval: 10  # Log every 10 files
-
-# Feature Flags
+  log_progress_interval: 10
 features:
   consistency_check_enabled: true
-  web_crawling_enabled: false  # Future feature
-  ocr_enabled: false  # Future feature
-  bias_detection_enabled: false  # Future feature
-
-# =============================================================================
-# WEEK 10: PERFORMANCE TUNING CONFIGURATION
-# =============================================================================
-# These settings control the automated tuning system.
-# DO NOT modify unless you understand the performance implications.
-
+  web_crawling_enabled: false
+  ocr_enabled: false
+  bias_detection_enabled: false
 tuning:
-  # Test Parameters (Goldilocks Test)
-  chunk_sizes_to_test: [256, 512, 1024]
-  max_tokens_to_test: [256, 512, 1024]
-
-  # Test Query (used for latency measurements)
-  test_query: "What is this document about?"
-
-  # Target Performance (CPU Baseline)
-  # These are the "acceptable" thresholds for CPU mode
-  target_retrieval_time_seconds: 5.0  # Max acceptable retrieval time
-  target_generation_time_seconds: 60.0  # Max acceptable generation time on CPU
-  target_total_time_seconds: 65.0  # Max acceptable total response time
-
-  # Quality Thresholds
-  min_answer_length: 50  # Minimum characters for valid answer
-  require_punctuation: true  # Answer must end with punctuation
-
-  # Tuning Results File
-  results_file: "logs/tuning_results.txt"
-
-  # MVP Configuration Lock
-  # Set to true after finding optimal settings to prevent accidental changes
+  chunk_sizes_to_test:
+  - 256
+  - 512
+  - 1024
+  max_tokens_to_test:
+  - 256
+  - 512
+  - 1024
+  test_query: What is this document about?
+  target_retrieval_time_seconds: 5.0
+  target_generation_time_seconds: 60.0
+  target_total_time_seconds: 65.0
+  min_answer_length: 50
+  require_punctuation: true
+  results_file: logs/tuning_results.txt
   config_locked: false
-
-# =============================================================================
-# API CONFIGURATION
-# =============================================================================
-# Settings for the Web API (Week 10)
-
 api:
-  # API Key for authentication
-  # Leave empty to disable authentication (development only!)
-  # For production, set a strong random string
-  api_key: ""  # e.g., "your-secret-api-key-here"
-
-  # Alternative: Set via environment variable ALP_API_KEY
-  # Environment variable takes precedence over config file
-
-  # CORS Configuration (Cross-Origin Resource Sharing)
-  # Allow specific origins to access the API
+  api_key: "sk-alp-prod-20250120"
   allowed_origins:
-    - "http://localhost:3000"
-    - "http://127.0.0.1:3000"
-    - "http://localhost:3001"
-    - "http://127.0.0.1:3001"
-
-  # Server Configuration
-  host: "0.0.0.0"  # Listen on all interfaces (production: use specific IP)
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+  - http://localhost:3001
+  - http://127.0.0.1:3001
+  host: 0.0.0.0
   port: 8000
-

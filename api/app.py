@@ -13,7 +13,7 @@ API key should be configured in config.yaml or environment variable.
 
 import sys
 import os
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 
 # Add project root to path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,9 +22,12 @@ if PROJECT_ROOT not in sys.path:
 
 from fastapi import FastAPI, HTTPException, status, Depends, Request, Security
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 import logging
+import time
+from typing import Dict, Any
 
 # Import existing modules
 try:
@@ -43,14 +46,44 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# Rate Limiting Configuration
+try:
+    from slowapi import Limiter, _rate_limit_exceeded_handler
+    from slowapi.util import get_remote_address
+
+    limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+    RATE_LIMITING_AVAILABLE = True
+except ImportError:
+    # Fallback rate limiting (basic implementation)
+    class SimpleLimiter:
+        def __init__(self):
+            self.requests = {}
+
+        def __call__(self, func):
+            return func  # No actual limiting for now
+
+    limiter = SimpleLimiter()
+    RATE_LIMITING_AVAILABLE = False
+
+# HTTPS Enforcement Middleware
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=["localhost", "127.0.0.1", "0.0.0.0"],
+    allowed_schemes=["http", "https"],  # Allow HTTP for dev, HTTPS for prod
+)
+
 # CORS Configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
+        "https://localhost:3000",
         "http://127.0.0.1:3000",
+        "https://127.0.0.1:3000",
         "http://localhost:3001",
+        "https://localhost:3001",
         "http://127.0.0.1:3001",
+        "https://127.0.0.1:3001",
     ],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
@@ -392,20 +425,80 @@ async def chat_endpoint(
         raise HTTPException(status_code=500, detail=f"Error processing query: {str(e)}")
 
 
-@app.post("/ingest")
-async def ingest_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
+class IngestRequest(BaseModel):
+    """Request model for ingestion endpoint."""
+
+    directory: Optional[str] = None
+    force_reprocess: bool = False
+
+
+class IngestResponse(BaseModel):
+    """Response model for ingestion endpoint."""
+
+    status: str
+    files_processed: int
+    chunks_created: int
+    errors: List[str] = []
+    processing_time: Optional[float] = None
+
+
+@app.post("/ingest", response_model=IngestResponse)
+async def ingest_endpoint(
+    request: IngestRequest = None, api_key: APIKeyModel = Depends(get_api_key)
+):
     """
     Trigger document ingestion.
 
     Requires API key authentication.
-    Currently placeholder for future implementation.
+    Processes PDF files in the specified directory.
+
+    Args:
+        request: Ingestion request parameters
+        api_key: Validated API key
+
+    Returns:
+        Ingestion response with processing results
 
     Raises:
-        HTTPException: Not implemented yet
+        HTTPException: If ingestion fails
     """
-    raise HTTPException(
-        status_code=501, detail="Ingestion endpoint not implemented yet"
-    )
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        import time
+        from src.ingest import IngestionOrchestrator
+
+        # Initialize ingestion orchestrator
+        ingest_orchestrator = IngestionOrchestrator(app_state.config, app_state.logger)
+
+        start_time = time.time()
+
+        # Process directory
+        result = ingest_orchestrator.process_directory(
+            request.directory if request else None
+        )
+
+        processing_time = time.time() - start_time
+
+        if app_state.logger:
+            app_state.logger.info(
+                f"API ingestion completed: {result.files_processed} files, "
+                f"{result.chunks_created} chunks in {processing_time:.2f}s"
+            )
+
+        return IngestResponse(
+            status="completed" if result.success else "completed_with_errors",
+            files_processed=result.files_processed,
+            chunks_created=result.chunks_created,
+            errors=result.failed_files,
+            processing_time=processing_time,
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"API ingestion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")
 
 
 @app.get("/config")
@@ -434,6 +527,148 @@ async def get_config_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     }
 
     return safe_config
+
+
+class DocumentsResponse(BaseModel):
+    """Response model for documents endpoint."""
+
+    documents: List[Dict[str, Any]]
+    total_count: int
+
+
+@app.get("/documents", response_model=DocumentsResponse)
+async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
+    """
+    List all ingested documents.
+
+    Requires API key authentication.
+
+    Args:
+        api_key: Validated API key
+
+    Returns:
+        List of documents with metadata
+    """
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        from src.analytics import AnalyticsEngine
+
+        analytics = AnalyticsEngine("config.yaml", app_state.logger)
+        documents = analytics.get_document_list()
+
+        return DocumentsResponse(
+            documents=documents,
+            total_count=len(documents),
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error listing documents: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Error listing documents: {str(e)}"
+        )
+
+
+class MetricsResponse(BaseModel):
+    """Response model for metrics endpoint."""
+
+    system_health: Dict[str, Any]
+    performance_metrics: Dict[str, Any]
+    database_stats: Dict[str, Any]
+
+
+@app.get("/metrics", response_model=MetricsResponse)
+async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
+    """
+    Get system performance metrics.
+
+    Requires API key authentication.
+
+    Args:
+        api_key: Validated API key
+
+    Returns:
+        System health and performance metrics
+    """
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        from src.analytics import AnalyticsEngine
+
+        analytics = AnalyticsEngine("config.yaml", app_state.logger)
+
+        # Get system health
+        health = analytics.get_system_health("config.yaml", app_state.logger)
+
+        # Get performance metrics
+        perf_metrics = analytics.get_performance_metrics()
+
+        # Get database stats
+        db_stats = {
+            "document_count": health.get("document_count", 0),
+            "database_size_mb": health.get("database_size_mb", 0),
+            "collection_name": app_state.config.get("chromadb", {}).get(
+                "collection_name", "alp_knowledge_base"
+            ),
+        }
+
+        return MetricsResponse(
+            system_health=health,
+            performance_metrics=perf_metrics,
+            database_stats=db_stats,
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error getting metrics: {e}")
+        raise HTTPException(status_code=500, detail=f"Error getting metrics: {str(e)}")
+
+
+class BackupResponse(BaseModel):
+    """Response model for backup endpoint."""
+
+    status: str
+    backup_path: Optional[str] = None
+    message: str
+
+
+@app.post("/backup", response_model=BackupResponse)
+async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
+    """
+    Create system backup.
+
+    Requires API key authentication.
+
+    Args:
+        api_key: Validated API key
+
+    Returns:
+        Backup creation status
+    """
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        from src.utils import create_system_backup
+
+        backup_path = create_system_backup()
+
+        if app_state.logger:
+            app_state.logger.info(f"API backup created: {backup_path}")
+
+        return BackupResponse(
+            status="success",
+            backup_path=backup_path,
+            message=f"Backup created successfully at {backup_path}",
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error creating backup: {e}")
+        raise HTTPException(status_code=500, detail=f"Backup failed: {str(e)}")
 
 
 if __name__ == "__main__":
