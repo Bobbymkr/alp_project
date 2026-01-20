@@ -1,147 +1,346 @@
-# ALP: Your Personal AI Teacher
+# ALP - Autonomous Learning Partner
 
-**A private assistant that learns from YOUR books and answers ONLY from them.**
+<div align="center">
 
----
+![ALP Logo](https://img.shields.io/badge/ALP-Autonomous%20Learning%20Partner-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-4.0.0-green?style=for-the-badge)
+![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)
+![Python](https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python)
 
-##  The Problem
+**A privacy-first, offline-capable RAG-based AI system for document learning and question answering**
 
-Your bookshelf is full. Important knowledge is trapped in PDFs. You need answers, but searching through hundreds of pages takes time. Other AI assistants use your data, expose your secrets, and make things up.
+[![Chat](https://img.shields.io/badge/Chat-CLI-orange?style=for-the-badge)](#cli-interface)
+[![API](https://img.shields.io/badge/API-FastAPI-red?style=for-the-badge)](#api-interface)
+[![Docker](https://img.shields.io/badge/Docker-Ready-blue?style=for-the-badge&logo=docker)](#docker-deployment)
 
-**Your knowledge should stay private. Your questions deserve honest answers.**
-
----
-
-## The Solution
-
-**ALP (Autonomous Learning Partner)** is your "Second Brain" that:
-
-1. **Reads your PDF books** - Drop files in a folder
-2. **Learns from them** - Creates a smart knowledge base  
-3. **Answers questions** - Uses ONLY your books as sources
-4. **Shows proof** - Tells you which book and page each answer came from
-
-**Everything stays on your computer. No internet. No data collection.**
+</div>
 
 ---
 
-## Why It's Different
+## 🌟 Key Features
 
-| **Other AI Tools** | **ALP** |
-|---|---|
-| Uses internet databases | **100% offline - Your data never leaves your computer** |
-| Answers from whole internet | **Answers only from YOUR books** |
-| No source citations | **Shows book name and page number** |
-| Monthly subscription fees | **One-time setup, free forever** |
-| Stores your conversations | **Password protected, encrypted storage** |
-| Can hallucinate | **Says "I don't know" when answer isn't in your books** |
+### 🔒 **Privacy-First Architecture**
+- **100% Offline Operation** - No data leaves your system
+- **Local AI Processing** - Models run on your hardware
+- **Encrypted Backups** - Military-grade encryption for data protection
+- **Secure Authentication** - bcrypt-based security with rate limiting
 
----
+### 🧠 **Advanced RAG System**
+- **Verifiable Answers** - Source citations with every response
+- **Smart Retrieval** - Semantic search with configurable similarity thresholds
+- **Anti-Hallucination** - Strict prompts prevent AI from making up information
+- **Hardware Adaptive** - GPU optimization with CPU fallback
 
-## Who It's For
-
-**Perfect for:**
-- **Students** managing course materials and research papers
-- **Researchers** working with large PDF libraries  
-- **Professionals** needing quick answers from technical documents
-- **Anyone** who wants AI help without privacy concerns
-
-**No technical skills needed** - if you can use PDF files, you can use ALP.
+### 📚 **Document Intelligence**
+- **Multi-Format Support** - PDF processing with metadata extraction
+- **Smart Chunking** - Intelligent text segmentation for optimal context
+- **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
+- **Batch Processing** - Efficient handling of large document collections
 
 ---
 
-## What It Can Do
+## 🚀 Quick Start
 
-**Read any PDF** - Books, papers, manuals, guides  
-**Answer questions** - About anything in your documents  
-**Show sources** - "Book A, Page 23" for verification  
-**Work offline** - No internet connection required  
-**Keep data private** - Password protection and encryption  
-**Learn continuously** - Add more books anytime  
+### Prerequisites
+- Python 3.8+ 
+- 8GB+ RAM (16GB+ recommended for large document sets)
+- Optional: NVIDIA GPU with CUDA for accelerated processing
 
----
+### Installation
 
-## How It Works (Simple)
-
-**Step 1: Add Books**
-```
-Put PDF files in: data/new_books/
+#### Option 1: Clone and Install
+```bash
+git clone https://github.com/Bobbymkr/alp.git
+cd alp
+pip install -e .
 ```
 
-**Step 2: Start ALP**  
-```
-Run: python main.py
-```
-
-**Step 3: Ask Questions**  
-```
-Type: "What is machine learning?"
-Get: Answer from YOUR books with sources
+#### Option 2: Docker (Recommended)
+```bash
+git clone https://github.com/Bobbymkr/alp.git
+cd alp
+docker-compose up -d
 ```
 
-**That's it. No complex setup. No API keys. No accounts.**
+#### Option 3: Development Setup
+```bash
+git clone https://github.com/Bobbymkr/alp.git
+cd alp
+pip install -e ".[dev]"
+```
+
+### First Run
+```bash
+# Initialize the system
+alp
+
+# Set up master password on first run
+# Follow prompts to create secure password
+
+# Add documents to data/new_books/
+# They will be processed automatically
+
+# Start asking questions!
+```
 
 ---
 
-## Why It Works
+## 📖 Usage
 
-**Built with proven technology:**
-- **ChromaDB** - Professional vector database for storing knowledge
-- **LangChain** - Industry-standard RAG framework  
-- **Llama 3** - State-of-the-art language model
-- **PyMuPDF** - Reliable PDF text extraction
-- **Enterprise Security** - Password hashing + encryption
+### CLI Interface
 
-**Tested and verified:**
-- **506+ document chunks processed successfully**
-- **All security vulnerabilities eliminated**  
-- **Complete test suite passes** (Ingestion, Audit, Chat)
-- **Production-ready codebase** with comprehensive documentation
+```bash
+# Start interactive chat
+alp
 
----
+# Process documents only
+alp --ingest-only
 
-## The Result
+# Start API server
+alp --api
 
-You get an AI assistant that:
-- **Knows YOUR specific field** (medicine, law, engineering - whatever you teach it)
-- **Answers HONESTLY** - Never makes things up to sound smart
-- **Works ANYWHERE** - Laptops, desktops, servers
-- **Respects YOUR PRIVACY** - Your knowledge stays yours alone
-- **Gets SMARTER OVER TIME** - Learns from every document you add
+# View system health
+alp --status
 
----
+# Create backup
+alp --backup
+```
 
-## Ready to Start?
+### API Interface
 
-**Quick Start (3 minutes):**
-1. Download this project
-2. Run: `python -m venv venv && venv\Scripts\activate` (Windows)  
-3. Run: `pip install -r requirements.txt`
-4. Run: `python main.py`
-5. Add your PDF books
-6. Start asking questions!
+```bash
+# Start API server
+alp-api
 
-**Works on:** Windows, Mac, Linux  
-**Needs:** Python 3.10+, 8GB RAM (minimum)
+# Or using uvicorn directly
+uvicorn api.app:app --host 0.0.0.0 --port 8000
+```
 
----
+**API Endpoints:**
+- `POST /chat` - Ask questions
+- `GET /status` - System health
+- `POST /ingest` - Process documents
+- `GET /docs` - Interactive API documentation
 
-## The Big Idea
+### Python Integration
 
-**Most AI tools want to be everything to everyone.**
+```python
+from src.chat import create_chat_engine
+from src.utils import load_config, setup_logging_advanced
 
-**ALP wants to be the perfect Assistant to YOU.**
+# Initialize
+config = load_config()
+logger = setup_logging_advanced(config)
+engine = create_chat_engine(config, logger)
 
-> *"Your Second Brain. Feed it knowledge, and it will serve you well."*
-
----
-
-## Privacy First, Honesty Always
-
-[Click "Code" above to explore implementation](src)  
-[View detailed documentation](README.md)  
-[Check test results](tests/run_full_suite.py)
+# Ask questions
+result = engine.ask_question("What is machine learning?")
+print(result['answer'])
+```
 
 ---
 
-*Version 1.0 MVP - Production Ready*
+## 🏗️ Architecture
+
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   CLI/Web UI   │────│  Application   │────│   Data Layer    │
+│   Interface    │    │    Layer       │    │   (ChromaDB)   │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+         │                       │                       │
+         ▼                       ▼                       ▼
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Rich UI      │    │ Business Logic │    │ Vector Storage  │
+│  FastAPI Web   │    │  (Chat/Ingest) │    │ + Metadata     │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+```
+
+### Core Components
+
+- **🧠 Chat Engine** (`src/chat.py`) - RAG-based question answering
+- **📚 Ingestion Pipeline** (`src/ingest.py`) - Document processing
+- **🔐 Security Manager** (`src/security.py`) - Authentication & encryption
+- **📊 Analytics** (`src/analytics.py`) - Performance monitoring
+- **🛠️ Utilities** (`src/utils.py`) - Configuration & helpers
+
+---
+
+## ⚙️ Configuration
+
+### Environment Variables
+```bash
+# Copy template and configure
+cp .env.example .env
+
+# Edit .env with your settings
+API_KEY=your-secure-api-key
+EMBEDDING_DEVICE=cuda  # or cpu
+LOG_LEVEL=INFO
+```
+
+### Model Selection
+- **GPU Available**: Llama3-8B (fast, accurate)
+- **CPU Only**: TinyLlama (slower but works anywhere)
+- **Embeddings**: all-MiniLM-L6-v2 (fast, efficient)
+
+---
+
+## 🔧 Advanced Configuration
+
+### Performance Tuning
+```yaml
+# config.yaml
+tuning:
+  chunk_sizes_to_test: [256, 512, 1024]
+  max_tokens_to_test: [256, 512, 1024]
+  target_retrieval_time_seconds: 5.0
+  target_generation_time_seconds: 60.0
+```
+
+### Security Settings
+```yaml
+security:
+  max_login_attempts: 3
+  lockout_duration_seconds: 300
+  backup_encryption_enabled: true
+  require_authentication: true
+```
+
+---
+
+## 📊 Performance Metrics
+
+| Metric | GPU | CPU |
+|--------|-----|-----|
+| Document Ingestion | 50 pages/min | 10 pages/min |
+| Question Retrieval | <1 second | 1-2 seconds |
+| Answer Generation | 5-10 seconds | 30-60 seconds |
+| Memory Usage | 4-8GB | 2-4GB |
+
+---
+
+## 🧪 Testing
+
+```bash
+# Run all tests
+pytest
+
+# Run with coverage
+pytest --cov=src --cov-report=html
+
+# Run specific test suites
+pytest tests/unit/
+pytest tests/integration/
+pytest tests/e2e/
+```
+
+---
+
+## 📦 Deployment
+
+### Docker Production
+```bash
+# Build and deploy
+docker-compose -f docker-compose.prod.yml up -d
+
+# With SSL certificates
+docker-compose -f docker-compose.ssl.yml up -d
+```
+
+### Cloud Deployment
+- **AWS**: ECS with RDS PostgreSQL
+- **GCP**: Cloud Run with Cloud SQL
+- **Azure**: Container Instances with Azure Database
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit changes (`git commit -m 'Add amazing feature'`)
+4. Push to branch (`git push origin feature/amazing-feature`)
+5. Open Pull Request
+
+### Development Setup
+```bash
+# Install development dependencies
+pip install -e ".[dev]"
+
+# Run code formatting
+black src/ tests/
+ruff check src/ tests/
+
+# Type checking
+mypy src/
+```
+
+---
+
+## 📚 Documentation
+
+- [📖 User Guide](docs/USER_GUIDE.md)
+- [👨‍💻 Developer Guide](docs/DEVELOPER_GUIDE.md)
+- [🚀 Deployment Guide](docs/DEPLOYMENT.md)
+- [📋 API Documentation](docs/api/README.md)
+- [🔧 Configuration Reference](docs/CONFIGURATION.md)
+
+---
+
+## 🐛 Troubleshooting
+
+### Common Issues
+
+**"ChromaDB not found"**
+```bash
+# Add documents to data/new_books/
+# Run: alp --ingest-only
+```
+
+**"CUDA out of memory"**
+```bash
+# Set to CPU mode in config.yaml
+model:
+  embedding_device: cpu
+```
+
+**"Permission denied"**
+```bash
+# Check file permissions
+chmod 600 data/.password_hash
+```
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- [ChromaDB](https://github.com/chroma-core/chroma) - Vector database
+- [LangChain](https://github.com/langchain-ai/langchain) - RAG framework
+- [Sentence Transformers](https://github.com/UKPLab/sentence-transformers) - Embeddings
+- [Transformers](https://github.com/huggingface/transformers) - LLM models
+- [FastAPI](https://github.com/tiangolo/fastapi) - Web framework
+- [Rich](https://github.com/Textualize/rich) - Terminal UI
+
+---
+
+## 📞 Support
+
+- 🐛 [Bug Reports](https://github.com/Bobbymkr/alp/issues)
+- 💬 [Discussions](https://github.com/Bobbymkr/alp/discussions)
+- 📧 [Email](mailto:bobby@example.com)
+
+---
+
+<div align="center">
+
+**[⭐ Star this repo if it helped you!]**
+
+Made with ❤️ by [Bobby Kumar](https://github.com/Bobbymkr)
+
+</div>

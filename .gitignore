@@ -102,6 +102,28 @@ frontend/.env.local
 .github/workflows/*.log
 .github/workflows/*.txt
 
-#Ignore vscode AI rules
+# Development tools and caches
+.ruff_cache/
+.opencode/
+.codacy/
+
+# AI/ML model files
+*.bin
+*.onnx
+*.pkl
+*.pickle
+*.safetensors
+
+# Additional Python
+.pytest_cache/
+htmlcov/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+coverage.xml
+*.cover
+.hypothesis/
+
+# Ignore vscode AI rules
 .github\instructions\codacy.instructions.md
 
