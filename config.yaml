@@ -114,7 +114,7 @@ tuning:
   results_file: logs/tuning_results.txt
   config_locked: false
 api:
-  api_key: "sk-alp-prod-20250120"
+  api_key: sk-alp-prod-20250120
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000

@@ -10,21 +10,26 @@ import os
 import logging
 import importlib
 from getpass import getpass
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, TYPE_CHECKING
 from datetime import datetime
 
 # Rich imports for dashboard
-Console: Any
-Table: Any
-Panel: Any
-Text: Any
-Align: Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rich.console import Console
+    from rich.table import Table
+    from rich.panel import Panel
+    from rich.text import Text
+    from rich.align import Align
+
 try:
-    Console = importlib.import_module("rich.console").Console
-    Table = importlib.import_module("rich.table").Table
-    Panel = importlib.import_module("rich.panel").Panel
-    Text = importlib.import_module("rich.text").Text
-    Align = importlib.import_module("rich.align").Align
+    from rich.console import Console
+    from rich.table import Table
+    from rich.panel import Panel
+    from rich.text import Text
+    from rich.align import Align
+
     RICH_AVAILABLE = True
 except ImportError:
     RICH_AVAILABLE = False
@@ -101,7 +106,7 @@ class ALPApplication:
         print("\n" + "=" * 60)
         print("FIRST TIME SETUP")
         print("=" * 60)
-        print("\nWelcome to the Autonomous Learning Partner!")
+        print("\nWelcome to Autonomous Learning Partner!")
         print("Before we begin, you need to set a master password.")
         print("\nPassword Requirements:")
         print("  - Minimum 8 characters")
@@ -111,7 +116,7 @@ class ALPApplication:
 
         max_attempts = 3
         for attempt in range(max_attempts):
-            password = getpass(
+            password = getpass.getpass(
                 f"Enter master password (Attempt {attempt + 1}/{max_attempts}): "
             )
 
@@ -119,13 +124,13 @@ class ALPApplication:
                 print("[FAIL] Password must be at least 8 characters")
                 continue
 
-            password_confirm = getpass("Confirm master password: ")
+            password_confirm = getpass.getpass("Confirm master password: ")
 
             if password != password_confirm:
                 print("[FAIL] Passwords do not match")
                 continue
 
-            # Set the password
+            # Set master password
             if self.security_manager.set_master_password(password):
                 print("\n[SUCCESS] Master password set successfully!")
                 self.logger.info("Master password configured")
@@ -133,6 +138,9 @@ class ALPApplication:
             else:
                 print("[FAIL] Error setting password")
                 return False
+
+        print("\n[FAIL] Too many failed attempts")
+        return False
 
         print("\n[FAIL] Too many failed attempts")
         return False
@@ -152,7 +160,7 @@ class ALPApplication:
 
         max_attempts = 3
         for attempt in range(1, max_attempts + 1):
-            password = getpass(
+            password = getpass.getpass(
                 f"\nEnter master password (Attempt {attempt}/{max_attempts}): "
             )
 
@@ -851,7 +859,9 @@ class ALPApplication:
         print("\n" + "-" * 60)
         print("TARGET ASSESSMENT (CPU Baseline)")
         print("-" * 60)
-        print(f"  Retrieval Target: < 1 second {'[PASS]' if retrieval_time < 1 else '[FAIL]'}")
+        print(
+            f"  Retrieval Target: < 1 second {'[PASS]' if retrieval_time < 1 else '[FAIL]'}"
+        )
         print(
             f"  Generation Target: < 60 seconds {'[PASS]' if generation_time < 60 else '[FAIL]'}"
         )
