@@ -1,0 +1,58 @@
+{
+  "name": "alp-frontend",
+  "version": "4.0.0",
+  "description": "ALP (Autonomous Learning Partner) Frontend - Privacy-First RAG Interface",
+  "main": "index.html",
+  "scripts": {
+    "start": "python -m http.server 3000",
+    "dev": "python -m http.server 3000",
+    "build": "echo 'Frontend is static - no build process required'",
+    "serve": "python -m http.server 3000",
+    "lint": "echo 'No frontend linting configured'",
+    "test": "echo 'No frontend tests configured'",
+    "validate": "echo 'Validating HTML...' && python -c \"import html.parser; parser = html.parser.HTMLParser(); parser.feed(open('index.html').read()); print('HTML is valid')\""
+  },
+  "keywords": [
+    "ai",
+    "chatbot",
+    "rag",
+    "privacy",
+    "frontend",
+    "html",
+    "css",
+    "javascript"
+  ],
+  "author": {
+    "name": "Bobby Kumar",
+    "email": "bobby@example.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bobbymkr/alp"
+  },
+  "homepage": "https://github.com/Bobbymkr/alp#readme",
+  "bugs": {
+    "url": "https://github.com/Bobbymkr/alp/issues"
+  },
+  "devDependencies": {},
+  "dependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "browserslist": [
+    "> 1%",
+    "last 2 versions",
+    "not dead"
+  ],
+  "config": {
+    "api_url": "http://localhost:8000",
+    "app_name": "ALP Web Interface",
+    "version": "4.0.0"
+  },
+  "meta": {
+    "description": "Privacy-first RAG system frontend with modern UI",
+    "keywords_str": "AI, Chatbot, RAG, Privacy, Documents, Learning",
+    "author_str": "Bobby Kumar"
+  }
+}

@@ -1,16 +1,71 @@
-# ALP Web Frontend
+# ALP Frontend
 
-## 📝 Description
-This is the web interface for the Autonomous Learning Partner (ALP) system. It provides a user-friendly interface to ask questions about your documents using the RAG pipeline.
+Modern, privacy-first web interface for the ALP (Autonomous Learning Partner) RAG system.
 
-## 🚀 How to Use
+## 🚀 Quick Start
 
-### Option 1: Open Directly (Easiest)
-Simply open `index.html` in your web browser:
+```bash
+# Using Modern Development Server (Recommended)
+python serve.py
+
+# Using Traditional HTTP Server
+python -m http.server 3000
+
+# Using npm scripts
+npm run dev
+```
+
+Visit http://localhost:3000 to access the interface.
+
+## 📋 Features
+
+- **🎨 Modern UI**: Clean, responsive design with gradient backgrounds
+- **⚡ Real-time Chat**: Interactive RAG-powered conversations  
+- **📊 System Status**: Monitor document count, model status, and system health
+- **🔒 Secure**: API key authentication and secure communication
+- **📱 Responsive**: Works on desktop, tablet, and mobile devices
+- **🔄 Hot Reload**: Development server with automatic refresh
+
+## 🛠 Development
+
+### Development Commands
+
+```bash
+# Start development server with hot reload
+python serve.py
+
+# Custom port
+python serve.py --port 8080
+
+# Without auto-opening browser  
+python serve.py --no-browser
+
+# Validate HTML
+npm run validate
+
+# Run basic checks
+npm run test
+```
+
+### Quick Start Options
+
+**Option 1: Open Directly**
 ```bash
 # Double-click the file or use your browser's File > Open
-open frontend/index.html  # On Mac
-start frontend/index.html  # On Windows
+open index.html  # On Mac
+start index.html  # On Windows
+```
+
+**Option 2: Traditional Python Server**
+```bash
+python -m http.server 3000
+# Open http://localhost:3000 in your browser
+```
+
+**Option 3: Node.js (if available)**
+```bash
+npx serve .
+# Open http://localhost:3000 in your browser
 ```
 
 ### Option 2: Use Local Server (Recommended)

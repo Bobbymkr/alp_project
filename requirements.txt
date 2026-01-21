@@ -1,0 +1,42 @@
+# ALP (Autonomous Learning Partner) - Core Dependencies
+# Generated from pyproject.toml for CI/CD and legacy compatibility
+# Python >= 3.8 required
+
+# FastAPI Web Framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+
+# Vector Database & RAG
+chromadb>=0.4.0
+langchain>=0.1.0
+langchain-community>=0.0.10
+
+# AI/ML Models & Embeddings
+sentence-transformers>=2.2.0
+transformers>=4.35.0
+torch>=2.1.0
+
+# Document Processing
+pymupdf>=1.23.0
+
+# CLI & Rich Output
+rich>=13.7.0
+
+# Data Validation
+pydantic>=2.5.0
+
+# Security & Authentication
+bcrypt>=4.1.0
+cryptography>=41.0.0
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+
+# System Monitoring
+psutil>=5.9.0
+
+# Configuration & Utilities
+pyyaml>=6.0.1
+tqdm>=4.66.0
+
+# File Upload Support
+python-multipart>=0.0.6

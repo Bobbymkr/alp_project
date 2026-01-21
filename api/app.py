@@ -39,11 +39,49 @@ except ImportError as e:
     CHAT_AVAILABLE = False
     print(f"Warning: Could not import chat module: {e}")
 
-# Initialize FastAPI app
+# Initialize FastAPI app with comprehensive OpenAPI documentation
 app = FastAPI(
-    title="ALP Web API",
-    description="Autonomous Learning Partner - REST API with Authentication",
-    version="1.0.0",
+    title="ALP (Autonomous Learning Partner) API",
+    description="""
+    ## Overview
+    ALP is a privacy-first, offline-capable RAG (Retrieval-Augmented Generation) system 
+    that provides intelligent document learning and question answering capabilities.
+    
+    ## Features
+    - 🔒 **Privacy-First**: Local processing with encrypted backups
+    - 📄 **Document Ingestion**: PDF processing with chunking and embeddings
+    - 💬 **Intelligent Chat**: RAG-based conversations with source citations
+    - 📊 **Analytics**: Performance monitoring and system metrics
+    - 🔐 **Secure**: API key authentication and rate limiting
+    
+    ## Authentication
+    All endpoints (except `/health`) require API key authentication via the `X-API-Key` header.
+    
+    ## Usage
+    1. Obtain API key from system administrator or environment variable `ALP_API_KEY`
+    2. Include API key in request headers: `X-API-Key: your-api-key`
+    3. Start making requests to protected endpoints
+    
+    ## Error Handling
+    - `401`: Invalid or missing API key
+    - `403`: Insufficient permissions
+    - `429`: Rate limit exceeded
+    - `5xx`: Server errors (check response body for details)
+    """,
+    version="4.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+    contact={
+        "name": "ALP Development Team",
+        "email": "bobby@example.com",
+        "url": "https://github.com/Bobbymkr/alp",
+    },
+    license_info={
+        "name": "MIT License",
+        "url": "https://opensource.org/licenses/MIT",
+    },
+    terms_of_service="https://github.com/Bobbymkr/alp/blob/main/LICENSE",
 )
 
 # Rate Limiting Configuration
@@ -266,48 +304,103 @@ async def shutdown_event():
         app_state.logger.info("Shutting down ALP Web API...")
 
 
-@app.get("/", response_model=Dict[str, str])
+@app.get(
+    "/",
+    response_model=Dict[str, str],
+    summary="API Root",
+    description="Returns basic API information and available endpoints. No authentication required.",
+    tags=["General"],
+    responses={
+        200: {
+            "description": "Successful response with API information",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "message": "ALP Web API",
+                        "version": "4.0.0",
+                        "endpoints": {
+                            "status": "/status",
+                            "chat": "/chat",
+                            "health": "/health",
+                            "docs": "/docs",
+                            "ingest": "/ingest",
+                            "metrics": "/metrics",
+                        },
+                        "authentication": "All endpoints except /health and /docs require API key via X-API-Key header",
+                    }
+                }
+            },
+        }
+    },
+)
 async def root():
-    """
-    Root endpoint.
-
-    Returns information about available API endpoints.
-    """
+    """Root endpoint - API discovery and basic information."""
     return {
         "message": "ALP Web API",
-        "version": "1.0.0",
+        "version": "4.0.0",
         "endpoints": {
             "status": "/status",
             "chat": "/chat",
             "health": "/health",
             "docs": "/docs",
+            "ingest": "/ingest",
+            "metrics": "/metrics",
         },
         "authentication": "All endpoints except /health and /docs require API key via X-API-Key header",
     }
 
 
-@app.get("/health")
+@app.get(
+    "/health",
+    summary="Health Check",
+    description="Simple health check endpoint for monitoring and load balancers. No authentication required.",
+    tags=["Health"],
+    responses={
+        200: {
+            "description": "Service is healthy",
+            "content": {"application/json": {"example": {"status": "healthy"}}},
+        }
+    },
+)
 async def health_check():
-    """
-    Health check endpoint.
-
-    Does not require authentication - used for monitoring and load balancers.
-    """
+    """Health check endpoint - returns service health status."""
     return {"status": "healthy"}
 
 
-@app.get("/status", response_model=StatusResponse)
+@app.get(
+    "/status",
+    response_model=StatusResponse,
+    summary="System Status",
+    description="Returns comprehensive system status including model information, device configuration, and document count. Requires API key authentication.",
+    tags=["System"],
+    responses={
+        200: {
+            "description": "System status retrieved successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "online",
+                        "model": "microsoft/DialoGPT-medium",
+                        "device": "cpu",
+                        "document_count": 25,
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "System not initialized or error retrieving status"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
 async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
-    Get system status and configuration.
+    Get comprehensive system status including:
+    - Model information and configuration
+    - Device type (CPU/GPU) being used
+    - Number of documents ingested in the system
+    - System health indicators
 
-    Requires API key authentication.
-
-    Args:
-        api_key: Validated API key
-
-    Returns:
-        System status information including model, device, and document count
+    **Authentication**: Requires valid API key in `X-API-Key` header
     """
     if app_state.config is None:
         raise HTTPException(status_code=500, detail="System not initialized")
@@ -340,25 +433,56 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}")
 
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post(
+    "/chat", 
+    response_model=ChatResponse,
+    summary="Ask Question",
+    description="Ask a question using RAG (Retrieval-Augmented Generation) pipeline. The system retrieves relevant document chunks and generates an answer with source citations.",
+    tags=["Chat"],
+    responses={
+        200: {
+            "description": "Question answered successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "question": "What are the main benefits of machine learning?",
+                        "answer": "Machine learning offers several key benefits including automation of repetitive tasks, pattern recognition in large datasets, predictive capabilities, and continuous improvement through experience.",
+                        "sources": [
+                            {"document": "ml_basics.pdf", "page": 15, "relevance": 0.92}
+                        ],
+                        "metadata": {
+                            "chunks_found": 3,
+                            "processing_time": 1.2,
+                            "model_used": "microsoft/DialoGPT-medium"
+                        }
+                    }
+                }
+            }
+        },
+        401: {"description": "Invalid or missing API key"},
+        503: {"description": "Chat module not available"},
+        500: {"description": "Processing error"}
+    },
+    dependencies=[Depends(get_api_key)]
+)
 async def chat_endpoint(
     request: ChatRequest, api_key: APIKeyModel = Depends(get_api_key)
 ):
     """
-    Answer a question using RAG pipeline.
-
-    Requires API key authentication.
-
-    Args:
-        request: Chat request with query
-        api_key: Validated API key
-
-    Returns:
-        Chat response with answer and sources from documents
-
-    Raises:
-        HTTPException: If chat module unavailable or processing fails
-    """
+    Process user query through RAG pipeline:
+    1. Retrieve relevant document chunks from vector database
+    2. Generate context-aware answer using LLM
+    3. Return response with source citations
+    
+    **Authentication**: Requires valid API key in `X-API-Key` header
+    
+    **Features**:
+    - Context retrieval from ingested documents
+    - Source citation with relevance scores
+    - Processing time metrics
+    - Graceful fallback when no relevant context found
+    
+    **Example Query**: "What are the key principles of effective project management?"
     if app_state.logger:
         app_state.logger.info(f"Received chat query: {request.query[:50]}...")
 
@@ -442,12 +566,52 @@ class IngestResponse(BaseModel):
     processing_time: Optional[float] = None
 
 
-@app.post("/ingest", response_model=IngestResponse)
+@app.post(
+    "/ingest", 
+    response_model=IngestResponse,
+    summary="Ingest Documents",
+    description="Process and ingest PDF documents into the vector database. Supports PDF text extraction, chunking, and embedding generation.",
+    tags=["Documents"],
+    responses={
+        200: {
+            "description": "Documents ingested successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "success",
+                        "files_processed": 3,
+                        "chunks_created": 125,
+                        "errors": [],
+                        "processing_time": 45.2
+                    }
+                }
+            }
+        },
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Ingestion failed"}
+    },
+    dependencies=[Depends(get_api_key)]
+)
 async def ingest_endpoint(
     request: IngestRequest = None, api_key: APIKeyModel = Depends(get_api_key)
 ):
     """
-    Trigger document ingestion.
+    Process PDF documents through ingestion pipeline:
+    1. Extract text from PDF files in configured directory
+    2. Split text into semantic chunks
+    3. Generate embeddings for each chunk
+    4. Store in vector database for retrieval
+    
+    **Authentication**: Requires valid API key in `X-API-Key` header
+    
+    **Features**:
+    - Automatic PDF discovery from configured directory
+    - Intelligent text chunking with overlap
+    - Progress tracking and error handling
+    - Optional force reprocessing of existing documents
+    
+    **Parameters**:
+    - `force_reprocess`: Whether to reprocess already processed documents
 
     Requires API key authentication.
     Processes PDF files in the specified directory.
@@ -536,12 +700,41 @@ class DocumentsResponse(BaseModel):
     total_count: int
 
 
-@app.get("/documents", response_model=DocumentsResponse)
+@app.get(
+    "/documents", 
+    response_model=DocumentsResponse,
+    summary="List Documents",
+    description="Retrieve a list of all ingested documents with metadata including file names, page counts, and processing dates.",
+    tags=["Documents"],
+    responses={
+        200: {
+            "description": "Documents list retrieved successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "documents": [
+                            {
+                                "filename": "ml_basics.pdf",
+                                "page_count": 25,
+                                "chunk_count": 125,
+                                "processed_date": "2024-01-15T10:30:00Z"
+                            }
+                        ],
+                        "total_count": 1
+                    }
+                }
+            }
+        },
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Error retrieving documents"}
+    },
+    dependencies=[Depends(get_api_key)]
+)
 async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
-    List all ingested documents.
-
-    Requires API key authentication.
+    Retrieve all processed documents from the system with metadata.
+    
+    **Authentication**: Requires valid API key in `X-API-Key` header
 
     Args:
         api_key: Validated API key
@@ -579,15 +772,57 @@ class MetricsResponse(BaseModel):
     database_stats: Dict[str, Any]
 
 
-@app.get("/metrics", response_model=MetricsResponse)
+@app.get(
+    "/metrics", 
+    response_model=MetricsResponse,
+    summary="System Metrics",
+    description="Retrieve comprehensive system performance metrics including health status, performance indicators, and database statistics.",
+    tags=["Monitoring"],
+    responses={
+        200: {
+            "description": "Metrics retrieved successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "system_health": {
+                            "status": "healthy",
+                            "uptime": "2 days, 14 hours",
+                            "memory_usage": "45%",
+                            "cpu_usage": "12%"
+                        },
+                        "performance_metrics": {
+                            "avg_response_time": 1.2,
+                            "requests_per_minute": 15,
+                            "error_rate": 0.01
+                        },
+                        "database_stats": {
+                            "total_documents": 25,
+                            "total_chunks": 1250,
+                            "storage_size": "45MB"
+                        }
+                    }
+                }
+            }
+        },
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Error retrieving metrics"}
+    },
+    dependencies=[Depends(get_api_key)]
+)
 async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
-    Get system performance metrics.
-
-    Requires API key authentication.
-
-    Args:
-        api_key: Validated API key
+    Get comprehensive system metrics including:
+    - System health indicators (memory, CPU, uptime)
+    - Performance metrics (response times, request rates)
+    - Database statistics (document count, storage usage)
+    
+    **Authentication**: Requires valid API key in `X-API-Key` header
+    
+    **Use Cases**:
+    - System monitoring and alerting
+    - Performance optimization
+    - Capacity planning
+    - Debugging and troubleshooting
 
     Returns:
         System health and performance metrics
@@ -635,19 +870,52 @@ class BackupResponse(BaseModel):
     message: str
 
 
-@app.post("/backup", response_model=BackupResponse)
+@app.post(
+    "/backup", 
+    response_model=BackupResponse,
+    summary="Create Backup",
+    description="Create an encrypted backup of the system data including vector database, configuration, and metadata.",
+    tags=["System"],
+    responses={
+        200: {
+            "description": "Backup created successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "success",
+                        "backup_file": "alp_backup_20240115_143022.enc",
+                        "size_mb": 125.5,
+                        "encrypted": True,
+                        "timestamp": "2024-01-15T14:30:22Z"
+                    }
+                }
+            }
+        },
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Backup creation failed"}
+    },
+    dependencies=[Depends(get_api_key)]
+)
 async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
-    Create system backup.
-
-    Requires API key authentication.
-
-    Args:
-        api_key: Validated API key
-
-    Returns:
-        Backup creation status
-    """
+    Create encrypted system backup including:
+    - Vector database with document embeddings
+    - System configuration
+    - Metadata and analytics data
+    - Processing logs (optional)
+    
+    **Authentication**: Requires valid API key in `X-API-Key` header
+    
+    **Features**:
+    - AES-256 encryption for data security
+    - Automatic timestamp in filename
+    - Compression for efficient storage
+    - Verification of backup integrity
+    
+    **Use Cases**:
+    - Data protection and disaster recovery
+    - System migration
+    - Periodic backup maintenance
     if app_state.config is None:
         raise HTTPException(status_code=500, detail="System not initialized")
 

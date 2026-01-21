@@ -8,21 +8,16 @@ Follows PROJECT RULES: Security First, User Authentication
 import sys
 import os
 import logging
-import importlib
 from getpass import getpass
-from typing import Optional, Dict, Any, TYPE_CHECKING
+from typing import Optional, Dict, Any
 from datetime import datetime
 
+# Add src directory to path
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 # Rich imports for dashboard
-from typing import Any, TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
-    from rich.text import Text
-    from rich.align import Align
-
 try:
     from rich.console import Console
     from rich.table import Table
@@ -35,11 +30,7 @@ except ImportError:
     RICH_AVAILABLE = False
     logging.warning("Rich not available. Dashboard will not work.")
 
-# Add src directory to path
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
+# Imports after Rich setup
 from src.utils import (
     load_config,
     setup_logging_advanced,
@@ -859,15 +850,15 @@ class ALPApplication:
         print("\n" + "-" * 60)
         print("TARGET ASSESSMENT (CPU Baseline)")
         print("-" * 60)
-        print(
-            f"  Retrieval Target: < 1 second {'[PASS]' if retrieval_time < 1 else '[FAIL]'}"
+        retrieval_pass = "[PASS]" if retrieval_time < 1 else "[FAIL]"
+        generation_pass = "[PASS]" if generation_time < 60 else "[FAIL]"
+        quality_pass = (
+            "[PASS]" if quality.get("rating") in ["Good", "Excellent"] else "[FAIL]"
         )
-        print(
-            f"  Generation Target: < 60 seconds {'[PASS]' if generation_time < 60 else '[FAIL]'}"
-        )
-        print(
-            f"  Quality Target: Good or better {'[PASS]' if quality.get('rating') in ['Good', 'Excellent'] else '[FAIL]'}"
-        )
+
+        print(f"  Retrieval Target: < 1 second {retrieval_pass}")
+        print(f"  Generation Target: < 60 seconds {generation_pass}")
+        print(f"  Quality Target: Good or better {quality_pass}")
 
         input("\nPress Enter to continue...")
 
@@ -900,7 +891,7 @@ class ALPApplication:
             print(f"4. Save the file")
 
             ready = input(
-                f"\nPress Enter when ready to test chunk_size={chunk_size} (or 's' to skip): "
+                f"\nPress Enter when ready to test chunk_size={chunk_size} (;or 's' to skip)): "
             ).strip()
 
             if ready.lower() == "s":
@@ -990,7 +981,7 @@ class ALPApplication:
             print(f"4. Save the file")
 
             ready = input(
-                f"\nPress Enter when ready to test max_tokens={max_tokens} (or 's' to skip): "
+                f"\nPress Enter when ready to test max_tokens={max_tokens} (;or 's' to skip)): "
             ).strip()
 
             if ready.lower() == "s":
