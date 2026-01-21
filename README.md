@@ -87,6 +87,50 @@ alp
 
 ## 📖 Usage
 
+### 🎯 How It Works - User Flow
+
+![Usage Flow Diagram](docs/diagrams/usage_flow.svg)
+
+*💡 **Note:** The diagram above shows the complete user journey. If you don't see the image, make sure you have Graphviz installed and run: `dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg`*
+
+### 🎨 Generating Diagrams
+
+To generate the SVG diagram from the .dot source:
+
+```bash
+# Using the provided script (recommended)
+chmod +x scripts/generate_diagrams.sh
+./scripts/generate_diagrams.sh
+
+# Or manually with Graphviz
+dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
+```
+
+### 📝 Step-by-Step Guide
+
+1. **Start the System**
+   ```bash
+   alp
+   ```
+   *Creates password on first use*
+
+2. **Add Your Documents**
+   - Copy PDF files to: `data/new_books/`
+   - System processes them automatically
+   - Wait for "Processing complete" message
+
+3. **Start Chatting**
+   ```
+   📝 What was the main point in Chapter 3?
+   💬 Answer: Based on your documents, Chapter 3 discusses...
+      📄 Source: book1.pdf (page 45)
+   
+   📝 Compare the theories from document A and B
+   💬 Answer: According to your documents...
+      📄 Source: docA.pdf (page 12)
+      📄 Source: docB.pdf (page 8)
+   ```
+
 ### CLI Interface
 
 ```bash

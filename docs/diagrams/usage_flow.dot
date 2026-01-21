@@ -1,0 +1,112 @@
+digraph ALP_User_Flow {
+    graph [
+        rankdir=LR,
+        bgcolor="#f8f9fa",
+        fontname="Arial",
+        fontsize=16,
+        splines=ortho,
+        nodesep=0.8,
+        ranksep=1.2
+    ];
+    
+    node [
+        shape=rounded,
+        style=filled,
+        fontname="Arial",
+        fontsize=12,
+        fillcolor="#e3f2fd",
+        color="#1976d2",
+        penwidth=2
+    ];
+    
+    edge [
+        fontname="Arial",
+        fontsize=10,
+        color="#424242",
+        penwidth=2
+    ];
+    
+    // Main flow nodes
+    get_ready [
+        label="1. Get Ready\n• Install ALP\n• Run 'alp'\n• Set password",
+        fillcolor="#e8f5e8",
+        color="#388e3c"
+    ];
+    
+    add_docs [
+        label="2. Add Documents\n• Put PDFs in\ndata/new_books/\n• Auto-process",
+        fillcolor="#fff3e0", 
+        color="#f57c00"
+    ];
+    
+    ask_questions [
+        label="3. Ask Questions\n• Type questions\n• Get answers\n• See sources",
+        fillcolor="#fce4ec",
+        color="#c2185b"
+    ];
+    
+    // Info boxes
+    first_time [
+        shape=note,
+        label="💡 First time?\nJust run 'alp'\nFollow prompts\nTakes 2 minutes",
+        fillcolor="#f3e5f5",
+        color="#7b1fa2"
+    ];
+    
+    what_happens [
+        shape=note,
+        label="📚 What happens?\n• PDFs get split\n• Text gets stored\n• Ready for search",
+        fillcolor="#e0f2f1",
+        color="#00695c"
+    ];
+    
+    how_works [
+        shape=note,
+        label="🤖 How it answers?\n• Finds relevant\n• Uses AI to answer\n• Shows sources",
+        fillcolor="#e8eaf6",
+        color="#3f51b5"
+    ];
+    
+    // Main flow
+    get_ready -> add_docs [label="Install complete"];
+    add_docs -> ask_questions [label="Docs processed"];
+    
+    // Info connections
+    get_ready -> first_time [style=dashed, arrowhead=none];
+    add_docs -> what_happens [style=dashed, arrowhead=none];
+    ask_questions -> how_works [style=dashed, arrowhead=none];
+    
+    // Subgraph for chat example
+    subgraph cluster_chat {
+        label="Example Chat Interaction";
+        bgcolor="#ffffff";
+        style=filled;
+        fontcolor="#424242";
+        
+        user_q [
+            shape=rect,
+            label="📝 User:\n'What was the main\npoint in Chapter 3?'",
+            fillcolor="#ffffff",
+            color="#757575"
+        ];
+        
+        ai_answer [
+            shape=rect,
+            label="💬 AI Answer:\n'Based on your documents,\nChapter 3 discusses...'",
+            fillcolor="#e1f5fe",
+            color="#0277bd"
+        ];
+        
+        source [
+            shape=rect,
+            label="📄 Source:\nbook1.pdf (page 45)",
+            fillcolor="#fff8e1",
+            color="#f9a825"
+        ];
+        
+        user_q -> ai_answer -> source;
+    }
+    
+    // Connect main flow to example
+    ask_questions -> cluster_chat [style=dashed, label="Try it out"];
+}

@@ -14,20 +14,22 @@ API key should be configured in config.yaml or environment variable.
 import sys
 import os
 from typing import Optional, Dict, Any, List
+from contextlib import asynccontextmanager
+
+# FastAPI imports
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.security import APIKeyHeader
+
+# Other imports
+from pydantic import BaseModel
+import uvicorn
 
 # Add project root to path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
-
-from fastapi import FastAPI, HTTPException, status, Depends, Request, Security
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.security import APIKeyHeader
-from pydantic import BaseModel
-import logging
-import time
-from typing import Dict, Any
 
 # Import existing modules
 try:
@@ -39,29 +41,49 @@ except ImportError as e:
     CHAT_AVAILABLE = False
     print(f"Warning: Could not import chat module: {e}")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Handle application startup and shutdown events."""
+    # Startup
+    if app_state.logger:
+        app_state.logger.info("Starting up ALP Web API...")
+    if not initialize_system():
+        if app_state.logger:
+            app_state.logger.error("System initialization failed")
+    else:
+        if app_state.logger:
+            app_state.logger.info("System initialized successfully")
+
+    yield
+
+    # Shutdown
+    if app_state.logger:
+        app_state.logger.info("Shutting down ALP Web API...")
+
 # Initialize FastAPI app with comprehensive OpenAPI documentation
 app = FastAPI(
     title="ALP (Autonomous Learning Partner) API",
     description="""
     ## Overview
-    ALP is a privacy-first, offline-capable RAG (Retrieval-Augmented Generation) system 
+    ALP is a privacy-first, offline-capable RAG (Retrieval-Augmented Generation) system
     that provides intelligent document learning and question answering capabilities.
-    
+
     ## Features
     - 🔒 **Privacy-First**: Local processing with encrypted backups
     - 📄 **Document Ingestion**: PDF processing with chunking and embeddings
     - 💬 **Intelligent Chat**: RAG-based conversations with source citations
     - 📊 **Analytics**: Performance monitoring and system metrics
     - 🔐 **Secure**: API key authentication and rate limiting
-    
+
     ## Authentication
     All endpoints (except `/health`) require API key authentication via the `X-API-Key` header.
-    
+
     ## Usage
     1. Obtain API key from system administrator or environment variable `ALP_API_KEY`
     2. Include API key in request headers: `X-API-Key: your-api-key`
     3. Start making requests to protected endpoints
-    
+
     ## Error Handling
     - `401`: Invalid or missing API key
     - `403`: Insufficient permissions
@@ -82,11 +104,12 @@ app = FastAPI(
         "url": "https://opensource.org/licenses/MIT",
     },
     terms_of_service="https://github.com/Bobbymkr/alp/blob/main/LICENSE",
+    lifespan=lifespan,
 )
 
 # Rate Limiting Configuration
 try:
-    from slowapi import Limiter, _rate_limit_exceeded_handler
+    from slowapi import Limiter
     from slowapi.util import get_remote_address
 
     limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
@@ -284,26 +307,6 @@ def get_chat_engine():
     return app_state.chat_engine
 
 
-@app.on_event("startup")
-async def startup_event():
-    """Initialize system on startup."""
-    if app_state.logger:
-        app_state.logger.info("Starting up ALP Web API...")
-    if not initialize_system():
-        if app_state.logger:
-            app_state.logger.error("System initialization failed")
-    else:
-        if app_state.logger:
-            app_state.logger.info("System initialized successfully")
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Cleanup on shutdown."""
-    if app_state.logger:
-        app_state.logger.info("Shutting down ALP Web API...")
-
-
 @app.get(
     "/",
     response_model=Dict[str, str],
@@ -371,7 +374,8 @@ async def health_check():
     "/status",
     response_model=StatusResponse,
     summary="System Status",
-    description="Returns comprehensive system status including model information, device configuration, and document count. Requires API key authentication.",
+    description="Returns comprehensive system status including model information, "
+                "device configuration, and document count. Requires API key authentication.",
     tags=["System"],
     responses={
         200: {
@@ -413,9 +417,10 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         # Get document count
         document_count = 0
         try:
-            from src.analytics import get_system_health
+            from src.analytics import AnalyticsEngine
 
-            health = get_system_health("config.yaml", app_state.logger)
+            analytics = AnalyticsEngine("config.yaml", app_state.logger)
+            health = analytics.get_system_health("config.yaml", app_state.logger)
             document_count = health.get("document_count", 0)
         except Exception:
             pass
@@ -434,10 +439,11 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
 
 
 @app.post(
-    "/chat", 
+    "/chat",
     response_model=ChatResponse,
     summary="Ask Question",
-    description="Ask a question using RAG (Retrieval-Augmented Generation) pipeline. The system retrieves relevant document chunks and generates an answer with source citations.",
+    description="Ask a question using RAG (Retrieval-Augmented Generation) pipeline. "
+                "The system retrieves relevant document chunks and generates an answer with source citations.",
     tags=["Chat"],
     responses={
         200: {
@@ -446,7 +452,9 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                 "application/json": {
                     "example": {
                         "question": "What are the main benefits of machine learning?",
-                        "answer": "Machine learning offers several key benefits including automation of repetitive tasks, pattern recognition in large datasets, predictive capabilities, and continuous improvement through experience.",
+                        "answer": ("Machine learning offers several key benefits including automation of "
+                                   "repetitive tasks, pattern recognition in large datasets, predictive "
+                                   "capabilities, and continuous improvement through experience."),
                         "sources": [
                             {"document": "ml_basics.pdf", "page": 15, "relevance": 0.92}
                         ],
@@ -473,16 +481,17 @@ async def chat_endpoint(
     1. Retrieve relevant document chunks from vector database
     2. Generate context-aware answer using LLM
     3. Return response with source citations
-    
+
     **Authentication**: Requires valid API key in `X-API-Key` header
-    
+
     **Features**:
     - Context retrieval from ingested documents
     - Source citation with relevance scores
     - Processing time metrics
     - Graceful fallback when no relevant context found
-    
+
     **Example Query**: "What are the key principles of effective project management?"
+    """
     if app_state.logger:
         app_state.logger.info(f"Received chat query: {request.query[:50]}...")
 
@@ -498,10 +507,11 @@ async def chat_endpoint(
 
         if not chunks:
             if app_state.logger:
-                app_state.logger.warning(f"No relevant context found for query")
+                app_state.logger.warning("No relevant context found for query")
             return ChatResponse(
                 question=request.query,
-                answer="I don't have enough information in my knowledge base to answer this question. Please try a different question or add more documents.",
+                answer="I don't have enough information in my knowledge base to answer this question. "
+                       "Please try a different question or add more documents.",
                 sources=None,
                 metadata={"chunks_found": 0},
             )
@@ -526,7 +536,7 @@ async def chat_endpoint(
             )
 
         if app_state.logger:
-            app_state.logger.info(f"Answered query successfully")
+            app_state.logger.info("Answered query successfully")
 
         return ChatResponse(
             question=request.query,
@@ -567,10 +577,11 @@ class IngestResponse(BaseModel):
 
 
 @app.post(
-    "/ingest", 
+    "/ingest",
     response_model=IngestResponse,
     summary="Ingest Documents",
-    description="Process and ingest PDF documents into the vector database. Supports PDF text extraction, chunking, and embedding generation.",
+    description="Process and ingest PDF documents into the vector database. "
+                "Supports PDF text extraction, chunking, and embedding generation.",
     tags=["Documents"],
     responses={
         200: {
@@ -593,7 +604,7 @@ class IngestResponse(BaseModel):
     dependencies=[Depends(get_api_key)]
 )
 async def ingest_endpoint(
-    request: IngestRequest = None, api_key: APIKeyModel = Depends(get_api_key)
+    request: Optional[IngestRequest] = None, api_key: APIKeyModel = Depends(get_api_key)
 ):
     """
     Process PDF documents through ingestion pipeline:
@@ -601,15 +612,15 @@ async def ingest_endpoint(
     2. Split text into semantic chunks
     3. Generate embeddings for each chunk
     4. Store in vector database for retrieval
-    
+
     **Authentication**: Requires valid API key in `X-API-Key` header
-    
+
     **Features**:
     - Automatic PDF discovery from configured directory
     - Intelligent text chunking with overlap
     - Progress tracking and error handling
     - Optional force reprocessing of existing documents
-    
+
     **Parameters**:
     - `force_reprocess`: Whether to reprocess already processed documents
 
@@ -701,10 +712,11 @@ class DocumentsResponse(BaseModel):
 
 
 @app.get(
-    "/documents", 
+    "/documents",
     response_model=DocumentsResponse,
     summary="List Documents",
-    description="Retrieve a list of all ingested documents with metadata including file names, page counts, and processing dates.",
+    description="Retrieve a list of all ingested documents with metadata including "
+                "file names, page counts, and processing dates.",
     tags=["Documents"],
     responses={
         200: {
@@ -733,7 +745,7 @@ class DocumentsResponse(BaseModel):
 async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
     Retrieve all processed documents from the system with metadata.
-    
+
     **Authentication**: Requires valid API key in `X-API-Key` header
 
     Args:
@@ -773,10 +785,11 @@ class MetricsResponse(BaseModel):
 
 
 @app.get(
-    "/metrics", 
+    "/metrics",
     response_model=MetricsResponse,
     summary="System Metrics",
-    description="Retrieve comprehensive system performance metrics including health status, performance indicators, and database statistics.",
+    description="Retrieve comprehensive system performance metrics including health status, "
+                "performance indicators, and database statistics.",
     tags=["Monitoring"],
     responses={
         200: {
@@ -815,9 +828,9 @@ async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     - System health indicators (memory, CPU, uptime)
     - Performance metrics (response times, request rates)
     - Database statistics (document count, storage usage)
-    
+
     **Authentication**: Requires valid API key in `X-API-Key` header
-    
+
     **Use Cases**:
     - System monitoring and alerting
     - Performance optimization
@@ -871,7 +884,7 @@ class BackupResponse(BaseModel):
 
 
 @app.post(
-    "/backup", 
+    "/backup",
     response_model=BackupResponse,
     summary="Create Backup",
     description="Create an encrypted backup of the system data including vector database, configuration, and metadata.",
@@ -903,19 +916,20 @@ async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     - System configuration
     - Metadata and analytics data
     - Processing logs (optional)
-    
+
     **Authentication**: Requires valid API key in `X-API-Key` header
-    
+
     **Features**:
     - AES-256 encryption for data security
     - Automatic timestamp in filename
     - Compression for efficient storage
     - Verification of backup integrity
-    
+
     **Use Cases**:
     - Data protection and disaster recovery
     - System migration
     - Periodic backup maintenance
+    """
     if app_state.config is None:
         raise HTTPException(status_code=500, detail="System not initialized")
 
@@ -940,8 +954,6 @@ async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
 
 
 if __name__ == "__main__":
-    import uvicorn
-
     print("\n" + "=" * 60)
     print("ALP WEB API")
     print("=" * 60)
