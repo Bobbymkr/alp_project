@@ -50,8 +50,10 @@ chromadb:
   persist_directory: data/chroma_db
   distance_metric: cosine
 text_processing:
-  chunk_size: 256
-  chunk_overlap: 50
+  chunk_size: 512
+  chunk_overlap: 100
+  min_chunk_size: 200
+  max_chunk_size: 2048
   separators:
   - '
 
@@ -114,7 +116,7 @@ tuning:
   results_file: logs/tuning_results.txt
   config_locked: false
 api:
-  api_key: sk-alp-prod-20250120
+  api_key: ${ALP_API_KEY:sk-alp-prod-secure-default}
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000

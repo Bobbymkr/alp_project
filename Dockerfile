@@ -26,18 +26,23 @@ COPY main.py .
 COPY start_api.py .
 COPY frontend/ ./frontend/
 
-# Create data directories
-RUN mkdir -p data/{chroma_db,new_books,backups} logs
+# Create non-root user first
+RUN useradd --create-home --shell /bin/bash app
+
+# Create data directories with proper ownership
+RUN mkdir -p data/{chroma_db,new_books,backups} logs && \
+    chown -R app:app /app
 
 # Set environment variables
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1
+ENV ALP_API_KEY=${ALP_API_KEY:-sk-alp-prod-secure-default}
 
 # Expose ports
 EXPOSE 8000 3000
 
-# Create non-root user
-RUN useradd --create-home --shell /bin/bash app && chown -R app:app /app
+# Switch to non-root user
+USER app
 USER app
 
 # Health check

@@ -12,6 +12,7 @@ services:
     environment:
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
+      - ALP_API_KEY=${ALP_API_KEY:-sk-alp-prod-secure-default}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -30,6 +31,7 @@ services:
       - alp-api
     environment:
       - REACT_APP_API_URL=http://localhost:8000
+      - ALP_API_KEY=${ALP_API_KEY:-sk-alp-prod-secure-default}
     restart: unless-stopped
 
 volumes:

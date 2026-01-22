@@ -1,0 +1,714 @@
+"""
+Business Logic Module for ALP
+Version: 1.0
+Description: Core business operations separated from CLI interface
+Handles document ingestion, chat, audits, and performance tuning
+"""
+
+import os
+import sys
+import subprocess
+from typing import Dict, Any, Optional, List, Tuple
+from datetime import datetime
+
+# Rich imports for dashboard
+try:
+    from rich.console import Console
+    from rich.table import Table
+    from rich.panel import Panel
+    from rich.text import Text
+    from rich.align import Align
+
+    RICH_AVAILABLE = True
+except ImportError:
+    RICH_AVAILABLE = False
+
+# Import ALP modules
+from src.ingest import IngestionOrchestrator
+from src.chat import create_chat_engine
+from src.analytics import (
+    get_system_health,
+    run_latency_test,
+    run_precise_latency_test,
+    get_tuning_config,
+    log_tuning_result,
+)
+from src import audit
+from src.utils import calculate_file_hash
+
+
+class ALPBusinessLogic:
+    """
+    Core business logic for ALP application.
+
+    Handles all the main operations without any CLI dependencies.
+    This separation allows for easier testing and maintainability.
+    """
+
+    def __init__(self, config: Dict[str, Any], logger):
+        """Initialize business logic with configuration and logger."""
+        self.config = config
+        self.logger = logger
+        self.console = Console() if RICH_AVAILABLE else None
+
+    def ingest_documents(self, cli_interface) -> bool:
+        """
+        Process PDFs from data/new_books directory.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+
+        Returns:
+            True if any documents were processed successfully, False otherwise
+        """
+        new_books_dir = self.config.get("paths", {}).get(
+            "new_books_dir", "data/new_books"
+        )
+
+        # Check for PDFs
+        from src.utils import count_files_in_directory
+
+        pdf_count = count_files_in_directory(new_books_dir)
+
+        if pdf_count == 0:
+            cli_interface.display_error(f"No PDF files found in {new_books_dir}")
+            cli_interface.display_info(
+                "Please add PDF files to the directory and try again."
+            )
+            return False
+
+        cli_interface.display_info(f"Found {pdf_count} PDF file(s) to process")
+        cli_interface.display_info("Starting ingestion pipeline...")
+        print("=" * 60)
+
+        # Initialize orchestrator
+        orchestrator = IngestionOrchestrator(self.config, self.logger)
+
+        # Get list of PDFs
+        pdf_files = []
+        for filename in os.listdir(new_books_dir):
+            if filename.lower().endswith(".pdf"):
+                pdf_files.append(os.path.join(new_books_dir, filename))
+
+        # Process each PDF
+        success_count = 0
+        failure_count = 0
+        success_hashes = []
+
+        for pdf_path in pdf_files:
+            print(f"\n📄 Processing: {os.path.basename(pdf_path)}")
+            print("-" * 60)
+
+            try:
+                result = orchestrator.process_single_file(pdf_path)
+
+                if result.success:
+                    print(f"[PASS] Success!")
+                    print(f"  - Chunks created: {result.chunks_created}")
+                    print(f"  - Processing time: {result.processing_time:.2f}s")
+                    success_count += 1
+
+                    # Store hash for audit
+                    try:
+                        file_hash = calculate_file_hash(pdf_path)
+                        success_hashes.append((file_hash, os.path.basename(pdf_path)))
+                    except Exception as e:
+                        self.logger.warning(
+                            f"Could not calculate hash for {pdf_path}: {e}"
+                        )
+                else:
+                    print(f"[FAIL] Failed: {result.error_message}")
+                    failure_count += 1
+
+            except Exception as e:
+                print(f"[FAIL] Unexpected error: {e}")
+                self.logger.error(f"Unexpected error processing {pdf_path}: {e}")
+                failure_count += 1
+
+        # Display summary
+        cli_interface.display_ingestion_summary(
+            success_count, failure_count, pdf_count, success_hashes
+        )
+        cli_interface.prompt_continue()
+
+        return success_count > 0
+
+    def chat_with_knowledge_base(self, cli_interface) -> bool:
+        """
+        Interactive chat with the knowledge base using RAG.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+
+        Returns:
+            True if chat was successful, False otherwise
+        """
+        # Check if database exists
+        chroma_db_dir = self.config.get("paths", {}).get(
+            "chroma_db_dir", "data/chroma_db"
+        )
+
+        if not os.path.exists(chroma_db_dir):
+            cli_interface.display_error("No knowledge base found!")
+            cli_interface.display_info(
+                "Please ingest documents first (Option 1: Ingest New Books)"
+            )
+            cli_interface.prompt_continue()
+            return False
+
+        cli_interface.display_info("Initializing chat engine...")
+        cli_interface.display_info(
+            "This may take a few minutes on first run (downloading model)..."
+        )
+        print()
+
+        # Create chat engine
+        chat_engine = create_chat_engine(self.config, self.logger)
+
+        if not chat_engine:
+            cli_interface.display_error("Failed to initialize chat engine")
+            cli_interface.display_info("Check logs for details")
+            cli_interface.prompt_continue()
+            return False
+
+        # Display welcome message
+        cli_interface.display_chat_welcome()
+
+        # Interactive chat loop
+        while True:
+            try:
+                # Get user question
+                question = cli_interface.get_chat_input()
+
+                # Handle commands
+                if not question:
+                    continue
+
+                if question.lower() in ["exit", "quit", "q"]:
+                    cli_interface.display_success("Returning to main menu...")
+                    break
+
+                if question.lower() == "help":
+                    cli_interface.display_chat_help()
+                    continue
+
+                # Ask question
+                print("\nALP: ", end="", flush=True)
+                result = chat_engine.ask_question(question)
+
+                # Display formatted response
+                if result["success"]:
+                    print()
+                    print(chat_engine.format_response(result))
+                else:
+                    print(f"\n[FAIL] Error: {result['answer']}")
+
+            except KeyboardInterrupt:
+                print("\n\n[PASS] Chat interrupted. Returning to main menu...")
+                break
+            except Exception as e:
+                print(f"\n[FAIL] Error: {e}")
+                self.logger.error(f"Error in chat loop: {e}")
+
+        print()
+        cli_interface.prompt_continue()
+        return True
+
+    def run_audit(self, cli_interface) -> bool:
+        """
+        Run consistency audit on a selected document.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+
+        Returns:
+            True if audit was successful, False otherwise
+        """
+        # Check if ChromaDB is available
+        if not getattr(audit, "CHROMADB_AVAILABLE", False):
+            msg = "ChromaDB is not available. Cannot list real documents."
+            if cli_interface.console:
+                cli_interface.console.print(f"[red]{msg}[/red]")
+            else:
+                print(msg)
+            cli_interface.prompt_continue()
+            return False
+
+        # Get user role selection
+        focus_role = cli_interface.select_audit_role()
+
+        # Connect to ChromaDB and list documents
+        chroma_config = self.config.get("chromadb", {})
+        collection_name = chroma_config.get("collection_name", "alp_knowledge_base")
+        persist_directory = chroma_config.get("persist_directory", "data/chroma_db")
+
+        try:
+            client = audit.chromadb.PersistentClient(
+                path=persist_directory,
+                settings=audit.Settings(anonymized_telemetry=False, allow_reset=True),
+            )
+            collection = client.get_or_create_collection(name=collection_name)
+
+            # Retrieve all entries to extract unique file_hash -> source_file mapping
+            results = collection.get(limit=None)
+            metadatas = results.get("metadatas", []) if results else []
+
+            file_map = {}
+            for meta in metadatas:
+                if not isinstance(meta, dict):
+                    continue
+                fh = meta.get("file_hash")
+                sf = meta.get("source_file") or meta.get("source") or None
+                if fh and fh not in file_map:
+                    file_map[fh] = sf
+
+            if not file_map:
+                msg = (
+                    "No documents found in ChromaDB collection. Ingest documents first."
+                )
+                if cli_interface.console:
+                    cli_interface.console.print(f"[yellow]{msg}[/yellow]")
+                else:
+                    print(msg)
+                cli_interface.prompt_continue()
+                return False
+
+            # Prepare ordered list for display
+            docs = list(file_map.items())  # list of (file_hash, source_file)
+
+            # Let user select document
+            chosen_hash, chosen_source = cli_interface.select_document_from_list(docs)
+
+            if chosen_hash is None:
+                print("Cancelled. Returning to main menu...")
+                return False
+
+        except Exception as e:
+            err = f"Error accessing ChromaDB: {e}"
+            if cli_interface.console:
+                cli_interface.console.print(f"[red]{err}[/red]")
+            else:
+                print(err)
+            cli_interface.prompt_continue()
+            return False
+
+        # Run audit
+        print("\n[Checking...]")
+
+        try:
+            result = audit.verify_document(
+                chosen_hash, self.config, self.logger, focus_role=focus_role
+            )
+        except Exception as e:
+            err = f"Error running audit: {e}"
+            if cli_interface.console:
+                cli_interface.console.print(f"[red]{err}[/red]")
+            else:
+                print(err)
+            cli_interface.prompt_continue()
+            return False
+
+        # Display results
+        self._display_audit_results(result, cli_interface)
+        cli_interface.prompt_continue()
+        return True
+
+    def _display_audit_results(self, result: Dict[str, Any], cli_interface) -> None:
+        """
+        Display audit results with traffic light formatting.
+
+        Args:
+            result: Audit result dictionary
+            cli_interface: CLI interface for display
+        """
+        score = result.get("score", 0)
+        total = result.get("total_questions", 3)
+
+        if cli_interface.console:
+            if score == total:
+                cli_interface.console.print(
+                    Panel(
+                        f"[green]Audit Passed! Score: {score}/{total}[/green]",
+                        title="Audit Result",
+                        border_style="green",
+                    )
+                )
+            elif score == total - 1:
+                cli_interface.console.print(
+                    Panel(
+                        f"[yellow]Warning. Score: {score}/{total}[/yellow]",
+                        title="Audit Result",
+                        border_style="yellow",
+                    )
+                )
+            else:
+                cli_interface.console.print(
+                    Panel(
+                        f"[red]Critical Error. Score: {score}/{total}[/red]",
+                        title="Audit Result",
+                        border_style="red",
+                    )
+                )
+
+            # Show question details
+            qtable = Table(title="Questions / Answers", show_header=True)
+            qtable.add_column("Question", style="white")
+            qtable.add_column("Answer", style="cyan")
+            qtable.add_column("Valid", style="green", width=8)
+
+            for q in result.get("questions", []):
+                qtable.add_row(
+                    q.get("question", ""),
+                    q.get("answer", ""),
+                    str(q.get("is_valid", False)),
+                )
+
+            cli_interface.console.print(qtable)
+        else:
+            # Fallback text output
+            if score == total:
+                print(f"\nAudit Passed! Score: {score}/{total}")
+            elif score == total - 1:
+                print(f"\nWarning. Score: {score}/{total}")
+            else:
+                print(f"\nCritical Error. Score: {score}/{total}")
+
+            for q in result.get("questions", []):
+                print(
+                    f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}"
+                )
+
+    def create_backup(self, cli_interface, security_manager) -> bool:
+        """
+        Create a backup of the database.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+            security_manager: Security manager for encryption
+
+        Returns:
+            True if backup was successful, False otherwise
+        """
+        cli_interface.display_info("Creating Backup...")
+
+        chroma_db_dir = self.config.get("paths", {}).get(
+            "chroma_db_dir", "data/chroma_db"
+        )
+
+        if not os.path.exists(chroma_db_dir):
+            cli_interface.display_error("No database found to backup")
+            return False
+
+        backup_path = security_manager.create_backup(chroma_db_dir, "chroma_db_backup")
+
+        if backup_path:
+            cli_interface.display_success(f"Backup created successfully: {backup_path}")
+
+            # Cleanup old backups
+            max_backups = self.config.get("backup", {}).get("max_backup_count", 5)
+            security_manager.cleanup_old_backups(max_backups)
+            return True
+        else:
+            cli_interface.display_error("Backup failed")
+            return False
+
+    def show_dashboard(self, cli_interface) -> bool:
+        """
+        Display the Master Dashboard with UI/UX best practices using Rich.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+
+        Returns:
+            True if dashboard was displayed successfully, False otherwise
+        """
+        if not RICH_AVAILABLE:
+            cli_interface.display_error(
+                "Rich library not available. Cannot display dashboard."
+            )
+            cli_interface.display_info("Please install Rich: pip install rich")
+            return False
+
+        console = cli_interface.console
+
+        try:
+            # Clear screen for better UX
+            console.clear()
+
+            # Load System Health Data
+            health = get_system_health("config.yaml", self.logger)
+
+            # Handle error cases
+            if "error" in health:
+                console.print(
+                    f"[red]Error loading system data: {health['error']}[/red]"
+                )
+                cli_interface.prompt_continue()
+                return False
+
+            # Run Performance Tests (if documents exist)
+            latency_data = {
+                "retrieval_time": 0.0,
+                "generation_time": 0.0,
+                "total_time": 0.0,
+            }
+            if health.get("document_count", 0) > 0:
+                console.print("[yellow]Running performance tests...[/yellow]")
+                latency_data = run_latency_test(
+                    "What is this system about?", "config.yaml", self.logger
+                )
+
+            # Create and display dashboard
+            self._create_dashboard_display(health, latency_data, console)
+
+            # Add Footer with Instructions
+            footer_text = Text()
+            footer_text.append("💡 ", style="cyan")
+            footer_text.append("Tips: ", style="bold")
+            footer_text.append("Generation speed improves with GPU | ", style="white")
+            footer_text.append("Database size affects memory usage | ", style="white")
+            footer_text.append("Press Enter to return to menu", style="green")
+
+            console.print(Align.center(footer_text))
+
+        except Exception as e:
+            console.print(f"[red]Error displaying dashboard: {e}[/red]")
+            self.logger.error(f"Dashboard error: {e}", exc_info=True)
+
+        cli_interface.prompt_continue()
+        return True
+
+    def _create_dashboard_display(
+        self, health: Dict, latency_data: Dict, console: Console
+    ) -> None:
+        """Create the dashboard display with system metrics."""
+        # Create the Main Dashboard Table
+        table = Table(
+            title="🚀 ALP SYSTEM DASHBOARD",
+            show_header=True,
+            header_style="bold magenta",
+            border_style="blue",
+            title_style="bold cyan",
+            box=None,
+        )
+
+        # Define Table Structure
+        table.add_column("METRIC", style="cyan", no_wrap=True, width=20)
+        table.add_column("VALUE", style="green", justify="right", width=25)
+        table.add_column("STATUS", style="white", justify="center", width=15)
+
+        # Add system information rows
+        self._add_system_rows(table, health, latency_data)
+
+        # Wrap table in panel
+        main_panel = Panel(
+            Align.center(table),
+            title="🎛️ DASHBOARD CONTROL CENTER",
+            border_style="bold white",
+            padding=(1, 2),
+        )
+
+        console.print(main_panel)
+        console.print()  # Add spacing
+
+        # Add performance insights panel
+        if latency_data.get("total_time", 0) > 0:
+            performance_panel = self._create_performance_panel(latency_data)
+        else:
+            performance_panel = self._create_no_data_panel()
+
+        console.print(performance_panel)
+
+    def _add_system_rows(self, table: Table, health: Dict, latency_data: Dict) -> None:
+        """Add system information rows to dashboard table."""
+        # AI Model Status
+        model_name = health.get("model_name", "Unknown")
+        if model_name != "Unknown":
+            model_display = (
+                model_name.split("/")[-1] if "/" in model_name else model_name
+            )
+            model_status = "🟢 ONLINE"
+        else:
+            model_display = "Not Configured"
+            model_status = "🔴 OFFLINE"
+        table.add_row("AI Model", model_display, model_status)
+
+        # Device Mode
+        device = health.get("device", "Unknown")
+        device_status = (
+            "🟢 GPU"
+            if device == "cuda"
+            else "🟡 CPU"
+            if device == "cpu"
+            else "⚪ Unknown"
+        )
+        table.add_row("Device Mode", device.upper(), device_status)
+
+        # Database Size
+        db_size = health.get("db_size_mb", 0)
+        if db_size > 0:
+            if db_size > 1000:
+                size_display = f"{db_size / 1024:.2f} GB"
+            else:
+                size_display = f"{db_size} MB"
+            db_status = "🟢 HEALTHY" if db_size < 5000 else "🟡 LARGE"
+        else:
+            size_display = "0 MB"
+            db_status = "🟡 EMPTY"
+        table.add_row("Database Size", size_display, db_status)
+
+        # Document Count
+        doc_count = health.get("document_count", 0)
+        if doc_count > 0:
+            doc_display = f"{doc_count:,} chunks"
+            doc_status = "🟢 READY"
+        else:
+            doc_display = "0 chunks"
+            doc_status = "🟡 EMPTY"
+        table.add_row("Loaded Documents", doc_display, doc_status)
+
+        # Collection Count
+        collection_count = health.get("collection_count", 0)
+        table.add_row(
+            "Collections",
+            str(collection_count),
+            "🟢 OK" if collection_count > 0 else "🟡 NONE",
+        )
+
+        # System Memory
+        if health.get("system_memory_mb", 0) > 0:
+            memory_mb = health.get("system_memory_mb", 0)
+            if memory_mb > 1024:
+                memory_display = f"{memory_mb / 1024:.1f} GB"
+            else:
+                memory_display = f"{memory_mb} MB"
+            memory_status = "🟡 NORMAL" if memory_mb < 8000 else "🔴 HIGH"
+        else:
+            memory_display = "Unknown"
+            memory_status = "⚪ N/A"
+        table.add_row("System Memory", memory_display, memory_status)
+
+        # CPU Usage
+        cpu_usage = health.get("cpu_usage_percent", 0)
+        if cpu_usage > 0:
+            cpu_display = f"{cpu_usage:.1f}%"
+            cpu_status = (
+                "🟢 LOW"
+                if cpu_usage < 50
+                else "🟡 MEDIUM"
+                if cpu_usage < 80
+                else "🔴 HIGH"
+            )
+        else:
+            cpu_display = "Unknown"
+            cpu_status = "⚪ N/A"
+        table.add_row("CPU Usage", cpu_display, cpu_status)
+
+        # Performance metrics
+        retrieval_time = latency_data.get("retrieval_time", 0)
+        if retrieval_time > 0:
+            retrieval_display = f"{retrieval_time:.3f}s"
+            retrieval_status = (
+                "🟢 FAST"
+                if retrieval_time < 1
+                else "🟡 OK"
+                if retrieval_time < 2
+                else "🔴 SLOW"
+            )
+        else:
+            retrieval_display = "N/A"
+            retrieval_status = "⚪ NO DATA"
+        table.add_row("Retrieval Speed", retrieval_display, retrieval_status)
+
+        generation_time = latency_data.get("generation_time", 0)
+        if generation_time > 0:
+            gen_display = f"{generation_time:.1f}s"
+            gen_status = (
+                "🟢 FAST"
+                if generation_time < 5
+                else "🟡 OK"
+                if generation_time < 20
+                else "🔴 SLOW"
+            )
+        else:
+            gen_display = "N/A"
+            gen_status = "⚪ NO DATA"
+        table.add_row("Generation Speed", gen_display, gen_status)
+
+        total_time = latency_data.get("total_time", 0)
+        if total_time > 0:
+            total_display = f"{total_time:.1f}s"
+            total_status = (
+                "🟢 FAST"
+                if total_time < 10
+                else "🟡 OK"
+                if total_time < 30
+                else "🔴 SLOW"
+            )
+        else:
+            total_display = "N/A"
+            total_status = "⚪ NO DATA"
+        table.add_row("Total Latency", total_display, total_status)
+
+        # Overall Status
+        overall_status = health.get("status", "Unknown")
+        status_badges = {
+            "Healthy": "🟢 SYSTEM HEALTHY",
+            "Empty": "🟡 SYSTEM EMPTY",
+            "Misconfigured": "🟠 MISCONFIGURED",
+            "Critical": "🔴 CRITICAL",
+            "Unknown": "⚪ STATUS UNKNOWN",
+        }
+        overall_display = status_badges.get(overall_status, "⚪ UNKNOWN")
+        table.add_row(
+            "System Status",
+            datetime.now().strftime("%Y-%m-%d %H:%M"),
+            overall_display,
+        )
+
+    def _create_performance_panel(self, latency_data: Dict) -> Panel:
+        """Create performance insights panel."""
+        total_time = latency_data.get("total_time", 0)
+        retrieval_time = latency_data.get("retrieval_time", 0)
+        generation_time = latency_data.get("generation_time", 0)
+
+        performance_text = Text()
+        performance_text.append("PERFORMANCE ANALYSIS\n", style="bold cyan")
+        performance_text.append(
+            f"• Retrieval accounts for {retrieval_time / total_time * 100:.1f}% of total time\n",
+            style="green",
+        )
+        performance_text.append(
+            f"• Generation accounts for {generation_time / total_time * 100:.1f}% of total time\n",
+            style="yellow",
+        )
+
+        if total_time > 30:
+            performance_text.append("• ⚠️  Total latency is HIGH (>30s)\n", style="red")
+            performance_text.append("• 💡 Consider GPU acceleration\n", style="blue")
+        elif total_time > 10:
+            performance_text.append(
+                "• ⚡ Latency is ACCEPTABLE (10-30s)\n", style="yellow"
+            )
+        else:
+            performance_text.append("• 🚀 Latency is EXCELLENT (<10s)\n", style="green")
+
+        return Panel(
+            performance_text,
+            title="📊 PERFORMANCE INSIGHTS",
+            border_style="cyan",
+            padding=(1, 2),
+        )
+
+    def _create_no_data_panel(self) -> Panel:
+        """Create panel for when no performance data is available."""
+        no_data_text = Text(
+            "No performance data available.\nIngest documents and run a chat query to see performance metrics.",
+            style="yellow",
+        )
+        return Panel(
+            no_data_text,
+            title="📊 PERFORMANCE INSIGHTS",
+            border_style="yellow",
+            padding=(1, 2),
+        )

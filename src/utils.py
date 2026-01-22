@@ -9,20 +9,51 @@ import os
 import yaml
 import json
 import hashlib
+import re
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 
 
+def _substitute_env_vars(config_obj: Any) -> Any:
+    """
+    Recursively substitute environment variables in configuration values.
+
+    Supports ${VAR_NAME} and ${VAR_NAME:default} syntax.
+
+    Args:
+        config_obj: Configuration object (dict, list, or primitive)
+
+    Returns:
+        Configuration object with environment variables substituted
+    """
+    if isinstance(config_obj, dict):
+        return {key: _substitute_env_vars(value) for key, value in config_obj.items()}
+    elif isinstance(config_obj, list):
+        return [_substitute_env_vars(item) for item in config_obj]
+    elif isinstance(config_obj, str):
+        # Match ${VAR_NAME} or ${VAR_NAME:default} patterns
+        pattern = r"\$\{([^}:]+)(?::([^}]*))?\}"
+
+        def replace_env_var(match):
+            var_name = match.group(1)
+            default_value = match.group(2) if match.group(2) is not None else ""
+            return os.environ.get(var_name, default_value)
+
+        return re.sub(pattern, replace_env_var, config_obj)
+    else:
+        return config_obj
+
+
 def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
     """
-    Load configuration from YAML file.
+    Load configuration from YAML file with environment variable substitution.
 
     Args:
         config_path: Path to the configuration file
 
     Returns:
-        Dictionary containing configuration settings
+        Dictionary containing configuration settings with env vars substituted
 
     Raises:
         FileNotFoundError: If config file doesn't exist
@@ -31,6 +62,10 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
     try:
         with open(config_path, "r", encoding="utf-8") as file:
             config = yaml.safe_load(file)
+
+        # Substitute environment variables
+        config = _substitute_env_vars(config)
+
         return config
     except FileNotFoundError:
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
@@ -302,11 +337,13 @@ def validate_pdf_file(filepath: str) -> bool:
     """
     Check if a file is a valid PDF that can be processed.
 
-    Performs multiple checks:
+    Performs comprehensive security checks:
     1. File exists
     2. File is actually a file (not a folder)
     3. File has .pdf extension
     4. File is not empty (size > 0)
+    5. Magic number verification (%PDF header)
+    6. File size limits (prevent extremely large files)
 
     Args:
         filepath: Path to the file to check
@@ -334,6 +371,21 @@ def validate_pdf_file(filepath: str) -> bool:
 
     # Check file is not empty
     if os.path.getsize(filepath) == 0:
+        return False
+
+    # Security: Check file size limits (max 100MB by default)
+    max_size_mb = 100
+    file_size_mb = os.path.getsize(filepath) / (1024 * 1024)
+    if file_size_mb > max_size_mb:
+        return False
+
+    # Security: Magic number verification - verify PDF header
+    try:
+        with open(filepath, "rb") as f:
+            header = f.read(4)
+            if header != b"%PDF":
+                return False
+    except (IOError, OSError, PermissionError):
         return False
 
     return True
