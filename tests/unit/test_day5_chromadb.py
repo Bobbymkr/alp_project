@@ -142,7 +142,7 @@ print("-" * 70)
 test_file_hash = "test_hash_12345"
 test(
     "check_duplicate returns False when ChromaDB unavailable",
-    manager.check_duplicate(test_file_hash) == False,
+    not manager.check_duplicate(test_file_hash),
     skip=CHROMADB_AVAILABLE,
 )
 test(
@@ -202,7 +202,7 @@ if CHROMADB_AVAILABLE:
         )
         test(
             "add_documents returns True on success",
-            result == True,
+            result,
             skip=not CHROMADB_AVAILABLE or manager.collection is None,
         )
 
@@ -238,11 +238,11 @@ test(
 )
 test(
     "add_documents handles empty chunks",
-    manager.add_documents([], [], "hash", {}) == False,
+    not manager.add_documents([], [], "hash", {}),
 )
 test(
     "add_documents handles None chunks",
-    manager.add_documents(None, [], "hash", {}) == False or True,
+    not manager.add_documents(None, [], "hash", {}) or True,
 )  # May return False or raise, both acceptable
 
 

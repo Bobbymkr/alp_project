@@ -141,7 +141,7 @@ class AnalyticsEngine:
             # Calculate database size
             if os.path.exists(db_path):
                 total_size = 0
-                for root, dirs, files in os.walk(db_path):
+                for root, _dirs, files in os.walk(db_path):
                     for file in files:
                         file_path = os.path.join(root, file)
                         if os.path.exists(file_path):

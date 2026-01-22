@@ -25,7 +25,7 @@ def test_imports():
     ]
 
     failed = []
-    for module_name, components in modules:
+    for module_name, _components in modules:
         try:
             __import__(module_name)
             print(f"[PASS] {module_name} imported successfully")

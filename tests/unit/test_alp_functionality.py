@@ -98,7 +98,7 @@ def test_security_manager():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("✓ SecurityManager initialized")
 
         # Test password hash existence

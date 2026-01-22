@@ -850,7 +850,7 @@ class EmbeddingGenerator:
             if TQDM_AVAILABLE:
                 # Show progress bar
                 embeddings = []
-                total_batches = (len(texts) + self.batch_size - 1) // self.batch_size
+                (len(texts) + self.batch_size - 1) // self.batch_size
 
                 with tqdm(
                     total=len(texts), desc="Generating embeddings", unit="chunk"

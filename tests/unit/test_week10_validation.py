@@ -33,13 +33,13 @@ def test_gpu_preparation():
         # Test GPU fallback code
         from src.ingest import EmbeddingGenerator
 
-        embed_gen = EmbeddingGenerator(config, sys.modules["logging"].getLogger())
+        EmbeddingGenerator(config, sys.modules["logging"].getLogger())
         print("[PASS] Embedding generator initialized (GPU-ready)")
 
         # Test chat engine GPU detection
         from src.chat import ChatEngine
 
-        chat = ChatEngine(config, sys.modules["logging"].getLogger())
+        ChatEngine(config, sys.modules["logging"].getLogger())
         print("[PASS] Chat engine initialized (GPU-aware)")
 
         return True
@@ -62,15 +62,15 @@ def test_performance_tuning():
         config = {}
 
         # Test analytics engine
-        analytics = AnalyticsEngine("config.yaml")
+        AnalyticsEngine("config.yaml")
         print("[PASS] Analytics engine initialized")
 
         # Test performance tuner
-        tuner = PerformanceAutoTuner("config.yaml")
+        PerformanceAutoTuner("config.yaml")
         print("[PASS] Performance auto-tuner initialized")
 
         # Test tuning configuration
-        tuning_config = config.get("tuning", {})
+        config.get("tuning", {})
         chunk_sizes = [256, 512, 1024]
         token_sizes = [256, 512, 1024]
         print(f"[PASS] Tuning parameters: chunks={chunk_sizes}, tokens={token_sizes}")

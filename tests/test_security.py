@@ -372,7 +372,7 @@ class TestFileValidationSecurity(unittest.TestCase):
         pdf_path = os.path.join(self.temp_dir, "empty.pdf")
 
         # Create empty file
-        with open(pdf_path, "w") as f:
+        with open(pdf_path, "w"):
             pass
 
         # Should fail validation due to empty file

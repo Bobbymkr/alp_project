@@ -93,7 +93,7 @@ def create_test_report():
         from src.utils import load_config
 
         config = load_config()
-        chat_engine = ChatEngine(config, logger=__import__("logging").getLogger())
+        ChatEngine(config, logger=__import__("logging").getLogger())
         print("[PASS] Chat Engine: Initialized")
 
         # Test retrieval system
@@ -116,7 +116,7 @@ def create_test_report():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] Security Manager: Initialized")
 
         # Check password hash file
@@ -150,7 +150,7 @@ def create_test_report():
         # Test performance module
         from src.performance import PerformanceAutoTuner
 
-        tuner = PerformanceAutoTuner(config, logger=__import__("logging").getLogger())
+        PerformanceAutoTuner(config, logger=__import__("logging").getLogger())
         print("[PASS] Performance tuning: Available")
 
         findings.append("PERFORMANCE: HARDWARE ADAPTATION AND TUNING WORKING")

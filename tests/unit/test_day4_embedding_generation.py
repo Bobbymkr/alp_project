@@ -239,7 +239,7 @@ if os.path.exists(ingest_file):
     lines = content.split("\n")
     in_embedding_class = False
     llama_found = False
-    for i, line in enumerate(lines):
+    for _i, line in enumerate(lines):
         if "class EmbeddingGenerator" in line:
             in_embedding_class = True
         if in_embedding_class and "class " in line and "EmbeddingGenerator" not in line:

@@ -85,19 +85,19 @@ def comprehensive_test():
         logger = logging.getLogger()
 
         # Test each component
-        pdf_processor = PDFProcessor(config, logger)
+        PDFProcessor(config, logger)
         print("[PASS] PDF Processor initialized")
 
-        text_chunker = TextChunker(config, logger)
+        TextChunker(config, logger)
         print("[PASS] Text Chunker initialized")
 
-        embed_generator = EmbeddingGenerator(config, logger)
+        EmbeddingGenerator(config, logger)
         print("[PASS] Embedding Generator initialized")
 
-        db_manager = ChromaDBManager(config, logger)
+        ChromaDBManager(config, logger)
         print("[PASS] ChromaDB Manager initialized")
 
-        orchestrator = IngestionOrchestrator(config, logger)
+        IngestionOrchestrator(config, logger)
         print("[PASS] Ingestion Orchestrator initialized")
 
     except Exception as e:
@@ -113,11 +113,11 @@ def comprehensive_test():
         logger = logging.getLogger()
 
         # Test chat engine creation
-        chat_engine = ChatEngine(config, logger)
+        ChatEngine(config, logger)
         print("[PASS] Chat Engine initialized")
 
         # Test create_chat_engine convenience function
-        chat_engine2 = create_chat_engine(config, logger)
+        create_chat_engine(config, logger)
         print("[PASS] create_chat_engine() function works")
 
         # Test hardware detection
@@ -136,7 +136,7 @@ def comprehensive_test():
         from src.security import SecurityManager
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] Security Manager initialized")
 
         # Test password file exists
@@ -163,12 +163,10 @@ def comprehensive_test():
         print("[PASS] API models imported")
 
         # Test request/response models
-        chat_req = ChatRequest(query="test")
-        chat_resp = ChatResponse(
-            question="test", answer="answer", sources=[], metadata={}
-        )
-        ingest_req = IngestRequest()
-        ingest_resp = IngestResponse(
+        ChatRequest(query="test")
+        ChatResponse(question="test", answer="answer", sources=[], metadata={})
+        IngestRequest()
+        IngestResponse(
             status="success",
             files_processed=1,
             chunks_created=10,
@@ -198,11 +196,11 @@ def comprehensive_test():
         from src.performance import PerformanceAutoTuner
 
         # Test analytics
-        analytics = AnalyticsEngine("config.yaml")
+        AnalyticsEngine("config.yaml")
         print("[PASS] Analytics Engine initialized")
 
         # Test performance tuner
-        tuner = PerformanceAutoTuner("config.yaml")
+        PerformanceAutoTuner("config.yaml")
         print("[PASS] Performance Auto-Tuner initialized")
 
     except Exception as e:

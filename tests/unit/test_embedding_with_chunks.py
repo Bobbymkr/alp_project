@@ -47,24 +47,24 @@ print("=" * 70)
 
 # Sample text (simulating extracted PDF content)
 sample_text = """
-The Autonomous Learning Partner (ALP) is an intelligent system designed to help users 
-process and understand large volumes of information. It uses advanced natural language 
+The Autonomous Learning Partner (ALP) is an intelligent system designed to help users
+process and understand large volumes of information. It uses advanced natural language
 processing techniques to extract knowledge from documents and make it searchable.
 
-The system consists of several key components. First, the PDF processor extracts text 
-from PDF documents, handling various formats and edge cases. Second, the text chunker 
-divides the extracted text into semantically meaningful segments that can be efficiently 
+The system consists of several key components. First, the PDF processor extracts text
+from PDF documents, handling various formats and edge cases. Second, the text chunker
+divides the extracted text into semantically meaningful segments that can be efficiently
 processed and stored.
 
-The embedding generator converts these text chunks into high-dimensional vector 
-representations. These vectors capture the semantic meaning of the text, allowing the 
+The embedding generator converts these text chunks into high-dimensional vector
+representations. These vectors capture the semantic meaning of the text, allowing the
 system to find similar content through vector similarity search.
 
-Finally, the vector database stores these embeddings along with metadata, enabling fast 
-retrieval of relevant information. The system is designed to be robust, handling errors 
+Finally, the vector database stores these embeddings along with metadata, enabling fast
+retrieval of relevant information. The system is designed to be robust, handling errors
 gracefully and providing detailed logging for debugging.
 
-This architecture allows the ALP system to process thousands of documents efficiently, 
+This architecture allows the ALP system to process thousands of documents efficiently,
 making it a powerful tool for knowledge management and information retrieval.
 """
 

@@ -23,8 +23,8 @@ def test_main_application():
         from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
-        logger = setup_logging_advanced(config)
-        security = SecurityManager(config)
+        setup_logging_advanced(config)
+        SecurityManager(config)
 
         print("[PASS] Core components initialized")
 
@@ -55,14 +55,14 @@ def test_ingestion_system():
         logger = logging.getLogger()
 
         # Test individual components
-        pdf_processor = PDFProcessor(config, logger)
+        PDFProcessor(config, logger)
         print("[PASS] PDFProcessor initialized")
 
-        text_chunker = TextChunker(config, logger)
+        TextChunker(config, logger)
         print("[PASS] TextChunker initialized")
 
         # Test orchestrator
-        orchestrator = IngestionOrchestrator(config, security, logger)
+        IngestionOrchestrator(config, security, logger)
         print("[PASS] IngestionOrchestrator initialized")
 
         # Test directory scanning
@@ -98,7 +98,7 @@ def test_chat_system():
         logger = logging.getLogger()
 
         # Test chat engine creation
-        chat_engine = ChatEngine(config, logger)
+        ChatEngine(config, logger)
         print("[PASS] ChatEngine initialized")
 
         # Test configuration
@@ -135,7 +135,7 @@ def test_performance_system():
         logger = logging.getLogger()
 
         # Test performance tuner
-        tuner = PerformanceAutoTuner(config, logger)
+        PerformanceAutoTuner(config, logger)
         print("[PASS] PerformanceAutoTuner initialized")
 
         return True
@@ -159,7 +159,7 @@ def test_audit_system():
         logger = logging.getLogger()
 
         # Test audit components
-        llm_manager = LLMManager(config, logger)
+        LLMManager(config, logger)
         print("[PASS] LLMManager initialized")
 
         print("[PASS] Audit system imported successfully")
@@ -215,7 +215,7 @@ def test_security_system():
         from src.utils import load_config
 
         config = load_config()
-        logger = logging.getLogger()
+        logging.getLogger()
 
         # Test security manager
         security = SecurityManager(config)

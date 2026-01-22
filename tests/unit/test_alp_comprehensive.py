@@ -26,8 +26,8 @@ def test_main_with_password():
         from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
-        logger = setup_logging_advanced(config)
-        security = SecurityManager(config)
+        setup_logging_advanced(config)
+        SecurityManager(config)
 
         print("[PASS] All core components initialized")
 
@@ -63,10 +63,10 @@ def test_ingestion_engine():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
 
         # Initialize ingestion orchestrator (correct constructor signature)
-        ingest_engine = IngestionOrchestrator(config, logging.getLogger())
+        IngestionOrchestrator(config, logging.getLogger())
         print("[PASS] IngestionOrchestrator initialized")
 
         # Test directory scanning
@@ -112,7 +112,7 @@ def test_chat_engine():
         config = load_config()
 
         # Test chat engine creation
-        chat_engine = ChatEngine(config, logging.getLogger())
+        ChatEngine(config, logging.getLogger())
         print("[PASS] ChatEngine initialized")
 
         # Test configuration
@@ -146,7 +146,7 @@ def test_audit_functionality():
     try:
         from src.utils import load_config
 
-        config = load_config()
+        load_config()
 
         # Test audit function import
         print("[PASS] Audit module imported successfully")
@@ -194,7 +194,7 @@ def test_end_to_end_workflow():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] Step 1: Configuration & Security")
 
         # Step 2: Initialize engines
@@ -203,8 +203,8 @@ def test_end_to_end_workflow():
         from src.chat import ChatEngine
         from src.ingest import IngestionOrchestrator
 
-        ingest_engine = IngestionOrchestrator(config, logging.getLogger())
-        chat_engine = ChatEngine(config, logging.getLogger())
+        IngestionOrchestrator(config, logging.getLogger())
+        ChatEngine(config, logging.getLogger())
         print("[PASS] Step 2: Engines initialized")
 
         # Step 3: Check data availability

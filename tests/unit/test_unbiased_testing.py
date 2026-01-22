@@ -24,6 +24,6 @@ def test_sample_not_enough(tmp_path):
     (d / "f0.txt").write_text("x")
     try:
         sample_n_files(d, 5)
-        assert False, "Should have raised ValueError"
+        raise AssertionError("Should have raised ValueError")
     except ValueError:
         assert True

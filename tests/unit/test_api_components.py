@@ -29,19 +29,17 @@ def test_api_components():
         # Test configuration
         from src.utils import load_config
 
-        config = load_config()
+        load_config()
         print("[PASS] Configuration loaded")
 
         # Test endpoint models
-        chat_request = ChatRequest(query="test query")
-        ingest_request = IngestRequest(directory="data/new_books")
+        ChatRequest(query="test query")
+        IngestRequest(directory="data/new_books")
         print("[PASS] Request models created")
 
         # Test response models
-        chat_response = ChatResponse(
-            question="test", answer="test answer", sources=[], metadata={}
-        )
-        ingest_response = IngestResponse(
+        ChatResponse(question="test", answer="test answer", sources=[], metadata={})
+        IngestResponse(
             status="success",
             files_processed=1,
             chunks_created=10,

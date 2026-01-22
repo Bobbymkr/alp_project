@@ -63,7 +63,7 @@ def test_dashboard_scenarios():
         from rich.console import Console
         from rich.table import Table
 
-        console = Console()
+        Console()
 
         # Test table creation
         table = Table(title="Test Dashboard")

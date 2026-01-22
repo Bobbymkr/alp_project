@@ -80,7 +80,7 @@ def test_complete_functionality():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] Security Manager: Initialized")
         tests.append(True)
     except Exception as e:
@@ -122,9 +122,9 @@ def test_complete_functionality():
 
         config = load_config()
 
-        pdf_processor = PDFProcessor(config, logger=__import__("logging").getLogger())
-        text_chunker = TextChunker(config, logger=__import__("logging").getLogger())
-        db_manager = ChromaDBManager(config, logger=__import__("logging").getLogger())
+        PDFProcessor(config, logger=__import__("logging").getLogger())
+        TextChunker(config, logger=__import__("logging").getLogger())
+        ChromaDBManager(config, logger=__import__("logging").getLogger())
         print("[PASS] Ingestion System: All components initialized")
         tests.append(True)
     except Exception as e:
@@ -137,7 +137,7 @@ def test_complete_functionality():
         from src.utils import load_config
 
         config = load_config()
-        chat_engine = ChatEngine(config, logger=__import__("logging").getLogger())
+        ChatEngine(config, logger=__import__("logging").getLogger())
         print("[PASS] Chat Engine: Initialized")
         tests.append(True)
     except Exception as e:
@@ -150,7 +150,7 @@ def test_complete_functionality():
         from src.utils import load_config
 
         config = load_config()
-        tuner = PerformanceAutoTuner(config, logger=__import__("logging").getLogger())
+        PerformanceAutoTuner(config, logger=__import__("logging").getLogger())
         print("[PASS] Performance Tuner: Initialized")
         tests.append(True)
     except Exception as e:

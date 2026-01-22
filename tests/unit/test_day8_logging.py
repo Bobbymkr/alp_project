@@ -67,7 +67,7 @@ def test_vulnerability_2_silent_failure():
 
     # Count error vs debug usage
     error_count = content.count("logging.error")
-    debug_count = content.count("logging.debug")
+    content.count("logging.debug")
 
     if error_count == 0:
         print("✗ FAIL: No logging.error calls found!")

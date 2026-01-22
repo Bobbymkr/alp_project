@@ -247,7 +247,7 @@ class PerformanceAutoTuner:
             is_complete = latency.get("is_complete", False)
             chunks_retrieved = latency.get("chunks_retrieved", 0)
             retrieval_time = latency.get("retrieval_time", 0)
-            generation_time = latency.get("generation_time", 0)
+            latency.get("generation_time", 0)
 
             # Quality Assessment Logic
             # 1. Answer should be long enough to be meaningful

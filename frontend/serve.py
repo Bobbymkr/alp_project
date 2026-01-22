@@ -175,7 +175,7 @@ Usage: python serve.py [options]
 
 Options:
   --port, -p <number>    Set server port (default: 3000)
-  --no-browser          Don't open browser automatically  
+  --no-browser          Don't open browser automatically
   --help, -h            Show this help message
 
 Examples:

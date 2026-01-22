@@ -30,12 +30,12 @@ def test_main_startup():
         from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
-        logger = setup_logging_advanced(config)
+        setup_logging_advanced(config)
 
         print("[PASS] Core components loaded successfully")
 
         # Test security manager
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] SecurityManager initialized")
 
         return True
@@ -51,7 +51,7 @@ def test_password_system():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
 
         # Check if password file exists
         password_file = "data/.password_hash"
@@ -103,7 +103,7 @@ def test_database_repair():
             )
 
             # Try to create a test collection
-            collection = client.get_or_create_collection(name="test_collection")
+            client.get_or_create_collection(name="test_collection")
             print("[PASS] Fresh ChromaDB created successfully")
 
             # Clean up test collection
@@ -134,7 +134,7 @@ def test_manual_menu():
         4. Backup Database
         5. Performance Tuning
         6. Exit
-        
+
         Available options: 1-6
         """
         print(menu_options)

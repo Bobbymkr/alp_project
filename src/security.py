@@ -663,7 +663,7 @@ class SecurityManager:
 
             # Compress directory
             with zipfile.ZipFile(temp_zip, "w", zipfile.ZIP_DEFLATED) as zipf:
-                for root, dirs, files in os.walk(source_dir):
+                for root, _dirs, files in os.walk(source_dir):
                     for file in files:
                         file_path = os.path.join(root, file)
                         arcname = os.path.relpath(file_path, source_dir)

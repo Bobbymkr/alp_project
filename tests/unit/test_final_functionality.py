@@ -37,7 +37,7 @@ def test_core_systems():
         from src.utils import load_config
 
         config = load_config()
-        security = SecurityManager(config)
+        SecurityManager(config)
         print("[PASS] Security Manager initialized")
         results.append(True)
     except Exception as e:
@@ -79,9 +79,9 @@ def test_core_systems():
 
         config = load_config()
 
-        pdf_processor = PDFProcessor(config, logger=__import__("logging").getLogger())
-        text_chunker = TextChunker(config, logger=__import__("logging").getLogger())
-        db_manager = ChromaDBManager(config, logger=__import__("logging").getLogger())
+        PDFProcessor(config, logger=__import__("logging").getLogger())
+        TextChunker(config, logger=__import__("logging").getLogger())
+        ChromaDBManager(config, logger=__import__("logging").getLogger())
         print("[PASS] Ingestion components initialized")
         results.append(True)
     except Exception as e:
@@ -94,7 +94,7 @@ def test_core_systems():
         from src.utils import load_config
 
         config = load_config()
-        chat_engine = ChatEngine(config, logger=__import__("logging").getLogger())
+        ChatEngine(config, logger=__import__("logging").getLogger())
         print("[PASS] Chat Engine initialized")
         results.append(True)
     except Exception as e:
