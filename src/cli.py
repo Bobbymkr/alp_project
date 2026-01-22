@@ -47,7 +47,8 @@ class ALPCLI:
         print("4. Create Backup")
         print("5. Show Dashboard")
         print("6. Settings")
-        print("7. Performance Tuning (Week 10)")
+        print("7. Manual Auto-Pilot Test")
+        print("8. Performance Tuning (Week 10)")
         print("0. Exit")
         print()
 
@@ -55,9 +56,9 @@ class ALPCLI:
         """Get and validate user menu choice."""
         while True:
             choice = input("Enter your choice: ").strip()
-            if choice in ["0", "1", "2", "3", "4", "5", "6", "7"]:
+            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
                 return choice
-            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 7.")
+            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 8.")
 
     def handle_first_run_setup(self) -> bool:
         """

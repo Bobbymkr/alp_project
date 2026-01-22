@@ -193,6 +193,10 @@ class StatusResponse(BaseModel):
     model: str
     device: str
     document_count: Optional[int] = 0
+    auto_pilot_enabled: Optional[bool] = True
+    pilot_confidence: Optional[str] = "Not Run Yet"
+    pilot_last_run: Optional[str] = "Never"
+    pilot_score: Optional[str] = "N/A"
 
 
 class APIKeyModel(BaseModel):
@@ -395,6 +399,10 @@ async def health_check():
                         "model": "microsoft/DialoGPT-medium",
                         "device": "cpu",
                         "document_count": 25,
+                        "auto_pilot_enabled": True,
+                        "pilot_confidence": "High Confidence (2.1/3)",
+                        "pilot_last_run": "2026-01-22 14:30",
+                        "pilot_score": "2.1/3",
                     }
                 }
             },
@@ -422,22 +430,39 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         model_name = app_state.config.get("model", {}).get("llm_model_name", "Unknown")
         device = app_state.config.get("model", {}).get("embedding_device", "cpu")
 
-        # Get document count
+        # Get document count and auto-pilot status
         document_count = 0
+        auto_pilot_enabled = True
+        pilot_confidence = "Not Run Yet"
+        pilot_last_run = "Never"
+        pilot_score = "N/A"
+
         try:
             from src.analytics import AnalyticsEngine
 
             analytics = AnalyticsEngine("config.yaml", app_state.logger)  # type: ignore
             health = analytics.get_system_health()
             document_count = health.get("document_count", 0)
-        except Exception:
-            pass
+
+            # Get auto-pilot status
+            auto_pilot_enabled = health.get("auto_pilot_enabled", True)
+            pilot_confidence = health.get("pilot_confidence", "Not Run Yet")
+            pilot_last_run = health.get("pilot_last_run", "Never")
+            pilot_score = health.get("pilot_score", "N/A")
+
+        except Exception as e:
+            if app_state.logger:
+                app_state.logger.warning(f"Could not get analytics data: {e}")
 
         return StatusResponse(
             status="online",
             model=model_name,
             device=device,
             document_count=document_count,
+            auto_pilot_enabled=auto_pilot_enabled,
+            pilot_confidence=pilot_confidence,
+            pilot_last_run=pilot_last_run,
+            pilot_score=pilot_score,
         )
 
     except Exception as e:

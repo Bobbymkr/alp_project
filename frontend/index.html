@@ -253,6 +253,11 @@
             <div class="status-text" id="status-text">Connecting to API...</div>
         </div>
 
+        <div class="status" id="auto-pilot-status" style="background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); display: none;">
+            <div class="status-dot" id="pilot-status-dot" style="background: #2196f3;"></div>
+            <div class="status-text" id="pilot-status-text">Auto-Pilot: Initializing...</div>
+        </div>
+
         <div class="input-group">
             <label for="question">Your Question:</label>
             <textarea
@@ -349,14 +354,49 @@
                     statusDot.classList.add('online');
                     statusText.textContent = `Online (${data.device} - ${data.document_count} documents)`;
                     errorDiv.classList.add('hidden');
+
+                    // Show auto-pilot status if available
+                    updateAutoPilotStatus(data);
                 } else {
                     statusDot.classList.remove('online');
                     statusText.textContent = 'Offline';
+                    hideAutoPilotStatus();
                 }
             } catch (error) {
                 statusDot.classList.remove('online');
                 statusText.textContent = 'Cannot connect to API';
+                hideAutoPilotStatus();
             }
+        }
+
+        // Update Auto-Pilot Status Display
+        function updateAutoPilotStatus(data) {
+            const pilotStatusDiv = document.getElementById('auto-pilot-status');
+            const pilotStatusDot = document.getElementById('pilot-status-dot');
+            const pilotStatusText = document.getElementById('pilot-status-text');
+
+            if (data.auto_pilot_enabled !== false && data.pilot_confidence) {
+                pilotStatusDiv.style.display = 'flex';
+
+                // Set confidence color
+                if (data.pilot_confidence.includes('High')) {
+                    pilotStatusDot.style.background = '#4caf50'; // Green
+                } else if (data.pilot_confidence.includes('Medium')) {
+                    pilotStatusDot.style.background = '#ff9800'; // Orange
+                } else {
+                    pilotStatusDot.style.background = '#f44336'; // Red
+                }
+
+                pilotStatusText.textContent = `Auto-Pilot: ${data.pilot_confidence}`;
+            } else {
+                hideAutoPilotStatus();
+            }
+        }
+
+        // Hide Auto-Pilot Status
+        function hideAutoPilotStatus() {
+            const pilotStatusDiv = document.getElementById('auto-pilot-status');
+            pilotStatusDiv.style.display = 'none';
         }
 
         // Ask Question
@@ -467,7 +507,7 @@
                 askButton.disabled = true;
                 loadingDiv.classList.remove('hidden');
                 errorDiv.classList.add('hidden');
-                
+
                 const headers = {
                     'Content-Type': 'application/json'
                 };
@@ -485,6 +525,12 @@
 
                 if (response.ok) {
                     showDocumentsStatus(`Ingestion complete: ${data.files_processed} files processed, ${data.chunks_created} chunks created`);
+
+                    // Auto-pilot runs automatically after ingestion - refresh status after a delay
+                    setTimeout(() => {
+                        checkStatus();
+                    }, 2000);
+
                 } else {
                     showError(`Ingestion failed: ${data.detail}`);
                 }

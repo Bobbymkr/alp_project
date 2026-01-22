@@ -5,6 +5,7 @@ Description: Clean, maintainable main entry point with separated concerns
 Follows PROJECT RULES: Security First, User Authentication, Clean Code
 """
 
+import argparse
 import logging
 import os
 import sys
@@ -149,15 +150,11 @@ class ALPApplication:
                     self.cli.display_settings()
                     self.cli.prompt_continue()
                 elif choice == "7":
+                    # Manual auto-pilot test
+                    self.business_logic.manual_auto_pilot_test(self.cli)
+                elif choice == "8":
                     # Performance tuning
-                    if self.performance_tuner.handle_performance_tuning_menu(self.cli):
-                        # User chose to return to main menu
-                        continue
-                    else:
-                        # No knowledge base, return to main menu
-                        continue
-                else:
-                    self.cli.display_error("Invalid choice. Please try again.")
+                    self.performance_tuner.show_menu(self.cli)
 
             except KeyboardInterrupt:
                 self.cli.display_success("\nExiting ALP...")
@@ -221,8 +218,43 @@ class ALPApplication:
             return 1
 
 
+def handle_command_line_args() -> int:
+    """Handle command-line arguments for utility functions."""
+    parser = argparse.ArgumentParser(description="ALP - Autonomous Learning Partner")
+    parser.add_argument(
+        "--rotate-logs",
+        action="store_true",
+        help="Manually trigger auto-pilot log rotation for testing",
+    )
+
+    args = parser.parse_args()
+
+    if args.rotate_logs:
+        print("Manual log rotation requested...")
+        try:
+            from src.utils.rotation import manual_rotate_logs
+
+            if manual_rotate_logs():
+                print("Log rotation completed successfully.")
+                return 0
+            else:
+                print("Log rotation failed.")
+                return 1
+        except Exception as e:
+            print(f"Error during manual log rotation: {str(e)}")
+            return 1
+
+    return -1  # No command-line action taken
+
+
 def main() -> int:
     """Main entry point for the application."""
+    # Check for command-line arguments first
+    cmd_result = handle_command_line_args()
+    if cmd_result != -1:
+        return cmd_result
+
+    # Run the normal application
     app = ALPApplication()
     return app.run()
 

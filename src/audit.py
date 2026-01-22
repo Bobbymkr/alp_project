@@ -8,6 +8,8 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 
 import logging
 import os
+import yaml
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 # ChromaDB for document retrieval
@@ -32,7 +34,12 @@ except ImportError:
 
 # Import existing utilities
 from src.focus_roles import FOCUS_ROLES
-from src.utils import format_timestamp, get_device_and_model
+from src.utils import (
+    format_timestamp,
+    get_device_and_model,
+    rotate_pilot_logs,
+    check_rotation_needed,
+)
 
 
 class LLMManager:
@@ -487,7 +494,8 @@ def verify_document(
         # Retrieve all chunks for this document
         logger.info(f"Retrieving document chunks for file_hash: {file_hash[:16]}...")
         results = collection.get(
-            where={"file_hash": file_hash}, limit=None  # Get all chunks
+            where={"file_hash": file_hash},
+            limit=None,  # Get all chunks
         )
 
         if not results or not results.get("ids") or len(results["ids"]) == 0:
@@ -623,3 +631,51 @@ def log_audit_report(
     except Exception as e:
         error_msg = f"Error logging audit report: {str(e)}"
         logger.warning(error_msg)
+
+
+def write_log(message: str, level: str = "info") -> None:
+    """
+    Write a log entry to the auto-pilot log with size-based rotation.
+
+    This function implements the hybrid rotation strategy:
+    - Checks file size before each write
+    - Triggers rotation when size limit exceeded
+    - Uses structured logging format
+
+    Args:
+        message: The log message to write
+        level: Log level (info, debug, audit)
+    """
+    try:
+        # Load configuration
+        with open("config.yaml", "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+
+        logs_config = config.get("logs", {})
+        pilot_file = logs_config.get("pilot_file", "logs/auto_pilot_v1.log")
+        max_size_mb = logs_config.get("max_file_size_mb", 500)
+
+        # Check if rotation is needed
+        if check_rotation_needed(pilot_file, max_size_mb):
+            logging.getLogger("ALP").info(
+                "[AUTO-PILOT] Log size limit reached, triggering rotation..."
+            )
+            rotate_pilot_logs()
+
+        # Ensure logs directory exists
+        log_dir = os.path.dirname(pilot_file)
+        if log_dir and not os.path.exists(log_dir):
+            os.makedirs(log_dir, exist_ok=True)
+
+        # Format log entry
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        level_upper = level.upper()
+        log_entry = f"{timestamp} | {level_upper} | {message}\n"
+
+        # Write to log file
+        with open(pilot_file, "a", encoding="utf-8") as f:
+            f.write(log_entry)
+
+    except Exception as e:
+        # Fail-soft: Log to regular logging if pilot logging fails
+        logging.getLogger("ALP").warning(f"Failed to write to pilot log: {str(e)}")

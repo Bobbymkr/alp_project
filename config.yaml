@@ -22,6 +22,15 @@ logging:
   log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
   failed_processing_log: logs/failed_processing.txt
   ingestion_history_file: logs/ingestion_history.json
+logs:
+  pilot_file: "logs/auto_pilot_v1.log"
+  archive_folder: "logs/archive"
+  max_file_size_mb: 500
+  rotation_trigger: "SIZE_LIMIT"
+  archive_format: "ZIP"
+  confidence_thresholds:
+    high_min: 0.8
+    medium_min: 0.5
 security:
   secret_key_path: ./.env
   password_hash_file: data/.password_hash

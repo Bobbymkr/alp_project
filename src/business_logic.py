@@ -5,9 +5,10 @@ Description: Core business operations separated from CLI interface
 Handles document ingestion, chat, audits, and performance tuning
 """
 
+import json
 import os
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 # Rich imports for dashboard
 try:
@@ -89,6 +90,7 @@ class ALPBusinessLogic:
         success_count = 0
         failure_count = 0
         success_hashes = []
+        ingested_docs = []  # Track all processed documents for auto-pilot
 
         for pdf_path in pdf_files:
             print(f"\n📄 Processing: {os.path.basename(pdf_path)}")
@@ -107,6 +109,18 @@ class ALPBusinessLogic:
                     try:
                         file_hash = calculate_file_hash(pdf_path)
                         success_hashes.append((file_hash, os.path.basename(pdf_path)))
+
+                        # Track successful document for auto-pilot
+                        ingested_docs.append(
+                            {
+                                "doc_name": os.path.basename(pdf_path),
+                                "file_path": pdf_path,
+                                "file_hash": file_hash,
+                                "status": "success",
+                                "chunks_created": result.chunks_created,
+                                "processing_time": result.processing_time,
+                            }
+                        )
                     except Exception as e:
                         self.logger.warning(
                             f"Could not calculate hash for {pdf_path}: {e}"
@@ -115,10 +129,47 @@ class ALPBusinessLogic:
                     print(f"[FAIL] Failed: {result.error_message}")
                     failure_count += 1
 
+                    # Track failed document for auto-pilot reporting
+                    ingested_docs.append(
+                        {
+                            "doc_name": os.path.basename(pdf_path),
+                            "file_path": pdf_path,
+                            "status": "failed",
+                            "error_message": result.error_message,
+                            "chunks_created": 0,
+                            "processing_time": result.processing_time,
+                        }
+                    )
+
             except Exception as e:
                 print(f"[FAIL] Unexpected error: {e}")
                 self.logger.error(f"Unexpected error processing {pdf_path}: {e}")
                 failure_count += 1
+
+                # Track failed document for auto-pilot reporting
+                ingested_docs.append(
+                    {
+                        "doc_name": os.path.basename(pdf_path),
+                        "file_path": pdf_path,
+                        "status": "failed",
+                        "error_message": str(e),
+                        "chunks_created": 0,
+                        "processing_time": 0.0,
+                    }
+                )
+
+        # Run Auto-Pilot verification (fail-soft - don't crash ingestion)
+        if ingested_docs:
+            try:
+                self.logger.info("[AUTO-PILOT] Triggering automatic verification...")
+                pilot_result = self.auto_pilot_ingestion(ingested_docs)
+                self.logger.info(
+                    f"[AUTO-PILOT] Verification completed - Score: {pilot_result.get('avg_score', 0):.2f}"
+                )
+            except Exception as e:
+                self.logger.warning(
+                    f"[AUTO-PILOT] Auto-pilot verification failed, but ingestion continues: {str(e)}"
+                )
 
         # Display summary
         cli_interface.display_ingestion_summary(
@@ -533,7 +584,9 @@ class ALPBusinessLogic:
         device_status = (
             "🟢 GPU"
             if device == "cuda"
-            else "🟡 CPU" if device == "cpu" else "⚪ Unknown"
+            else "🟡 CPU"
+            if device == "cpu"
+            else "⚪ Unknown"
         )
         table.add_row("Device Mode", device.upper(), device_status)
 
@@ -588,7 +641,9 @@ class ALPBusinessLogic:
             cpu_status = (
                 "🟢 LOW"
                 if cpu_usage < 50
-                else "🟡 MEDIUM" if cpu_usage < 80 else "🔴 HIGH"
+                else "🟡 MEDIUM"
+                if cpu_usage < 80
+                else "🔴 HIGH"
             )
         else:
             cpu_display = "Unknown"
@@ -602,7 +657,9 @@ class ALPBusinessLogic:
             retrieval_status = (
                 "🟢 FAST"
                 if retrieval_time < 1
-                else "🟡 OK" if retrieval_time < 2 else "🔴 SLOW"
+                else "🟡 OK"
+                if retrieval_time < 2
+                else "🔴 SLOW"
             )
         else:
             retrieval_display = "N/A"
@@ -615,7 +672,9 @@ class ALPBusinessLogic:
             gen_status = (
                 "🟢 FAST"
                 if generation_time < 5
-                else "🟡 OK" if generation_time < 20 else "🔴 SLOW"
+                else "🟡 OK"
+                if generation_time < 20
+                else "🔴 SLOW"
             )
         else:
             gen_display = "N/A"
@@ -628,12 +687,35 @@ class ALPBusinessLogic:
             total_status = (
                 "🟢 FAST"
                 if total_time < 10
-                else "🟡 OK" if total_time < 30 else "🔴 SLOW"
+                else "🟡 OK"
+                if total_time < 30
+                else "🔴 SLOW"
             )
         else:
             total_display = "N/A"
             total_status = "⚪ NO DATA"
         table.add_row("Total Latency", total_display, total_status)
+
+        # Auto-Pilot Status
+        pilot_confidence = health.get("pilot_confidence", "Not Run Yet")
+        pilot_last_run = health.get("pilot_last_run", "Never")
+        pilot_archive_count = health.get("pilot_archive_count", 0)
+
+        confidence_badges = {
+            "High Confidence": "🟢",
+            "Medium Confidence": "🟡",
+            "Low Confidence": "🟠",
+            "Not Run Yet": "⚪",
+        }
+        confidence_badge = confidence_badges.get(
+            pilot_confidence.split(" ")[0] + " Confidence", "⚪"
+        )
+
+        table.add_row(
+            "Auto Pilot",
+            f"{pilot_confidence} | Last: {pilot_last_run}",
+            f"{confidence_badge} Archives: {pilot_archive_count}",
+        )
 
         # Overall Status
         overall_status = health.get("status", "Unknown")
@@ -697,3 +779,215 @@ class ALPBusinessLogic:
             border_style="yellow",
             padding=(1, 2),
         )
+
+    def auto_pilot_ingestion(
+        self, ingested_docs: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        The Auto-Pilot. It verifies understanding of new data immediately after ingestion.
+
+        This function runs automatically after document ingestion to audit the system's
+        grasp of newly added knowledge. It handles partial successes, tracks failures,
+        and provides comprehensive reporting.
+
+        Args:
+            ingested_docs: List of documents that were processed during ingestion.
+                          Each dict should contain 'doc_name', 'status', and other metadata.
+
+        Returns:
+            Dictionary with audit results and metrics for dashboard display.
+        """
+        from src import audit
+        from src import audit as audit_module
+
+        logger = self.logger
+        audit_module.write_log(
+            "Starting verification of newly ingested documents", "info"
+        )
+        logger.info("[AUTO-PILOT] Starting verification of newly ingested documents...")
+
+        # Separate successes and failures
+        successful_docs = []
+        failed_docs = []
+
+        for doc in ingested_docs:
+            if doc.get("status") == "success":
+                successful_docs.append(doc)
+            else:
+                failed_docs.append(doc)
+
+        total_audited = len(ingested_docs)
+        total_passed = len(successful_docs)
+        total_failed = len(failed_docs)
+
+        processing_msg = f"Processing {total_audited} documents: {total_passed} successful, {total_failed} failed"
+        audit_module.write_log(processing_msg, "info")
+        logger.info(f"[AUTO-PILOT] {processing_msg}")
+
+        # Audit successful documents only
+        successful_scores = []
+
+        for doc in successful_docs:
+            try:
+                doc_name = doc.get("doc_name", "unknown")
+                audit_module.write_log(f"Auditing document: {doc_name}", "debug")
+                logger.debug(f"[AUTO-PILOT] Auditing document: {doc_name}")
+
+                # Run audit using existing audit.verify_document function
+                # We need to get file_hash from the document metadata
+                file_hash = doc.get("file_hash")
+                if not file_hash:
+                    audit_module.write_log(
+                        f"No file_hash found for {doc_name}, skipping audit", "debug"
+                    )
+                    logger.warning(
+                        f"[AUTO-PILOT] No file_hash found for {doc_name}, skipping audit"
+                    )
+                    continue
+
+                audit_result = audit.verify_document(
+                    file_hash, self.config, logger, focus_role="beginner"
+                )
+
+                if audit_result and audit_result.get("score", 0) > 0:
+                    score = audit_result.get("score", 0)
+                    successful_scores.append(score)
+                    audit_module.write_log(f"Score: {score}/3 for {doc_name}", "audit")
+                    logger.info(f"[AUTO-PILOT] PASS: {doc_name} (Score: {score}/3)")
+                else:
+                    audit_module.write_log(f"Audit failed for {doc_name}", "debug")
+                    logger.warning(f"[AUTO-PILOT] Audit failed for {doc_name}")
+
+            except Exception as e:
+                audit_module.write_log(
+                    f"Error auditing {doc.get('doc_name', 'unknown')}: {str(e)}",
+                    "debug",
+                )
+                logger.warning(
+                    f"[AUTO-PILOT] Error auditing {doc.get('doc_name', 'unknown')}: {str(e)}"
+                )
+                continue
+
+        # Calculate average score (prevent zero division)
+        avg_score = (
+            sum(successful_scores) / len(successful_scores)
+            if successful_scores
+            else 0.0
+        )
+
+        # Write status file for dashboard
+        status_data = {
+            "timestamp": datetime.now().isoformat(),
+            "total_audited": total_audited,
+            "total_passed": total_passed,
+            "total_failed": total_failed,
+            "avg_score": avg_score,
+        }
+
+        try:
+            status_file = "logs/auto_pilot_status.json"
+            with open(status_file, "w", encoding="utf-8") as f:
+                json.dump(status_data, f, indent=2)
+            audit_module.write_log(
+                f"Status updated: {len(successful_scores)} audits, avg_score: {avg_score:.2f}",
+                "info",
+            )
+            logger.debug(f"[AUTO-PILOT] Status written to {status_file}")
+        except Exception as e:
+            audit_module.write_log(f"Failed to write status file: {str(e)}", "debug")
+            logger.warning(f"[AUTO-PILOT] Failed to write status file: {str(e)}")
+
+        # Log final summary
+        if successful_scores:
+            summary_msg = f"Verification complete: {len(successful_scores)}/{total_passed} documents audited, avg_score: {avg_score:.2f}"
+            audit_module.write_log(summary_msg, "info")
+            logger.info(f"[AUTO-PILOT] {summary_msg}")
+        else:
+            audit_module.write_log("No successful audits completed", "info")
+            logger.info("[AUTO-PILOT] No successful audits completed")
+
+        if failed_docs:
+            failed_names = [doc.get("doc_name", "unknown") for doc in failed_docs]
+            failed_msg = f"Failed documents: {', '.join(failed_names)}"
+            audit_module.write_log(failed_msg, "info")
+            logger.info(f"[AUTO-PILOT] {failed_msg}")
+
+        return status_data
+
+    def manual_auto_pilot_test(self, cli_interface) -> bool:
+        """
+        Manually trigger auto-pilot verification on recently ingested documents.
+
+        This allows testing the auto-pilot system without running full ingestion.
+        It will audit the most recently processed documents.
+
+        Args:
+            cli_interface: CLI interface for user interaction
+
+        Returns:
+            True if test completed, False otherwise
+        """
+        cli_interface.display_info("Manual Auto-Pilot Test")
+        cli_interface.display_info(
+            "This will run verification on recently ingested documents."
+        )
+        print()
+
+        try:
+            # Get recently ingested documents from history
+            from src.utils import load_ingestion_history
+
+            history = load_ingestion_history()
+
+            if not history.get("processed_files"):
+                cli_interface.display_error(
+                    "No ingestion history found. Run ingestion first."
+                )
+                cli_interface.prompt_continue()
+                return False
+
+            # Get the most recent successful ingestions
+            recent_successes = []
+            for record in history["processed_files"]:
+                if record.get("status") == "success":
+                    recent_successes.append(
+                        {
+                            "doc_name": record.get("file_name", "unknown"),
+                            "file_path": record.get("file_path", ""),
+                            "file_hash": record.get("file_hash", ""),
+                            "status": "success",
+                        }
+                    )
+
+            if not recent_successes:
+                cli_interface.display_error(
+                    "No successful ingestions found in history."
+                )
+                cli_interface.prompt_continue()
+                return False
+
+            # Take the most recent ones (limit to reasonable number)
+            test_docs = recent_successes[-10:]  # Last 10 successful ingestions
+
+            cli_interface.display_info(
+                f"Found {len(test_docs)} recently ingested documents to test."
+            )
+            print()
+
+            # Run auto-pilot on these documents
+            result = self.auto_pilot_ingestion(test_docs)
+
+            # Display results
+            cli_interface.display_success("Manual auto-pilot test completed!")
+            print(
+                f"Audited: {result.get('total_passed', 0)}/{result.get('total_audited', 0)} documents"
+            )
+            print(f"Average Score: {result.get('avg_score', 0):.2f}/3")
+            print()
+
+        except Exception as e:
+            cli_interface.display_error(f"Manual auto-pilot test failed: {str(e)}")
+            self.logger.error(f"Manual auto-pilot test error: {str(e)}")
+
+        cli_interface.prompt_continue()
+        return True

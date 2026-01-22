@@ -11,6 +11,7 @@ Week 10 Enhancements:
 - Vulnerability detection (Chunk Overflow, Truncation, etc.)
 """
 
+import json
 import logging
 import os
 import time
@@ -116,7 +117,10 @@ class AnalyticsEngine:
             if PSUTIL_AVAILABLE:
                 health_data.update(self._get_system_stats())
 
-            # 4. Overall Status
+            # 4. Auto-Pilot Status
+            health_data.update(self._get_auto_pilot_status())
+
+            # 5. Overall Status
             health_data["status"] = self._calculate_overall_status(health_data)
 
         except Exception as e:
@@ -235,6 +239,75 @@ class AnalyticsEngine:
 
         except Exception:
             return "Unknown"
+
+    def _get_auto_pilot_status(self) -> Dict[str, Any]:
+        """
+        Get auto-pilot status from the status file.
+
+        Returns:
+            Dictionary with auto-pilot metrics for dashboard display
+        """
+        status_data = {
+            "auto_pilot_enabled": "Enabled",
+            "pilot_last_run": "Never",
+            "pilot_confidence": "Not Run Yet",
+            "pilot_score": "N/A",
+            "pilot_archive_count": 0,
+        }
+
+        try:
+            # Read auto-pilot status file
+            status_file = "logs/auto_pilot_status.json"
+            if os.path.exists(status_file):
+                with open(status_file, "r", encoding="utf-8") as f:
+                    pilot_data = json.load(f)
+
+                # Extract metrics
+                timestamp = pilot_data.get("timestamp", "")
+                if timestamp:
+                    # Format timestamp for display
+                    try:
+                        dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                        status_data["pilot_last_run"] = dt.strftime("%Y-%m-%d %H:%M")
+                    except Exception:
+                        status_data["pilot_last_run"] = timestamp[:19]  # Fallback
+
+                avg_score = pilot_data.get("avg_score", 0)
+                status_data["pilot_score"] = f"{avg_score:.2f}/3"
+
+                # Determine confidence level using configurable thresholds
+                logs_config = self.config.get("logs", {})
+                confidence_thresholds = logs_config.get("confidence_thresholds", {})
+                high_min = confidence_thresholds.get("high_min", 0.8)
+                medium_min = confidence_thresholds.get("medium_min", 0.5)
+
+                if avg_score >= high_min:
+                    status_data["pilot_confidence"] = (
+                        f"High Confidence ({status_data['pilot_score']})"
+                    )
+                elif avg_score >= medium_min:
+                    status_data["pilot_confidence"] = (
+                        f"Medium Confidence ({status_data['pilot_score']})"
+                    )
+                else:
+                    status_data["pilot_confidence"] = (
+                        f"Low Confidence ({status_data['pilot_score']})"
+                    )
+
+            # Count archive files
+            from src.utils import get_archive_count
+
+            archive_folder = self.config.get("logs", {}).get(
+                "archive_folder", "logs/archive"
+            )
+            status_data["pilot_archive_count"] = get_archive_count(archive_folder)
+            status_data["pilot_archive_count"] = get_archive_count(archive_folder)
+
+        except Exception as e:
+            self.logger.warning(f"Error reading auto-pilot status: {str(e)}")
+            status_data["auto_pilot_enabled"] = "Error Reading Status"
+
+        return status_data
 
     def run_latency_test(
         self, test_query: str = "What is this document about?"
