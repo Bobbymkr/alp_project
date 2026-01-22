@@ -12,14 +12,14 @@ This script acts like a "Race Mechanic" - it tunes knobs and screws to make
 your system run at peak performance on CPU.
 """
 
-import os
-import sys
-import time
-import yaml
 import argparse
 import logging
+import os
+import sys
 from datetime import datetime
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any, Dict, List, Tuple
+
+import yaml
 
 # Add project root to path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -79,7 +79,7 @@ class TuningEngine:
                 self.logger.error(f"Config file not found: {config_full_path}")
                 return False
 
-            with open(config_full_path, "r", encoding="utf-8") as f:
+            with open(config_full_path, encoding="utf-8") as f:
                 self.config = yaml.safe_load(f)
 
             self.logger.info("Configuration loaded successfully")
@@ -359,7 +359,7 @@ class TuningEngine:
         print("ALP PERFORMANCE TUNING SUITE")
         print("Week 10: THE TUNER - Finding the Sweet Spot")
         print("=" * 70)
-        print(f"Device: CPU (Laptop Baseline)")
+        print("Device: CPU (Laptop Baseline)")
         print(f"Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("=" * 70)
 

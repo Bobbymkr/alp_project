@@ -7,8 +7,8 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 
 import logging
 import os
-from typing import Dict, Any, Optional, List, Tuple
 import time
+from typing import Any, Dict, List, Optional
 
 # ChromaDB for vector retrieval
 try:
@@ -22,9 +22,10 @@ except ImportError:
 
 # Transformers for LLM
 try:
-    from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
-    import torch
     import asyncio
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
 
     TRANSFORMERS_AVAILABLE = True
 except ImportError:
@@ -32,7 +33,7 @@ except ImportError:
     logging.warning("Transformers not available. Chat functionality will not work.")
 
 # Import utilities
-from src.utils import load_config, get_device_and_model
+from src.utils import get_device_and_model, load_config
 
 
 class ChatEngine:
@@ -225,7 +226,7 @@ class ChatEngine:
             self.device, self.model_name = get_device_and_model()
 
             print(f"\n[INFO] Loading LLM model: {self.model_name}")
-            print(f"   This may take a few minutes on first run...")
+            print("   This may take a few minutes on first run...")
 
             # Load tokenizer
             self.tokenizer = AutoTokenizer.from_pretrained(
@@ -236,7 +237,7 @@ class ChatEngine:
             if self.tokenizer.pad_token is None:
                 self.tokenizer.pad_token = self.tokenizer.eos_token
 
-            print(f"[PASS] Tokenizer loaded")
+            print("[PASS] Tokenizer loaded")
 
             # Load model
             model = AutoModelForCausalLM.from_pretrained(
@@ -267,7 +268,7 @@ class ChatEngine:
             )
 
             self.logger.info(f"LLM initialized: {self.model_name} on {self.device}")
-            print(f"[PASS] LLM ready for questions\n")
+            print("[PASS] LLM ready for questions\n")
 
             return True
 

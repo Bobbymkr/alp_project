@@ -17,12 +17,12 @@ from contextlib import asynccontextmanager
 from logging import Logger
 from typing import Any, Callable, Dict, List, Optional
 
+import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
-import uvicorn
 
 # Add project root to path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -62,6 +62,7 @@ async def lifespan(app: FastAPI):
     print("Shutting down ALP Web API...")
     if app_state.logger:
         app_state.logger.info("Shutting down ALP Web API...")
+
 
 # Initialize FastAPI app with comprehensive OpenAPI documentation
 app = FastAPI(
@@ -281,11 +282,12 @@ def initialize_system() -> bool:
     except Exception as e:
         print(f"Failed to initialize system: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
 
-def get_chat_engine():
+def get_chat_engine() -> Optional[Any]:
     """
     Get or create chat engine instance.
 
@@ -381,7 +383,7 @@ async def health_check():
     response_model=StatusResponse,
     summary="System Status",
     description="Returns comprehensive system status including model information, "
-                "device configuration, and document count. Requires API key authentication.",
+    "device configuration, and document count. Requires API key authentication.",
     tags=["System"],
     responses={
         200: {
@@ -441,7 +443,9 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Error getting status: {e}")
-        raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Error getting status: {str(e)}"
+        ) from e
 
 
 @app.post(
@@ -449,7 +453,7 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     response_model=ChatResponse,
     summary="Ask Question",
     description="Ask a question using RAG (Retrieval-Augmented Generation) pipeline. "
-                "The system retrieves relevant document chunks and generates an answer with source citations.",
+    "The system retrieves relevant document chunks and generates an answer with source citations.",
     tags=["Chat"],
     responses={
         200: {
@@ -458,26 +462,28 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                 "application/json": {
                     "example": {
                         "question": "What are the main benefits of machine learning?",
-                        "answer": ("Machine learning offers several key benefits including automation of "
-                                   "repetitive tasks, pattern recognition in large datasets, predictive "
-                                   "capabilities, and continuous improvement through experience."),
+                        "answer": (
+                            "Machine learning offers several key benefits including automation of "
+                            "repetitive tasks, pattern recognition in large datasets, predictive "
+                            "capabilities, and continuous improvement through experience."
+                        ),
                         "sources": [
                             {"document": "ml_basics.pdf", "page": 15, "relevance": 0.92}
                         ],
                         "metadata": {
                             "chunks_found": 3,
                             "processing_time": 1.2,
-                            "model_used": "microsoft/DialoGPT-medium"
-                        }
+                            "model_used": "microsoft/DialoGPT-medium",
+                        },
                     }
                 }
-            }
+            },
         },
         401: {"description": "Invalid or missing API key"},
         503: {"description": "Chat module not available"},
-        500: {"description": "Processing error"}
+        500: {"description": "Processing error"},
     },
-    dependencies=[Depends(get_api_key)]
+    dependencies=[Depends(get_api_key)],
 )
 async def chat_endpoint(
     request: ChatRequest, api_key: APIKeyModel = Depends(get_api_key)
@@ -517,7 +523,7 @@ async def chat_endpoint(
             return ChatResponse(
                 question=request.query,
                 answer="I don't have enough information in my knowledge base to answer this question. "
-                       "Please try a different question or add more documents.",
+                "Please try a different question or add more documents.",
                 sources=None,
                 metadata={"chunks_found": 0},
             )
@@ -550,19 +556,25 @@ async def chat_endpoint(
             sources=sources,  # type: ignore
             metadata={
                 "chunks_used": len(chunks),
-                "retrieval_time": engine.last_retrieval_time  # type: ignore
-                if hasattr(engine, "last_retrieval_time")
-                else None,
-                "generation_time": engine.last_generation_time  # type: ignore
-                if hasattr(engine, "last_generation_time")
-                else None,
+                "retrieval_time": (
+                    engine.last_retrieval_time  # type: ignore
+                    if hasattr(engine, "last_retrieval_time")
+                    else None
+                ),
+                "generation_time": (
+                    engine.last_generation_time  # type: ignore
+                    if hasattr(engine, "last_generation_time")
+                    else None
+                ),
             },
         )
 
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Error processing chat query: {e}")
-        raise HTTPException(status_code=500, detail=f"Error processing query: {str(e)}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Error processing query: {str(e)}"
+        ) from e
 
 
 class IngestRequest(BaseModel):
@@ -587,7 +599,7 @@ class IngestResponse(BaseModel):
     response_model=IngestResponse,
     summary="Ingest Documents",
     description="Process and ingest PDF documents into the vector database. "
-                "Supports PDF text extraction, chunking, and embedding generation.",
+    "Supports PDF text extraction, chunking, and embedding generation.",
     tags=["Documents"],
     responses={
         200: {
@@ -599,15 +611,15 @@ class IngestResponse(BaseModel):
                         "files_processed": 3,
                         "chunks_created": 125,
                         "errors": [],
-                        "processing_time": 45.2
+                        "processing_time": 45.2,
                     }
                 }
-            }
+            },
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Ingestion failed"}
+        500: {"description": "Ingestion failed"},
     },
-    dependencies=[Depends(get_api_key)]
+    dependencies=[Depends(get_api_key)],
 )
 async def ingest_endpoint(
     request: Optional[IngestRequest] = None, api_key: APIKeyModel = Depends(get_api_key)
@@ -648,6 +660,7 @@ async def ingest_endpoint(
 
     try:
         import time
+
         from src.ingest import IngestionOrchestrator
 
         # Initialize ingestion orchestrator
@@ -669,17 +682,25 @@ async def ingest_endpoint(
             )
 
         return IngestResponse(
-            status="completed" if result.failure_count == 0 else "completed_with_errors",
+            status=(
+                "completed" if result.failure_count == 0 else "completed_with_errors"
+            ),
             files_processed=result.total_files,
             chunks_created=result.total_chunks,
-            errors=[f"{result.failure_count} files failed"] if result.failure_count > 0 else [],
+            errors=(
+                [f"{result.failure_count} files failed"]
+                if result.failure_count > 0
+                else []
+            ),
             processing_time=processing_time,
         )
 
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"API ingestion failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Ingestion failed: {str(e)}"
+        ) from e
 
 
 @app.get("/config")
@@ -722,7 +743,7 @@ class DocumentsResponse(BaseModel):
     response_model=DocumentsResponse,
     summary="List Documents",
     description="Retrieve a list of all ingested documents with metadata including "
-                "file names, page counts, and processing dates.",
+    "file names, page counts, and processing dates.",
     tags=["Documents"],
     responses={
         200: {
@@ -735,18 +756,18 @@ class DocumentsResponse(BaseModel):
                                 "filename": "ml_basics.pdf",
                                 "page_count": 25,
                                 "chunk_count": 125,
-                                "processed_date": "2024-01-15T10:30:00Z"
+                                "processed_date": "2024-01-15T10:30:00Z",
                             }
                         ],
-                        "total_count": 1
+                        "total_count": 1,
                     }
                 }
-            }
+            },
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Error retrieving documents"}
+        500: {"description": "Error retrieving documents"},
     },
-    dependencies=[Depends(get_api_key)]
+    dependencies=[Depends(get_api_key)],
 )
 async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
@@ -794,7 +815,7 @@ class MetricsResponse(BaseModel):
     response_model=MetricsResponse,
     summary="System Metrics",
     description="Retrieve comprehensive system performance metrics including health status, "
-                "performance indicators, and database statistics.",
+    "performance indicators, and database statistics.",
     tags=["Monitoring"],
     responses={
         200: {
@@ -806,26 +827,26 @@ class MetricsResponse(BaseModel):
                             "status": "healthy",
                             "uptime": "2 days, 14 hours",
                             "memory_usage": "45%",
-                            "cpu_usage": "12%"
+                            "cpu_usage": "12%",
                         },
                         "performance_metrics": {
                             "avg_response_time": 1.2,
                             "requests_per_minute": 15,
-                            "error_rate": 0.01
+                            "error_rate": 0.01,
                         },
                         "database_stats": {
                             "total_documents": 25,
                             "total_chunks": 1250,
-                            "storage_size": "45MB"
-                        }
+                            "storage_size": "45MB",
+                        },
                     }
                 }
-            }
+            },
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Error retrieving metrics"}
+        500: {"description": "Error retrieving metrics"},
     },
-    dependencies=[Depends(get_api_key)]
+    dependencies=[Depends(get_api_key)],
 )
 async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
@@ -877,7 +898,9 @@ async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Error getting metrics: {e}")
-        raise HTTPException(status_code=500, detail=f"Error getting metrics: {str(e)}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Error getting metrics: {str(e)}"
+        ) from e
 
 
 class BackupResponse(BaseModel):
@@ -904,15 +927,15 @@ class BackupResponse(BaseModel):
                         "backup_file": "alp_backup_20240115_143022.enc",
                         "size_mb": 125.5,
                         "encrypted": True,
-                        "timestamp": "2024-01-15T14:30:22Z"
+                        "timestamp": "2024-01-15T14:30:22Z",
                     }
                 }
-            }
+            },
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Backup creation failed"}
+        500: {"description": "Backup creation failed"},
     },
-    dependencies=[Depends(get_api_key)]
+    dependencies=[Depends(get_api_key)],
 )
 async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """

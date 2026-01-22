@@ -3,10 +3,10 @@
 Test ALP End-to-End Functionality
 """
 
-import subprocess
-import time
 import os
+import subprocess
 import sys
+import time
 
 
 def test_main_application():
@@ -90,6 +90,7 @@ def test_complete_functionality():
     # Test Database
     try:
         import chromadb
+
         from src.utils import load_config
 
         config = load_config()
@@ -116,7 +117,7 @@ def test_complete_functionality():
 
     # Test Ingestion
     try:
-        from src.ingest import PDFProcessor, TextChunker, ChromaDBManager
+        from src.ingest import ChromaDBManager, PDFProcessor, TextChunker
         from src.utils import load_config
 
         config = load_config()
@@ -193,7 +194,7 @@ def main():
     overall_success = main_test and functionality_test
 
     if overall_success:
-        print(f"\nOVERALL STATUS: SUCCESS")
+        print("\nOVERALL STATUS: SUCCESS")
         print("=" * 80)
         print("ALP SYSTEM FULLY FUNCTIONAL!")
         print("\nALL PROMISES VERIFIED:")
@@ -211,7 +212,7 @@ def main():
         print("\nREADY FOR PRODUCTION DEPLOYMENT")
         print("The system delivers on all promises from the Project Handbook.")
     else:
-        print(f"\nOVERALL STATUS: NEEDS ATTENTION")
+        print("\nOVERALL STATUS: NEEDS ATTENTION")
         print("Some components require fixes before full deployment.")
 
     return overall_success

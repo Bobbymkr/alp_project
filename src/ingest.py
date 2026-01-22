@@ -8,8 +8,8 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 import logging
 import os
 import time
-from typing import Dict, Any, Optional, List, Tuple
 from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
 
 # PyMuPDF for PDF processing
 try:
@@ -43,7 +43,7 @@ try:
             raise ImportError("LangChain Document not available")
 
     LANGCHAIN_AVAILABLE = True
-except (ImportError, ValueError) as e:
+except (ImportError, ValueError):
     LANGCHAIN_AVAILABLE = False
 
     # Don't log warning at import time (may be due to dependency issues)
@@ -76,7 +76,7 @@ except ImportError:
     logging.warning("tqdm not available. Progress bars will not be shown.")
 
     # Create a minimal tqdm replacement
-    def tqdm(iterable=None, **kwargs):
+    def tqdm(iterable=None, **kwargs) -> Any:
         return iterable if iterable else range(0)
 
 
@@ -92,16 +92,13 @@ except ImportError:
 
 # Import existing utilities (following plan V2)
 from src.utils import (
-    validate_pdf_file,
-    log_failed_file,
-    sanitize_filename,
-    get_file_size_mb,
-    count_files_in_directory,
+    add_processing_record,
     calculate_file_hash,
     format_timestamp,
-    load_processing_history,
-    save_processing_history,
-    add_processing_record,
+    get_file_size_mb,
+    log_failed_file,
+    sanitize_filename,
+    validate_pdf_file,
 )
 
 # Audit module for consistency checking (Week 5)
@@ -1491,7 +1488,6 @@ class IngestionOrchestrator:
             IngestionReport with processing results
         """
         import time
-        from datetime import datetime
 
         start_time = time.time()
 

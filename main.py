@@ -5,10 +5,10 @@ Description: Clean, maintainable main entry point with separated concerns
 Follows PROJECT RULES: Security First, User Authentication, Clean Code
 """
 
-import sys
-import os
 import logging
-from typing import Optional, Dict, Any
+import os
+import sys
+from typing import Any, Dict, Optional
 
 # Add src directory to path
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -16,16 +16,16 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 # Import separated modules
+from src.business_logic import ALPBusinessLogic
+from src.cli import ALPCLI
+from src.performance_tuner import ALPPerformanceTuner
+from src.security import SecurityManager
 from src.utils import (
+    display_banner,
+    ensure_directories_exist,
     load_config,
     setup_logging_advanced,
-    ensure_directories_exist,
-    display_banner,
 )
-from src.security import SecurityManager
-from src.cli import ALPCLI
-from src.business_logic import ALPBusinessLogic
-from src.performance_tuner import ALPPerformanceTuner
 
 
 class ALPApplication:
@@ -221,7 +221,7 @@ class ALPApplication:
             return 1
 
 
-def main():
+def main() -> int:
     """Main entry point for the application."""
     app = ALPApplication()
     return app.run()

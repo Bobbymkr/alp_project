@@ -9,21 +9,19 @@ import os
 import sys
 import tempfile
 import unittest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 # Add src to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from src.security import (
-    hash_password,
-    verify_password,
+    SecurityManager,
+    decrypt_data,
     derive_key,
     encrypt_data,
-    decrypt_data,
-    SecurityManager,
+    hash_password,
+    verify_password,
 )
-from src.utils import validate_pdf_file, _substitute_env_vars
+from src.utils import _substitute_env_vars, validate_pdf_file
 
 
 class TestPasswordSecurity(unittest.TestCase):

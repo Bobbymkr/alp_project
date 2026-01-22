@@ -11,13 +11,13 @@ Week 10 Enhancements:
 - Vulnerability detection (Chunk Overflow, Truncation, etc.)
 """
 
+import logging
 import os
 import time
-import yaml
-import logging
 from datetime import datetime
-from typing import Dict, Any, Optional, Tuple, List
-from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import yaml
 
 try:
     import chromadb
@@ -69,7 +69,7 @@ class AnalyticsEngine:
                 self.logger.error(f"Config file not found: {self.config_path}")
                 return False
 
-            with open(self.config_path, "r", encoding="utf-8") as f:
+            with open(self.config_path, encoding="utf-8") as f:
                 self.config = yaml.safe_load(f)
 
             self.logger.debug("Configuration loaded successfully")
@@ -241,7 +241,7 @@ class AnalyticsEngine:
     ) -> Dict[str, float]:
         """
         Run performance tests for retrieval and generation latency.
-        
+
         Week 10 Enhancement: Precise timing with separate retrieval and generation measurements.
 
         Args:
@@ -273,32 +273,31 @@ class AnalyticsEngine:
 
             # PRECISE TIMING: Measure retrieval separately
             total_start = time.time()
-            
+
             # Step 1: Retrieval timing
             retrieval_start = time.time()
             chunks = chat_engine.retrieve_context(test_query)
             retrieval_end = time.time()
             latency_data["retrieval_time"] = retrieval_end - retrieval_start
             latency_data["chunks_retrieved"] = len(chunks) if chunks else 0
-            
+
             # Step 2: Context formatting (minimal time, included in generation)
             context = chat_engine.format_context(chunks) if chunks else ""
             prompt = chat_engine.build_prompt(test_query, context)
-            
+
             # Step 3: Generation timing
             generation_start = time.time()
             answer = chat_engine.generate_answer(prompt)
             generation_end = time.time()
             latency_data["generation_time"] = generation_end - generation_start
-            
+
             total_end = time.time()
             latency_data["total_time"] = total_end - total_start
-            
+
             # Answer quality metrics
             latency_data["answer_length"] = len(answer) if answer else 0
             latency_data["is_complete"] = (
-                answer and len(answer.strip()) > 0 and 
-                answer.strip()[-1] in ".!?\"'"
+                answer and len(answer.strip()) > 0 and answer.strip()[-1] in ".!?\"'"
             )
 
             self.logger.info(
@@ -311,18 +310,18 @@ class AnalyticsEngine:
             self.logger.error(f"Error during latency test: {e}")
 
         return latency_data
-    
+
     def run_precise_latency_test(
         self, test_query: str = "What is this document about?"
     ) -> Dict[str, Any]:
         """
         Run a comprehensive latency test with detailed breakdown.
-        
+
         Week 10: THE TUNER - Precise instrumentation for optimization.
-        
+
         Args:
             test_query: Test query for performance measurement
-            
+
         Returns:
             Dictionary with detailed latency breakdown and quality metrics
         """
@@ -355,63 +354,73 @@ class AnalyticsEngine:
             "vulnerabilities": [],
             "success": False,
         }
-        
+
         if not self.config:
             result["error"] = "Configuration not loaded"
             return result
-        
+
         try:
             from src.chat import create_chat_engine
-            
+
             # Record config settings
-            result["config"]["chunk_size"] = self.config.get("text_processing", {}).get("chunk_size", 500)
-            result["config"]["max_tokens"] = self.config.get("model", {}).get("llm_max_tokens", 512)
-            result["config"]["device"] = self.config.get("model", {}).get("embedding_device", "cpu")
-            
+            result["config"]["chunk_size"] = self.config.get("text_processing", {}).get(
+                "chunk_size", 500
+            )
+            result["config"]["max_tokens"] = self.config.get("model", {}).get(
+                "llm_max_tokens", 512
+            )
+            result["config"]["device"] = self.config.get("model", {}).get(
+                "embedding_device", "cpu"
+            )
+
             # Create chat engine
             chat_engine = create_chat_engine(self.config, self.logger)
             if not chat_engine:
                 result["error"] = "Failed to create chat engine"
                 return result
-            
+
             total_start = time.time()
-            
+
             # Step 1: Retrieval
             t1 = time.time()
             chunks = chat_engine.retrieve_context(test_query)
             t2 = time.time()
             result["timings"]["retrieval_time"] = t2 - t1
             result["metrics"]["chunks_retrieved"] = len(chunks) if chunks else 0
-            
+
             # Step 2: Context formatting
             t3 = time.time()
             context = chat_engine.format_context(chunks) if chunks else ""
             t4 = time.time()
             result["timings"]["context_format_time"] = t4 - t3
             result["metrics"]["context_length"] = len(context)
-            
+
             # Step 3: Prompt building
             t5 = time.time()
             prompt = chat_engine.build_prompt(test_query, context)
             t6 = time.time()
             result["timings"]["prompt_build_time"] = t6 - t5
             result["metrics"]["prompt_length"] = len(prompt)
-            
+
             # Step 4: Generation
             t7 = time.time()
             answer = chat_engine.generate_answer(prompt)
             t8 = time.time()
             result["timings"]["generation_time"] = t8 - t7
             result["metrics"]["answer_length"] = len(answer) if answer else 0
-            
+
             total_end = time.time()
             result["timings"]["total_time"] = total_end - total_start
-            
+
             # Quality assessment
             if answer and len(answer.strip()) > 0:
-                result["quality"]["ends_with_punctuation"] = answer.strip()[-1] in ".!?\"'"
-                result["quality"]["is_complete"] = result["quality"]["ends_with_punctuation"]
-                
+                result["quality"]["ends_with_punctuation"] = (
+                    answer.strip()[-1] in ".!?\"'"
+                )
+                result["quality"]["is_complete"] = result["quality"][
+                    "ends_with_punctuation"
+                ]
+
                 # Rate quality
                 answer_len = len(answer.strip())
                 if answer_len < 50:
@@ -422,41 +431,41 @@ class AnalyticsEngine:
                     result["quality"]["rating"] = "Good"
                 else:
                     result["quality"]["rating"] = "Excellent"
-                
+
                 # Downgrade if truncated
                 if not result["quality"]["is_complete"]:
                     if result["quality"]["rating"] in ["Good", "Excellent"]:
                         result["quality"]["rating"] = "OK"
-            
+
             # Vulnerability detection
             result["vulnerabilities"] = self._detect_vulnerabilities(result)
-            
+
             result["success"] = True
-            
+
         except Exception as e:
             result["error"] = str(e)
             self.logger.error(f"Error in precise latency test: {e}")
-        
+
         return result
-    
+
     def _detect_vulnerabilities(self, test_result: Dict[str, Any]) -> List[str]:
         """
         Detect performance vulnerabilities based on test results.
-        
+
         Week 10: Vulnerability Checklist implementation.
-        
+
         Args:
             test_result: Results from latency test
-            
+
         Returns:
             List of detected vulnerability warnings
         """
         vulnerabilities = []
-        
+
         timings = test_result.get("timings", {})
         quality = test_result.get("quality", {})
         config = test_result.get("config", {})
-        
+
         # VULNERABILITY 1: Chunk Overflow
         retrieval_time = timings.get("retrieval_time", 0)
         if retrieval_time > 5.0:
@@ -464,14 +473,14 @@ class AnalyticsEngine:
                 f"CHUNK_OVERFLOW: Retrieval took {retrieval_time:.1f}s (>5s). "
                 f"Consider reducing chunk_size from {config.get('chunk_size', 'unknown')}"
             )
-        
+
         # VULNERABILITY 2: Truncation Error
         if not quality.get("ends_with_punctuation", True):
             vulnerabilities.append(
                 f"TRUNCATION: Answer may be cut off (no ending punctuation). "
                 f"Consider increasing max_tokens from {config.get('max_tokens', 'unknown')}"
             )
-        
+
         # VULNERABILITY 3: Slow Generation
         generation_time = timings.get("generation_time", 0)
         if generation_time > 60.0:
@@ -479,7 +488,7 @@ class AnalyticsEngine:
                 f"SLOW_GENERATION: Generation took {generation_time:.1f}s (>60s on CPU). "
                 f"Consider reducing max_tokens or using GPU"
             )
-        
+
         # VULNERABILITY 4: Empty Response
         answer_length = test_result.get("metrics", {}).get("answer_length", 0)
         if answer_length < 20:
@@ -487,7 +496,7 @@ class AnalyticsEngine:
                 f"EMPTY_RESPONSE: Answer too short ({answer_length} chars). "
                 f"Check if documents are ingested and relevant"
             )
-        
+
         # VULNERABILITY 5: No Chunks Retrieved
         chunks = test_result.get("metrics", {}).get("chunks_retrieved", 0)
         if chunks == 0:
@@ -495,29 +504,31 @@ class AnalyticsEngine:
                 "NO_CONTEXT: No relevant chunks found. "
                 "Ensure documents are ingested and query is relevant"
             )
-        
+
         return vulnerabilities
-    
+
     def get_tuning_config(self) -> Dict[str, Any]:
         """
         Get current tuning-related configuration values.
-        
+
         Returns:
             Dictionary with tuning parameters
         """
         if not self.config:
             return {}
-        
+
         return {
             "chunk_size": self.config.get("text_processing", {}).get("chunk_size", 500),
-            "chunk_overlap": self.config.get("text_processing", {}).get("chunk_overlap", 50),
+            "chunk_overlap": self.config.get("text_processing", {}).get(
+                "chunk_overlap", 50
+            ),
             "max_tokens": self.config.get("model", {}).get("llm_max_tokens", 512),
             "temperature": self.config.get("model", {}).get("llm_temperature", 0.1),
             "device": self.config.get("model", {}).get("embedding_device", "cpu"),
             "retrieval_top_k": self.config.get("rag", {}).get("retrieval_top_k", 5),
             "tuning_targets": self.config.get("tuning", {}),
         }
-    
+
     def log_tuning_result(
         self,
         test_type: str,
@@ -525,11 +536,11 @@ class AnalyticsEngine:
         param_value: Any,
         latency: Dict[str, float],
         quality: str,
-        notes: str = ""
+        notes: str = "",
     ) -> bool:
         """
         Log a tuning test result to the tuning results file.
-        
+
         Args:
             test_type: Type of test (CHUNK_SIZE, MAX_TOKENS, etc.)
             param_name: Parameter being tested
@@ -537,7 +548,7 @@ class AnalyticsEngine:
             latency: Latency measurements
             quality: Quality rating
             notes: Additional notes
-            
+
         Returns:
             True if logged successfully
         """
@@ -545,9 +556,9 @@ class AnalyticsEngine:
             results_file = self.config.get("tuning", {}).get(
                 "results_file", "logs/tuning_results.txt"
             )
-            
+
             timestamp = datetime.now().isoformat()
-            
+
             with open(results_file, "a", encoding="utf-8") as f:
                 f.write(f"\n[{timestamp}] {test_type}: {param_name}={param_value}\n")
                 f.write(f"  Retrieval: {latency.get('retrieval_time', 0):.3f}s | ")
@@ -556,10 +567,12 @@ class AnalyticsEngine:
                 f.write(f"Quality: {quality}\n")
                 if notes:
                     f.write(f"  Notes: {notes}\n")
-            
-            self.logger.info(f"Tuning result logged: {test_type} {param_name}={param_value}")
+
+            self.logger.info(
+                f"Tuning result logged: {test_type} {param_name}={param_value}"
+            )
             return True
-            
+
         except Exception as e:
             self.logger.error(f"Failed to log tuning result: {e}")
             return False
@@ -676,7 +689,7 @@ def run_precise_latency_test(
 ) -> Dict[str, Any]:
     """
     Convenience function to run precise latency tests with detailed breakdown.
-    
+
     Week 10: THE TUNER - Precise instrumentation for optimization.
 
     Args:
@@ -735,4 +748,6 @@ def log_tuning_result(
         True if logged successfully
     """
     engine = AnalyticsEngine(config_path, logger)
-    return engine.log_tuning_result(test_type, param_name, param_value, latency, quality, notes)
+    return engine.log_tuning_result(
+        test_type, param_name, param_value, latency, quality, notes
+    )

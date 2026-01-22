@@ -6,9 +6,9 @@ Separated from main application for better maintainability
 """
 
 import os
-import sys
 import subprocess
-from typing import Dict, Any, Optional
+import sys
+from typing import Any, Dict
 
 # Rich imports for display
 try:
@@ -19,7 +19,7 @@ except ImportError:
     RICH_AVAILABLE = False
 
 # Import ALP modules
-from src.analytics import run_precise_latency_test, get_tuning_config, log_tuning_result
+from src.analytics import get_tuning_config, log_tuning_result, run_precise_latency_test
 from src.utils import load_config
 
 
@@ -90,7 +90,7 @@ class ALPPerformanceTuner:
 
         # Show current config
         tuning_config = get_tuning_config("config.yaml", self.logger)
-        print(f"\nCurrent Settings:")
+        print("\nCurrent Settings:")
         print(f"  • Chunk Size: {tuning_config.get('chunk_size', 'Unknown')}")
         print(f"  • Max Tokens: {tuning_config.get('max_tokens', 'Unknown')}")
         print(f"  • Device: {tuning_config.get('device', 'Unknown')}")
@@ -252,7 +252,7 @@ class ALPPerformanceTuner:
         if good_results:
             fastest = min(good_results, key=lambda x: x["time"])
             print(f"\n💡 RECOMMENDATION: Use chunk_size={fastest['chunk_size']}")
-            print(f"   (Fastest with Good/Excellent quality)")
+            print("   (Fastest with Good/Excellent quality)")
 
     def _run_max_tokens_test(self, cli_interface) -> None:
         """Run latency test for max_tokens tuning."""
@@ -350,7 +350,7 @@ class ALPPerformanceTuner:
         if complete_results:
             fastest = min(complete_results, key=lambda x: x["gen_time"])
             print(f"\n💡 RECOMMENDATION: Use max_tokens={fastest['max_tokens']}")
-            print(f"   (Fastest with complete answers)")
+            print("   (Fastest with complete answers)")
         else:
             print("\n⚠️  WARNING: No tests produced complete answers!")
             print("   Consider increasing max_tokens")
@@ -363,22 +363,22 @@ class ALPPerformanceTuner:
 
         config = get_tuning_config("config.yaml", self.logger)
 
-        print(f"\n📊 Text Processing:")
+        print("\n📊 Text Processing:")
         print(f"   • chunk_size: {config.get('chunk_size', 'Unknown')}")
         print(f"   • chunk_overlap: {config.get('chunk_overlap', 'Unknown')}")
 
-        print(f"\n📊 Model Settings:")
+        print("\n📊 Model Settings:")
         print(f"   • max_tokens: {config.get('max_tokens', 'Unknown')}")
         print(f"   • temperature: {config.get('temperature', 'Unknown')}")
         print(f"   • device: {config.get('device', 'Unknown')}")
 
-        print(f"\n📊 RAG Settings:")
+        print("\n📊 RAG Settings:")
         print(f"   • retrieval_top_k: {config.get('retrieval_top_k', 'Unknown')}")
 
         # Show tuning targets if defined
         targets = config.get("tuning_targets", {})
         if targets:
-            print(f"\n📊 Tuning Targets:")
+            print("\n📊 Tuning Targets:")
             print(
                 f"   • retrieval_target: {targets.get('retrieval_target_seconds', 'Not set')}s"
             )
@@ -403,7 +403,7 @@ class ALPPerformanceTuner:
             return
 
         try:
-            with open(results_file, "r", encoding="utf-8") as f:
+            with open(results_file, encoding="utf-8") as f:
                 content = f.read()
 
             if content.strip():

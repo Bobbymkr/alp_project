@@ -1,8 +1,9 @@
 """verify_no_env.py -- simple check that .env is empty or missing
 Returns exit 0 on pass, 2 on failure.
 """
-from pathlib import Path
+
 import sys
+from pathlib import Path
 
 
 def verify(project_root: Path) -> bool:
@@ -19,6 +20,7 @@ def verify(project_root: Path) -> bool:
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--project-root", type=str, default=".")
     args = parser.parse_args()

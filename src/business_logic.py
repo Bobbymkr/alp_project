@@ -6,34 +6,29 @@ Handles document ingestion, chat, audits, and performance tuning
 """
 
 import os
-import sys
-import subprocess
-from typing import Dict, Any, Optional, List, Tuple
 from datetime import datetime
+from typing import Any, Dict
 
 # Rich imports for dashboard
 try:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
-    from rich.text import Text
     from rich.align import Align
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
 
     RICH_AVAILABLE = True
 except ImportError:
     RICH_AVAILABLE = False
 
 # Import ALP modules
-from src.ingest import IngestionOrchestrator
-from src.chat import create_chat_engine
+from src import audit
 from src.analytics import (
     get_system_health,
     run_latency_test,
-    run_precise_latency_test,
-    get_tuning_config,
-    log_tuning_result,
 )
-from src import audit
+from src.chat import create_chat_engine
+from src.ingest import IngestionOrchestrator
 from src.utils import calculate_file_hash
 
 
@@ -103,7 +98,7 @@ class ALPBusinessLogic:
                 result = orchestrator.process_single_file(pdf_path)
 
                 if result.success:
-                    print(f"[PASS] Success!")
+                    print("[PASS] Success!")
                     print(f"  - Chunks created: {result.chunks_created}")
                     print(f"  - Processing time: {result.processing_time:.2f}s")
                     success_count += 1
@@ -538,9 +533,7 @@ class ALPBusinessLogic:
         device_status = (
             "🟢 GPU"
             if device == "cuda"
-            else "🟡 CPU"
-            if device == "cpu"
-            else "⚪ Unknown"
+            else "🟡 CPU" if device == "cpu" else "⚪ Unknown"
         )
         table.add_row("Device Mode", device.upper(), device_status)
 
@@ -595,9 +588,7 @@ class ALPBusinessLogic:
             cpu_status = (
                 "🟢 LOW"
                 if cpu_usage < 50
-                else "🟡 MEDIUM"
-                if cpu_usage < 80
-                else "🔴 HIGH"
+                else "🟡 MEDIUM" if cpu_usage < 80 else "🔴 HIGH"
             )
         else:
             cpu_display = "Unknown"
@@ -611,9 +602,7 @@ class ALPBusinessLogic:
             retrieval_status = (
                 "🟢 FAST"
                 if retrieval_time < 1
-                else "🟡 OK"
-                if retrieval_time < 2
-                else "🔴 SLOW"
+                else "🟡 OK" if retrieval_time < 2 else "🔴 SLOW"
             )
         else:
             retrieval_display = "N/A"
@@ -626,9 +615,7 @@ class ALPBusinessLogic:
             gen_status = (
                 "🟢 FAST"
                 if generation_time < 5
-                else "🟡 OK"
-                if generation_time < 20
-                else "🔴 SLOW"
+                else "🟡 OK" if generation_time < 20 else "🔴 SLOW"
             )
         else:
             gen_display = "N/A"
@@ -641,9 +628,7 @@ class ALPBusinessLogic:
             total_status = (
                 "🟢 FAST"
                 if total_time < 10
-                else "🟡 OK"
-                if total_time < 30
-                else "🔴 SLOW"
+                else "🟡 OK" if total_time < 30 else "🔴 SLOW"
             )
         else:
             total_display = "N/A"

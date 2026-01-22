@@ -47,6 +47,7 @@ def test_core_systems():
     # Test 3: Database
     try:
         import chromadb
+
         from src.utils import load_config
 
         config = load_config()
@@ -73,7 +74,7 @@ def test_core_systems():
 
     # Test 4: Ingestion Components
     try:
-        from src.ingest import PDFProcessor, TextChunker, ChromaDBManager
+        from src.ingest import ChromaDBManager, PDFProcessor, TextChunker
         from src.utils import load_config
 
         config = load_config()

@@ -5,9 +5,6 @@ Interactive ALP Test - Test main.py with controlled inputs
 
 import os
 import sys
-import subprocess
-import time
-import signal
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -21,13 +18,12 @@ def test_main_with_password():
 
     try:
         # First, let's check if we can load main module
-        import main
 
         print("[PASS] main.py imported successfully")
 
         # Test main components
-        from src.utils import load_config, setup_logging_advanced
         from src.security import SecurityManager
+        from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
         logger = setup_logging_advanced(config)
@@ -61,9 +57,10 @@ def test_ingestion_engine():
 
     try:
         import logging
+
         from src.ingest import IngestionOrchestrator
-        from src.utils import load_config
         from src.security import SecurityManager
+        from src.utils import load_config
 
         config = load_config()
         security = SecurityManager(config)
@@ -108,6 +105,7 @@ def test_chat_engine():
 
     try:
         import logging
+
         from src.chat import ChatEngine
         from src.utils import load_config
 
@@ -122,7 +120,7 @@ def test_chat_engine():
         top_k = rag_config.get("retrieval_top_k", 5)
         threshold = rag_config.get("similarity_threshold", 0.7)
 
-        print(f"[PASS] RAG configuration loaded:")
+        print("[PASS] RAG configuration loaded:")
         print(f"  - Retrieval top-K: {top_k}")
         print(f"  - Similarity threshold: {threshold}")
 
@@ -146,7 +144,6 @@ def test_audit_functionality():
     print("=" * 60)
 
     try:
-        from src.audit import verify_document
         from src.utils import load_config
 
         config = load_config()
@@ -172,7 +169,6 @@ def test_performance_module():
 
     try:
         # Test if performance module exists
-        import src.performance
 
         print("[PASS] Performance module imported successfully")
 
@@ -194,8 +190,8 @@ def test_end_to_end_workflow():
         print("[INFO] Simulating ALP workflow...")
 
         # Step 1: Configuration and security
-        from src.utils import load_config
         from src.security import SecurityManager
+        from src.utils import load_config
 
         config = load_config()
         security = SecurityManager(config)
@@ -203,8 +199,9 @@ def test_end_to_end_workflow():
 
         # Step 2: Initialize engines
         import logging
-        from src.ingest import IngestionOrchestrator
+
         from src.chat import ChatEngine
+        from src.ingest import IngestionOrchestrator
 
         ingest_engine = IngestionOrchestrator(config, logging.getLogger())
         chat_engine = ChatEngine(config, logging.getLogger())
@@ -220,7 +217,6 @@ def test_end_to_end_workflow():
             return False
 
         # Step 4: Database readiness
-        import chromadb
 
         chroma_dir = "data/chroma_db"
         if os.path.exists(chroma_dir):

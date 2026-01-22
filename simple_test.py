@@ -3,11 +3,12 @@
 Simple test to check API connectivity.
 """
 
-import subprocess
-import time
-import requests
-import sys
 import os
+import subprocess
+import sys
+import time
+
+import requests
 
 
 def test_api():
@@ -79,8 +80,8 @@ def test_api():
         except Exception as e:
             print(f"Authenticated endpoint: Error - {e}")
 
-        print(f"\nAPI should be accessible at: http://localhost:8000")
-        print(f"API documentation: http://localhost:8000/docs")
+        print("\nAPI should be accessible at: http://localhost:8000")
+        print("API documentation: http://localhost:8000/docs")
 
     except KeyboardInterrupt:
         print("\nTest interrupted by user")

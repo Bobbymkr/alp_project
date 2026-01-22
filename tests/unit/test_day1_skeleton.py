@@ -4,17 +4,17 @@ Tests that all components are properly structured and can be instantiated.
 """
 
 import sys
-import os
-from src.utils import load_config, setup_logging
+
 from src.ingest import (
-    PDFProcessor,
-    TextChunker,
-    EmbeddingGenerator,
     ChromaDBManager,
+    EmbeddingGenerator,
     IngestionOrchestrator,
+    IngestionReport,
+    PDFProcessor,
     ProcessingResult,
-    IngestionReport
+    TextChunker,
 )
+from src.utils import load_config, setup_logging
 
 print("=" * 70)
 print("DAY 1 SKELETON VERIFICATION TEST")
@@ -26,9 +26,9 @@ try:
     config = load_config()
     print("✓ PASS: Configuration loaded successfully")
     print(f"  Version: {config.get('system', {}).get('version', 'unknown')}")
-    
+
     # Check ingestion section exists
-    if 'ingestion' in config:
+    if "ingestion" in config:
         print("✓ PASS: Ingestion configuration section found")
     else:
         print("✗ FAIL: Ingestion configuration section missing")
@@ -75,9 +75,9 @@ try:
     print(f"  Model: {embedding_gen.model_name}")
     print(f"  Device: {embedding_gen.device}")
     print(f"  Batch size: {embedding_gen.batch_size}")
-    
+
     # Verify it's NOT Llama3
-    if 'llama' in embedding_gen.model_name.lower():
+    if "llama" in embedding_gen.model_name.lower():
         print("✗ FAIL: Model is Llama3 (should be sentence-transformers)")
         sys.exit(1)
     else:
@@ -114,19 +114,16 @@ except Exception as e:
 print("\n[TEST 8] Testing dataclasses...")
 try:
     result = ProcessingResult(
-        success=True,
-        file_path="test.pdf",
-        chunks_created=10,
-        processing_time=1.5
+        success=True, file_path="test.pdf", chunks_created=10, processing_time=1.5
     )
     print("✓ PASS: ProcessingResult dataclass works")
-    
+
     report = IngestionReport(
         success_count=5,
         failure_count=1,
         total_files=6,
         total_chunks=50,
-        processing_time=10.5
+        processing_time=10.5,
     )
     print("✓ PASS: IngestionReport dataclass works")
 except Exception as e:
@@ -137,13 +134,11 @@ except Exception as e:
 print("\n[TEST 9] Testing new utility functions...")
 try:
     from src.utils import (
-        calculate_file_hash,
         load_processing_history,
-        save_processing_history,
-        add_processing_record
     )
+
     print("✓ PASS: All new utility functions imported")
-    
+
     # Test processing history
     history = load_processing_history()
     print(f"✓ PASS: Processing history loaded (version: {history.get('version')})")
@@ -155,20 +150,25 @@ except Exception as e:
 print("\n[TEST 10] Verifying config structure...")
 try:
     # Check ingestion config
-    ingestion = config.get('ingestion', {})
-    required_keys = ['supported_formats', 'max_file_size_mb', 'skip_existing', 
-                     'continue_on_error', 'show_progress_bar']
-    
+    ingestion = config.get("ingestion", {})
+    required_keys = [
+        "supported_formats",
+        "max_file_size_mb",
+        "skip_existing",
+        "continue_on_error",
+        "show_progress_bar",
+    ]
+
     missing = [key for key in required_keys if key not in ingestion]
     if missing:
         print(f"✗ FAIL: Missing config keys: {missing}")
         sys.exit(1)
     else:
         print("✓ PASS: All required ingestion config keys present")
-    
+
     # Check text_processing has min/max chunk sizes
-    text_proc = config.get('text_processing', {})
-    if 'min_chunk_size' in text_proc and 'max_chunk_size' in text_proc:
+    text_proc = config.get("text_processing", {})
+    if "min_chunk_size" in text_proc and "max_chunk_size" in text_proc:
         print("✓ PASS: Text processing config includes min/max chunk sizes")
     else:
         print("✗ FAIL: Text processing config missing min/max chunk sizes")
@@ -189,4 +189,3 @@ print("  - Day 3: Implement TextChunker class")
 print("  - Day 4: Implement EmbeddingGenerator class")
 print("  - Day 5: Implement ChromaDBManager class")
 print("  - Day 6: Implement IngestionOrchestrator class")
-

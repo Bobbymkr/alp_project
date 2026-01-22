@@ -3,9 +3,9 @@
 Fixed ALP Test - Correct class names and imports
 """
 
+import logging
 import os
 import sys
-import logging
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -19,8 +19,8 @@ def test_main_application():
 
     try:
         import main
-        from src.utils import load_config, setup_logging_advanced
         from src.security import SecurityManager
+        from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
         logger = setup_logging_advanced(config)
@@ -47,8 +47,8 @@ def test_ingestion_system():
 
     try:
         from src.ingest import IngestionOrchestrator, PDFProcessor, TextChunker
-        from src.utils import load_config
         from src.security import SecurityManager
+        from src.utils import load_config
 
         config = load_config()
         security = SecurityManager(config)
@@ -152,7 +152,7 @@ def test_audit_system():
     print("=" * 60)
 
     try:
-        from src.audit import verify_document, LLMManager
+        from src.audit import LLMManager
         from src.utils import load_config
 
         config = load_config()
@@ -179,9 +179,8 @@ def test_database_system():
     print("=" * 60)
 
     try:
-        import chromadb
-        from src.utils import load_config
         from src.ingest import ChromaDBManager
+        from src.utils import load_config
 
         config = load_config()
         logger = logging.getLogger()

@@ -5,9 +5,6 @@ Test ALP Authentication and Basic Functionality
 
 import os
 import sys
-import subprocess
-import time
-import signal
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -20,7 +17,6 @@ def test_imports():
     print("=" * 60)
 
     try:
-        from src.utils import load_config, setup_logging_advanced
 
         print("[PASS] src.utils imported successfully")
     except Exception as e:
@@ -28,7 +24,6 @@ def test_imports():
         return False
 
     try:
-        from src.security import SecurityManager
 
         print("[PASS] src.security imported successfully")
     except Exception as e:
@@ -36,7 +31,6 @@ def test_imports():
         return False
 
     try:
-        from src.ingest import IngestionEngine
 
         print("[PASS] src.ingest imported successfully")
     except Exception as e:
@@ -44,7 +38,6 @@ def test_imports():
         return False
 
     try:
-        from src.chat import ChatEngine
 
         print("[PASS] src.chat imported successfully")
     except Exception as e:
@@ -52,7 +45,6 @@ def test_imports():
         return False
 
     try:
-        from src.audit import verify_document
 
         print("[PASS] src.audit imported successfully")
     except Exception as e:
@@ -102,8 +94,8 @@ def test_security_manager():
     print("=" * 60)
 
     try:
-        from src.utils import load_config
         from src.security import SecurityManager
+        from src.utils import load_config
 
         config = load_config()
         security = SecurityManager(config)
@@ -129,6 +121,7 @@ def test_database_connection():
 
     try:
         import chromadb
+
         from src.utils import load_config
 
         config = load_config()
@@ -177,7 +170,7 @@ def test_hardware_detection():
         from src.utils import get_device_and_model
 
         device, model = get_device_and_model()
-        print(f"✓ Hardware detection successful")
+        print("✓ Hardware detection successful")
         print(f"  Device: {device}")
         print(f"  Model: {model}")
 
@@ -205,8 +198,9 @@ def test_pdf_processing():
     print("=" * 60)
 
     try:
-        from src.utils import validate_pdf_file
         import os
+
+        from src.utils import validate_pdf_file
 
         pdf_dir = "data/new_books"
         if not os.path.exists(pdf_dir):

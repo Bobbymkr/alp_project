@@ -5,10 +5,8 @@ Tests the analytics dashboard with various scenarios
 """
 
 import os
-import sys
-import tempfile
 import shutil
-from pathlib import Path
+import sys
 
 # Add src directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
@@ -47,12 +45,12 @@ def test_dashboard_scenarios():
             print(f"   SUCCESS: Empty Status: {health_empty.get('status', 'Unknown')}")
             print(f"   SUCCESS: Empty Docs: {health_empty.get('document_count', 0)}")
             print(f"   SUCCESS: Empty Size: {health_empty.get('db_size_mb', 0)} MB")
-            
+
             # Restore database
             shutil.move(backup_path, db_path)
         else:
             print("   SUCCESS: Database already empty - test skipped")
-            
+
     except Exception as e:
         print(f"   ERROR: {e}")
         # Cleanup
@@ -80,7 +78,7 @@ def test_dashboard_scenarios():
 
         print("   SUCCESS: Rich table creation successful")
         print("   SUCCESS: Color rendering working")
-        
+
     except Exception as e:
         print(f"   ERROR: UI rendering error: {e}")
 
@@ -91,11 +89,11 @@ def test_dashboard_scenarios():
 
         # This will test with the actual system
         latency = run_latency_test("What is this system about?")
-        print(f"   SUCCESS: Latency test completed")
+        print("   SUCCESS: Latency test completed")
         print(f"   SUCCESS: Total time: {latency.get('total_time', 0):.2f}s")
         print(f"   SUCCESS: Retrieval time: {latency.get('retrieval_time', 0):.3f}s")
         print(f"   SUCCESS: Generation time: {latency.get('generation_time', 0):.2f}s")
-        
+
     except Exception as e:
         print(f"   ERROR: Performance test error: {e}")
 
@@ -106,10 +104,12 @@ def test_dashboard_scenarios():
 
         config = load_config()
         max_tokens = config.get("model", {}).get("llm_max_tokens", 512)
-        print(f"   SUCCESS: Configuration loaded")
+        print("   SUCCESS: Configuration loaded")
         print(f"   SUCCESS: Max tokens setting: {max_tokens}")
-        print(f"   SUCCESS: Optimization applied: {'Yes' if max_tokens == 256 else 'No'}")
-        
+        print(
+            f"   SUCCESS: Optimization applied: {'Yes' if max_tokens == 256 else 'No'}"
+        )
+
     except Exception as e:
         print(f"   ERROR: Configuration error: {e}")
 

@@ -4,8 +4,8 @@ Week 10 Feature Validation Test
 Tests GPU optimization preparation and performance tuning features
 """
 
-import sys
 import os
+import sys
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -90,7 +90,8 @@ def test_configuration_atomicity():
 
     try:
         import shutil
-        from src.utils import load_config, save_config
+
+        from src.utils import load_config
 
         # Create backup
         backup_path = "config.yaml.backup"
@@ -126,7 +127,6 @@ def test_api_enhancements():
 
     try:
         # Test API file exists and is importable
-        import sys
         import os
 
         api_path = os.path.join("api", "app.py")

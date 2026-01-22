@@ -18,19 +18,17 @@ VULNERABILITY MITIGATIONS:
 """
 
 import os
+import shutil
 import sys
 import time
-import shutil
 from datetime import datetime
-from typing import Dict, Any, Tuple
 
 # Add src to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from src.utils import load_config, setup_logging_advanced, calculate_file_hash
-from src.ingest import IngestionOrchestrator
 from src.chat import create_chat_engine
-from src.audit import LLMManager, generate_quiz, answer_quiz, verify_document
+from src.ingest import IngestionOrchestrator
+from src.utils import load_config, setup_logging_advanced
 
 
 class TestSuite:
@@ -102,10 +100,10 @@ class TestSuite:
             if os.path.exists(self.chroma_db_dir):
                 print(f"[PROCESSING] Deleting existing database: {self.chroma_db_dir}")
                 shutil.rmtree(self.chroma_db_dir)
-                print(f"[PASS] Database deleted")
+                print("[PASS] Database deleted")
                 self.logger.info(f"Deleted existing ChromaDB: {self.chroma_db_dir}")
             else:
-                print(f"[PASS] No existing database found (clean state)")
+                print("[PASS] No existing database found (clean state)")
                 self.logger.info("No existing database to delete (clean state)")
 
             return True
@@ -235,7 +233,7 @@ class TestSuite:
             final_db_size = total_chunks_created
             db_increased = final_db_size > initial_db_size
 
-            print(f"\n[RESULTS] Ingestion Results:")
+            print("\n[RESULTS] Ingestion Results:")
             print(f"  Files processed: {len(pdf_files)}")
             print(f"  Successful: {successful_files}")
             print(f"  Total chunks: {final_db_size}")
@@ -285,7 +283,7 @@ class TestSuite:
                 return True
 
             # Read audit report
-            with open(self.audit_report_file, "r", encoding="utf-8") as f:
+            with open(self.audit_report_file, encoding="utf-8") as f:
                 audit_content = f.read()
 
             if not audit_content.strip():

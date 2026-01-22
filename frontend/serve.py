@@ -4,18 +4,17 @@ ALP Frontend Development Server
 Modern development utility with hot reload and validation features
 """
 
-import os
-import sys
-import json
 import http.server
+import json
 import socketserver
-import webbrowser
+import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
-import subprocess
-from watchdog.observers import Observer
+
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 # Add project root to path
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -76,7 +75,7 @@ def validate_html():
 def start_dev_server(port=3000, open_browser=True):
     """Start development server with file watching."""
 
-    print(f"🚀 Starting ALP Frontend Development Server")
+    print("🚀 Starting ALP Frontend Development Server")
     print(f"📍 Directory: {Path.cwd()}")
     print(f"🌐 URL: http://localhost:{port}")
 

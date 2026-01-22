@@ -55,7 +55,6 @@ def test_improvements():
 
         # Test 5: HTTPS Enforcement
         print("\n[TEST 5] HTTPS Enforcement")
-        from fastapi import FastAPI
 
         for middleware in app.user_middleware:
             if "TrustedHostMiddleware" in str(type(middleware)):

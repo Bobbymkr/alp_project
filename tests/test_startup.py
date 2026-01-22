@@ -3,10 +3,9 @@
 Test actual main.py by running it and checking if it starts correctly
 """
 
+import os
 import subprocess
 import time
-import os
-import signal
 
 
 def test_main_startup():

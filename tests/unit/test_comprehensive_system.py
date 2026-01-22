@@ -3,8 +3,8 @@
 Comprehensive System Test - Check all components
 """
 
-import sys
 import os
+import sys
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -21,7 +21,7 @@ def comprehensive_test():
     # Test 1: Configuration
     print("\n[TEST 1] Configuration System")
     try:
-        from src.utils import load_config, save_config
+        from src.utils import load_config
 
         config = load_config()
         print("[PASS] Configuration loaded")
@@ -37,7 +37,6 @@ def comprehensive_test():
     print("\n[TEST 2] Database (ChromaDB)")
     try:
         import chromadb
-        from chromadb.config import Settings
 
         config = load_config()
         chroma_config = config.get("chromadb", {})
@@ -53,7 +52,7 @@ def comprehensive_test():
         collection = client.get_collection(name=collection_name)
         count = collection.count()
 
-        print(f"[PASS] Database connected")
+        print("[PASS] Database connected")
         print(f"[INFO] Document count: {count}")
 
         if count > 0:
@@ -73,11 +72,11 @@ def comprehensive_test():
     print("\n[TEST 3] Ingestion Pipeline")
     try:
         from src.ingest import (
+            ChromaDBManager,
+            EmbeddingGenerator,
             IngestionOrchestrator,
             PDFProcessor,
             TextChunker,
-            EmbeddingGenerator,
-            ChromaDBManager,
         )
 
         config = load_config()
@@ -143,7 +142,7 @@ def comprehensive_test():
         # Test password file exists
         password_file = "data/.password_hash"
         if os.path.exists(password_file):
-            print(f"[PASS] Password system configured")
+            print("[PASS] Password system configured")
         else:
             print("[INFO] First run - no password set yet")
 
@@ -155,8 +154,6 @@ def comprehensive_test():
     print("\n[TEST 6] API Components")
     try:
         from api.app import (
-            app,
-            app_state,
             ChatRequest,
             ChatResponse,
             IngestRequest,

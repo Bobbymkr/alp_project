@@ -1,8 +1,6 @@
-import shutil
 from pathlib import Path
-import pytest
-import os
 
+import pytest
 from alp_project.scripts.prepare_payload import create_payload
 from alp_project.scripts.verify_no_env import verify
 
@@ -38,7 +36,9 @@ def test_verify_env_fails(tmp_path):
 
 def test_create_payload_success(tmp_path):
     make_project(tmp_path)
-    out, chroma = create_payload(tmp_path, tmp_path / "payload.zip", fail_if_chroma=True)
+    out, chroma = create_payload(
+        tmp_path, tmp_path / "payload.zip", fail_if_chroma=True
+    )
     assert out.exists()
     assert chroma is False
 
@@ -51,6 +51,8 @@ def test_create_payload_with_chroma_fails(tmp_path):
 
 def test_create_payload_with_chroma_allowed(tmp_path):
     make_project(tmp_path, with_chroma=True)
-    out, chroma = create_payload(tmp_path, tmp_path / "payload.zip", fail_if_chroma=False)
+    out, chroma = create_payload(
+        tmp_path, tmp_path / "payload.zip", fail_if_chroma=False
+    )
     assert out.exists()
     assert chroma is True

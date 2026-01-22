@@ -5,12 +5,12 @@ Description: Entry point with security check and interactive menu
 Follows PROJECT RULES: Security First, User Authentication
 """
 
-import sys
-import os
 import logging
-from getpass import getpass
-from typing import Optional, Dict, Any
+import os
+import sys
 from datetime import datetime
+from getpass import getpass
+from typing import Any, Dict, Optional
 
 # Add src directory to path
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -19,11 +19,11 @@ if PROJECT_ROOT not in sys.path:
 
 # Rich imports for dashboard
 try:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
-    from rich.text import Text
     from rich.align import Align
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
 
     RICH_AVAILABLE = True
 except ImportError:
@@ -31,14 +31,15 @@ except ImportError:
     logging.warning("Rich not available. Dashboard will not work.")
 
 # Imports after Rich setup
+from src.security import SecurityManager
 from src.utils import (
+    calculate_file_hash,
+    count_files_in_directory,
+    display_banner,
+    ensure_directories_exist,
     load_config,
     setup_logging_advanced,
-    ensure_directories_exist,
-    display_banner,
 )
-from src.security import SecurityManager
-from src.utils import count_files_in_directory, calculate_file_hash
 
 
 class ALPApplication:
@@ -262,7 +263,7 @@ class ALPApplication:
                 result = orchestrator.process_single_file(pdf_path)
 
                 if result.success:
-                    print(f"[PASS] Success!")
+                    print("[PASS] Success!")
                     print(f"  - Chunks created: {result.chunks_created}")
                     print(f"  - Processing time: {result.processing_time:.2f}s")
                     success_count += 1
@@ -404,9 +405,7 @@ class ALPApplication:
             device_status = (
                 "🟢 GPU"
                 if device == "cuda"
-                else "🟡 CPU"
-                if device == "cpu"
-                else "⚪ Unknown"
+                else "🟡 CPU" if device == "cpu" else "⚪ Unknown"
             )
             table.add_row("Device Mode", device.upper(), device_status)
 
@@ -461,9 +460,7 @@ class ALPApplication:
                 cpu_status = (
                     "🟢 LOW"
                     if cpu_usage < 50
-                    else "🟡 MEDIUM"
-                    if cpu_usage < 80
-                    else "🔴 HIGH"
+                    else "🟡 MEDIUM" if cpu_usage < 80 else "🔴 HIGH"
                 )
             else:
                 cpu_display = "Unknown"
@@ -477,9 +474,7 @@ class ALPApplication:
                 retrieval_status = (
                     "🟢 FAST"
                     if retrieval_time < 1
-                    else "🟡 OK"
-                    if retrieval_time < 2
-                    else "🔴 SLOW"
+                    else "🟡 OK" if retrieval_time < 2 else "🔴 SLOW"
                 )
             else:
                 retrieval_display = "N/A"
@@ -493,9 +488,7 @@ class ALPApplication:
                 gen_status = (
                     "🟢 FAST"
                     if generation_time < 5
-                    else "🟡 OK"
-                    if generation_time < 20
-                    else "🔴 SLOW"
+                    else "🟡 OK" if generation_time < 20 else "🔴 SLOW"
                 )
             else:
                 gen_display = "N/A"
@@ -509,9 +502,7 @@ class ALPApplication:
                 total_status = (
                     "🟢 FAST"
                     if total_time < 10
-                    else "🟡 OK"
-                    if total_time < 30
-                    else "🔴 SLOW"
+                    else "🟡 OK" if total_time < 30 else "🔴 SLOW"
                 )
             else:
                 total_display = "N/A"
@@ -710,7 +701,7 @@ class ALPApplication:
         print(f"\nLLM Model: {model_config.get('llm_model_name', 'Not Set')}")
         print(f"Embedding Model: {model_config.get('embedding_model_name', 'Not Set')}")
         print(f"Device: {model_config.get('embedding_device', 'Not Set')}")
-        print(f"\nRAG Settings:")
+        print("\nRAG Settings:")
         print(f"  - Retrieval Top K: {rag_config.get('retrieval_top_k', 5)}")
         print(f"  - Strict Mode: {rag_config.get('strict_mode', True)}")
         print(f"  - Citations: {rag_config.get('include_citations', True)}")
@@ -777,7 +768,7 @@ class ALPApplication:
         """Run baseline performance check."""
         assert self.logger is not None
 
-        from src.analytics import run_precise_latency_test, get_tuning_config
+        from src.analytics import get_tuning_config, run_precise_latency_test
 
         print("\n" + "-" * 60)
         print("BASELINE CHECK - Measuring Current Performance")
@@ -785,7 +776,7 @@ class ALPApplication:
 
         # Show current config
         tuning_config = get_tuning_config("config.yaml", self.logger)
-        print(f"\nCurrent Settings:")
+        print("\nCurrent Settings:")
         print(f"  • Chunk Size: {tuning_config.get('chunk_size', 'Unknown')}")
         print(f"  • Max Tokens: {tuning_config.get('max_tokens', 'Unknown')}")
         print(f"  • Device: {tuning_config.get('device', 'Unknown')}")
@@ -866,7 +857,7 @@ class ALPApplication:
         """Run Goldilocks test for chunk size tuning."""
         assert self.logger is not None
 
-        from src.analytics import run_precise_latency_test, log_tuning_result
+        from src.analytics import log_tuning_result, run_precise_latency_test
 
         print("\n" + "-" * 60)
         print("GOLDILOCKS TEST - Chunk Size Tuning")
@@ -885,10 +876,10 @@ class ALPApplication:
             print(f"\n{'=' * 60}")
             print(f"TEST: chunk_size = {chunk_size}")
             print(f"{'=' * 60}")
-            print(f"\n1. Open config.yaml")
-            print(f"2. Find 'chunk_size' under 'text_processing'")
+            print("\n1. Open config.yaml")
+            print("2. Find 'chunk_size' under 'text_processing'")
             print(f"3. Change it to: {chunk_size}")
-            print(f"4. Save the file")
+            print("4. Save the file")
 
             ready = input(
                 f"\nPress Enter when ready to test chunk_size={chunk_size} (;or 's' to skip)): "
@@ -949,7 +940,7 @@ class ALPApplication:
             if good_results:
                 fastest = min(good_results, key=lambda x: x["time"])
                 print(f"\n💡 RECOMMENDATION: Use chunk_size={fastest['chunk_size']}")
-                print(f"   (Fastest with Good/Excellent quality)")
+                print("   (Fastest with Good/Excellent quality)")
 
         input("\nPress Enter to continue...")
 
@@ -957,7 +948,7 @@ class ALPApplication:
         """Run latency test for max_tokens tuning."""
         assert self.logger is not None
 
-        from src.analytics import run_precise_latency_test, log_tuning_result
+        from src.analytics import log_tuning_result, run_precise_latency_test
 
         print("\n" + "-" * 60)
         print("LATENCY TEST - Max Tokens Tuning")
@@ -975,10 +966,10 @@ class ALPApplication:
             print(f"\n{'=' * 60}")
             print(f"TEST: max_tokens = {max_tokens}")
             print(f"{'=' * 60}")
-            print(f"\n1. Open config.yaml")
-            print(f"2. Find 'llm_max_tokens' under 'model'")
+            print("\n1. Open config.yaml")
+            print("2. Find 'llm_max_tokens' under 'model'")
             print(f"3. Change it to: {max_tokens}")
-            print(f"4. Save the file")
+            print("4. Save the file")
 
             ready = input(
                 f"\nPress Enter when ready to test max_tokens={max_tokens} (;or 's' to skip)): "
@@ -1053,7 +1044,7 @@ class ALPApplication:
             if complete_results:
                 fastest = min(complete_results, key=lambda x: x["gen_time"])
                 print(f"\n💡 RECOMMENDATION: Use max_tokens={fastest['max_tokens']}")
-                print(f"   (Fastest with complete answers)")
+                print("   (Fastest with complete answers)")
             else:
                 print("\n⚠️  WARNING: No tests produced complete answers!")
                 print("   Consider increasing max_tokens")
@@ -1072,22 +1063,22 @@ class ALPApplication:
 
         config = get_tuning_config("config.yaml", self.logger)
 
-        print(f"\n📊 Text Processing:")
+        print("\n📊 Text Processing:")
         print(f"   • chunk_size: {config.get('chunk_size', 'Unknown')}")
         print(f"   • chunk_overlap: {config.get('chunk_overlap', 'Unknown')}")
 
-        print(f"\n📊 Model Settings:")
+        print("\n📊 Model Settings:")
         print(f"   • max_tokens: {config.get('max_tokens', 'Unknown')}")
         print(f"   • temperature: {config.get('temperature', 'Unknown')}")
         print(f"   • device: {config.get('device', 'Unknown')}")
 
-        print(f"\n📊 RAG Settings:")
+        print("\n📊 RAG Settings:")
         print(f"   • retrieval_top_k: {config.get('retrieval_top_k', 'Unknown')}")
 
         # Show tuning targets if defined
         targets = config.get("tuning_targets", {})
         if targets:
-            print(f"\n📊 Tuning Targets:")
+            print("\n📊 Tuning Targets:")
             print(
                 f"   • retrieval_target: {targets.get('retrieval_target_seconds', 'Not set')}s"
             )
@@ -1112,7 +1103,7 @@ class ALPApplication:
             return
 
         try:
-            with open(results_file, "r", encoding="utf-8") as f:
+            with open(results_file, encoding="utf-8") as f:
                 content = f.read()
 
             if content.strip():

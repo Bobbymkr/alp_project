@@ -3,10 +3,9 @@
 Test Main ALP Application with Simulated User Input
 """
 
+import os
 import subprocess
 import time
-import os
-import signal
 
 
 def test_main_menu_functionality():

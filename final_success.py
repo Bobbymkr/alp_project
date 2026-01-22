@@ -3,12 +3,6 @@
 Final verification and browser access instructions for ALP API.
 """
 
-import subprocess
-import time
-import sys
-import os
-import webbrowser
-
 
 def show_access_info():
     """Display browser access information."""

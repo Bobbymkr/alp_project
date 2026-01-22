@@ -4,15 +4,15 @@ Version: 1.0
 Description: Helper functions for logging, file operations, and system utilities
 """
 
+import hashlib
+import json
 import logging
 import os
-import yaml
-import json
-import hashlib
 import re
-from pathlib import Path
-from typing import Dict, Any, Optional, List
 from datetime import datetime
+from typing import Any, Dict, Optional
+
+import yaml
 
 
 def _substitute_env_vars(config_obj: Any) -> Any:
@@ -60,7 +60,7 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
         yaml.YAMLError: If config file is malformed
     """
     try:
-        with open(config_path, "r", encoding="utf-8") as file:
+        with open(config_path, encoding="utf-8") as file:
             config = yaml.safe_load(file)
 
         # Substitute environment variables
@@ -100,8 +100,8 @@ def save_config(config: Dict[str, Any], config_path: str = "config.yaml") -> Non
         # Rename temp file to actual file (atomic on Unix, near-atomic on Windows)
         os.replace(temp_path, config_path)
 
-    except IOError as e:
-        raise IOError(f"Failed to write configuration file: {e}")
+    except OSError as e:
+        raise OSError(f"Failed to write configuration file: {e}")
     except yaml.YAMLError as e:
         raise yaml.YAMLError(f"Error serializing configuration: {e}")
 
@@ -385,7 +385,7 @@ def validate_pdf_file(filepath: str) -> bool:
             header = f.read(4)
             if header != b"%PDF":
                 return False
-    except (IOError, OSError, PermissionError):
+    except (OSError, PermissionError):
         return False
 
     return True
@@ -494,8 +494,8 @@ def calculate_file_hash(filepath: str) -> str:
             # Read file in chunks to handle large files efficiently
             for byte_block in iter(lambda: f.read(4096), b""):
                 sha256_hash.update(byte_block)
-    except IOError as e:
-        raise IOError(f"Cannot read file {filepath}: {e}")
+    except OSError as e:
+        raise OSError(f"Cannot read file {filepath}: {e}")
 
     return sha256_hash.hexdigest()
 
@@ -533,9 +533,9 @@ def load_processing_history() -> Dict[str, Any]:
         }
 
     try:
-        with open(history_file, "r", encoding="utf-8") as f:
+        with open(history_file, encoding="utf-8") as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError) as e:
+    except (OSError, json.JSONDecodeError) as e:
         # If file is corrupted, return empty structure
         logging.getLogger("ALP").warning(
             f"Error loading processing history: {e}. Starting fresh."
@@ -588,14 +588,14 @@ def save_processing_history(history: Dict[str, Any]) -> None:
             os.replace(temp_file, history_file)
         else:
             os.rename(temp_file, history_file)
-    except IOError as e:
+    except OSError as e:
         # Clean up temp file on error
         if os.path.exists(temp_file):
             try:
                 os.remove(temp_file)
             except:
                 pass
-        raise IOError(f"Cannot save processing history: {e}")
+        raise OSError(f"Cannot save processing history: {e}")
 
 
 def add_processing_record(
@@ -713,8 +713,8 @@ def get_device_and_model():
         logging.getLogger("ALP").info(f"CPU mode - Using {model_name}")
         print(f"[PASS] CPU Mode - Using Device: {device}")
         print(f"[PASS] Model: {model_name} (Laptop-Friendly Mode)")
-        print(f"[WARN] Note: CPU processing will be slower (30-60 seconds per answer)")
-        print(f"[WARN] Intel iGPU detected but using CPU for reliability")
+        print("[WARN] Note: CPU processing will be slower (30-60 seconds per answer)")
+        print("[WARN] Intel iGPU detected but using CPU for reliability")
 
         return device, model_name
 

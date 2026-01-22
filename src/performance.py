@@ -8,15 +8,16 @@ This module automates optimization logic from Week 10, replacing manual
 tuning with an algorithm that finds the "Sweet Spot" for performance.
 """
 
-import os
-import yaml
 import logging
-from typing import Dict, Any, Tuple, Optional, List
+import os
 from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+import yaml
 
 # Import existing functions
 try:
-    from src.analytics import run_precise_latency_test, log_tuning_result
+    from src.analytics import log_tuning_result, run_precise_latency_test
 
     ANALYTICS_AVAILABLE = True
 except ImportError:
@@ -54,7 +55,7 @@ class PerformanceAutoTuner:
                 self.logger.error(f"Config file not found: {self.config_path}")
                 return False
 
-            with open(self.config_path, "r", encoding="utf-8") as f:
+            with open(self.config_path, encoding="utf-8") as f:
                 self.config = yaml.safe_load(f)
 
             self.logger.info("Configuration loaded successfully")
@@ -420,7 +421,7 @@ class PerformanceAutoTuner:
                 optimal_settings = {("text_processing", "chunk_size"): best_size}
                 self._save_final_config(optimal_settings)
             else:
-                print(f"\n[WARN] No optimal configuration found, keeping original")
+                print("\n[WARN] No optimal configuration found, keeping original")
 
             return results
 
@@ -530,7 +531,7 @@ class PerformanceAutoTuner:
                     optimal_settings[("llm", "max_tokens")] = best_tokens
                     self._save_final_config(optimal_settings)
             else:
-                print(f"\n[WARN] No optimal configuration found, keeping original")
+                print("\n[WARN] No optimal configuration found, keeping original")
 
             return results
 

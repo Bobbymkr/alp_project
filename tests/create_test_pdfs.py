@@ -8,14 +8,16 @@ import sys
 from pathlib import Path
 
 # Add src to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 try:
     import fitz  # PyMuPDF
+
     PYMUPDF_AVAILABLE = True
 except ImportError:
     try:
         import pymupdf as fitz  # Alternative import
+
         PYMUPDF_AVAILABLE = True
     except ImportError:
         PYMUPDF_AVAILABLE = False
@@ -29,9 +31,9 @@ def create_good_pdf(output_path: str):
         # Create minimal valid PDF manually
         create_minimal_pdf(output_path, "good")
         return
-    
+
     doc = fitz.open()  # Create new PDF
-    
+
     # Page 1: Introduction
     page1 = doc.new_page()
     text1 = """
@@ -57,7 +59,7 @@ def create_good_pdf(output_path: str):
     augmented generation systems.
     """
     page1.insert_text((50, 50), text1.strip(), fontsize=12)
-    
+
     # Page 2: More content
     page2 = doc.new_page()
     text2 = """
@@ -85,7 +87,7 @@ def create_good_pdf(output_path: str):
     Comprehensive logging is especially important for production systems.
     """
     page2.insert_text((50, 50), text2.strip(), fontsize=12)
-    
+
     doc.save(output_path)
     doc.close()
     print(f"✓ Created {output_path}")
@@ -97,19 +99,19 @@ def create_scanned_pdf(output_path: str):
         # Create minimal PDF that will appear as image-only
         create_minimal_pdf(output_path, "scanned")
         return
-    
+
     doc = fitz.open()
     page = doc.new_page()
-    
+
     # Create a simple image (this will be treated as image-only)
     # We'll create a page with an image but no extractable text
     rect = fitz.Rect(50, 50, 550, 750)
-    
+
     # Draw a simple pattern (this creates an image-like content)
     # In reality, scanned PDFs are images, so we simulate this
     # by creating a page with only graphical content
     page.draw_rect(rect, color=(0.9, 0.9, 0.9), fill=(0.9, 0.9, 0.9))
-    
+
     # Add some text as an image (not extractable)
     # We'll use a text block that's rendered as graphics
     text = "SCANNED DOCUMENT - NO EXTRACTABLE TEXT"
@@ -118,8 +120,8 @@ def create_scanned_pdf(output_path: str):
         x = 100 + i * 15
         y = 200
         # Create a small rectangle for each character (simulating scanned text)
-        page.draw_rect(fitz.Rect(x, y, x+10, y+15), color=(0, 0, 0), fill=(0, 0, 0))
-    
+        page.draw_rect(fitz.Rect(x, y, x + 10, y + 15), color=(0, 0, 0), fill=(0, 0, 0))
+
     doc.save(output_path)
     doc.close()
     print(f"✓ Created {output_path} (image-based, should fail without OCR)")
@@ -188,8 +190,8 @@ trailer
 startxref
 350
 %%EOF"""
-    
-    with open(output_path, 'wb') as f:
+
+    with open(output_path, "wb") as f:
         f.write(pdf_content)
     print(f"✓ Created {output_path} ({pdf_type} PDF)")
 
@@ -197,13 +199,13 @@ startxref
 def create_corrupted_pdf(output_path: str):
     """Create a fake PDF by writing invalid PDF data."""
     # Write invalid PDF header/data to simulate corruption
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         # Write some random bytes that are not valid PDF
-        f.write(b'CORRUPTED PDF FILE - NOT A VALID PDF FORMAT\n')
-        f.write(b'This file should trigger fitz.FileDataError when opened.\n')
-        f.write(b'It simulates a corrupted or invalid PDF file.\n')
-        f.write(b'\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F')
-    
+        f.write(b"CORRUPTED PDF FILE - NOT A VALID PDF FORMAT\n")
+        f.write(b"This file should trigger fitz.FileDataError when opened.\n")
+        f.write(b"It simulates a corrupted or invalid PDF file.\n")
+        f.write(b"\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f")
+
     print(f"✓ Created {output_path} (corrupted/invalid PDF)")
 
 
@@ -212,24 +214,24 @@ def main():
     # Ensure test_documents directory exists
     test_dir = Path(__file__).parent / "test_documents"
     test_dir.mkdir(exist_ok=True)
-    
+
     print("=" * 70)
     print("CREATING TEST PDF FILES FOR WEEK 4")
     print("=" * 70)
     print()
-    
+
     # Create good.pdf
     good_pdf = test_dir / "good.pdf"
     create_good_pdf(str(good_pdf))
-    
+
     # Create scanned.pdf
     scanned_pdf = test_dir / "scanned.pdf"
     create_scanned_pdf(str(scanned_pdf))
-    
+
     # Create corrupted.pdf
     corrupted_pdf = test_dir / "corrupted.pdf"
     create_corrupted_pdf(str(corrupted_pdf))
-    
+
     print()
     print("=" * 70)
     print("ALL TEST PDF FILES CREATED SUCCESSFULLY")
@@ -240,4 +242,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

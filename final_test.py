@@ -3,11 +3,12 @@
 Test API with proper startup delay and error checking.
 """
 
-import subprocess
-import time
-import requests
-import sys
 import os
+import subprocess
+import sys
+import time
+
+import requests
 
 
 def test_api_properly():
@@ -87,14 +88,14 @@ def test_api_properly():
         except Exception as e:
             print(f"Status endpoint error: {e}")
 
-        print(f"\n" + "=" * 50)
+        print("\n" + "=" * 50)
         print("API ACCESS INFORMATION:")
         print("=" * 50)
-        print(f"API Root:        http://localhost:8000/")
-        print(f"Health Check:    http://localhost:8000/health")
-        print(f"Documentation:   http://localhost:8000/docs")
-        print(f"Interactive UI:  http://localhost:8000/redoc")
-        print(f"\nYou can now access these URLs in your browser!")
+        print("API Root:        http://localhost:8000/")
+        print("Health Check:    http://localhost:8000/health")
+        print("Documentation:   http://localhost:8000/docs")
+        print("Interactive UI:  http://localhost:8000/redoc")
+        print("\nYou can now access these URLs in your browser!")
         print("Press Ctrl+C here to stop the server when done.")
 
         # Keep running until user stops it

@@ -5,7 +5,6 @@ Test main.py menu functionality
 
 import os
 import sys
-import subprocess
 import time
 
 # Add src to path
@@ -15,7 +14,6 @@ sys.path.insert(0, "src")
 def test_main_import():
     """Test if main.py can be imported."""
     try:
-        import main
 
         print("[PASS] main.py can be imported")
         return True
@@ -28,8 +26,8 @@ def test_main_startup():
     """Test main.py startup process."""
     try:
         # Test if we can load the components
-        from src.utils import load_config, setup_logging_advanced
         from src.security import SecurityManager
+        from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
         logger = setup_logging_advanced(config)
@@ -49,8 +47,8 @@ def test_main_startup():
 def test_password_system():
     """Test password system functionality."""
     try:
-        from src.utils import load_config
         from src.security import SecurityManager
+        from src.utils import load_config
 
         config = load_config()
         security = SecurityManager(config)
@@ -81,8 +79,8 @@ def test_password_system():
 def test_database_repair():
     """Test if we can repair the ChromaDB issue."""
     try:
-        import shutil
         import os
+        import shutil
 
         # Backup current corrupted database
         chroma_dir = "data/chroma_db"

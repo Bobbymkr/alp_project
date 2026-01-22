@@ -177,7 +177,7 @@ def create_test_report():
     print("FINAL VERIFICATION SUMMARY")
     print("=" * 80)
 
-    print(f"Total Test Categories: 7")
+    print("Total Test Categories: 7")
     print(
         f"Categories Passed: {len([f for f in findings if 'VERIFIED' in f or 'WORKING' in f])}"
     )

@@ -4,7 +4,6 @@ Quick API Test Script - Test endpoints without running server
 """
 
 import sys
-import os
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -19,8 +18,6 @@ def test_api_components():
     try:
         # Test imports
         from api.app import (
-            app,
-            app_state,
             ChatRequest,
             ChatResponse,
             IngestRequest,

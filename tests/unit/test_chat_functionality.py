@@ -4,7 +4,6 @@ Test Chat with Ingested Documents
 """
 
 import sys
-import os
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -18,8 +17,8 @@ def test_chat_functionality():
 
     try:
         # Initialize components
-        from src.utils import load_config, setup_logging_advanced
         from src.chat import ChatEngine
+        from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
         logger = setup_logging_advanced(config)
@@ -28,7 +27,6 @@ def test_chat_functionality():
 
         # Check database status
         import chromadb
-        from chromadb.config import Settings
 
         chroma_config = config.get("chromadb", {})
         persist_dir = chroma_config.get("persist_directory", "data/chroma_db")

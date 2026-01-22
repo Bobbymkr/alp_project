@@ -3,8 +3,8 @@
 Start ALP API Server
 """
 
-import sys
 import os
+import sys
 
 # Add project root to path
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -13,7 +13,6 @@ if PROJECT_ROOT not in sys.path:
 
 if __name__ == "__main__":
     import uvicorn
-    from api.app import app, app_state
 
     print("\n" + "=" * 60)
     print("ALP WEB API SERVER")

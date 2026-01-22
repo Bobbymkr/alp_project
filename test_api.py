@@ -3,11 +3,12 @@
 Test script to start the ALP API server and test basic functionality.
 """
 
-import subprocess
-import time
-import requests
-import sys
 import os
+import subprocess
+import sys
+import time
+
+import requests
 
 
 def test_api():

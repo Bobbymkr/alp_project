@@ -3,10 +3,10 @@
 Start API server and show logs to diagnose 500 errors.
 """
 
-import subprocess
-import time
-import sys
 import os
+import subprocess
+import sys
+import time
 
 
 def start_server_with_logs():

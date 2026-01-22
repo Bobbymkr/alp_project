@@ -3,11 +3,12 @@
 Quick API startup test.
 """
 
-import subprocess
-import time
-import requests
-import sys
 import os
+import subprocess
+import sys
+import time
+
+import requests
 
 
 def quick_test():
@@ -60,11 +61,11 @@ def quick_test():
             except Exception as e:
                 print(f"{name} endpoint: ERROR - {e}")
 
-        print(f"\nAPI ACCESS URLS:")
-        print(f"Main API:        http://localhost:8000/")
-        print(f"Documentation:    http://localhost:8000/docs")
-        print(f"Health Check:     http://localhost:8000/health")
-        print(f"\nServer is running! Open these URLs in your browser.")
+        print("\nAPI ACCESS URLS:")
+        print("Main API:        http://localhost:8000/")
+        print("Documentation:    http://localhost:8000/docs")
+        print("Health Check:     http://localhost:8000/health")
+        print("\nServer is running! Open these URLs in your browser.")
         print("Press Ctrl+C to stop the server.")
 
         # Keep server running

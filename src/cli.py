@@ -5,31 +5,20 @@ Description: Command-line interface and menu system for ALP application
 Separated from main.py for better code organization
 """
 
-import sys
-import os
 from getpass import getpass
-from typing import Optional, Dict, Any
+from typing import Any, Dict
 
 # Rich imports for dashboard
 try:
-    from rich.console import Console
-    from rich.table import Table
-    from rich.panel import Panel
-    from rich.text import Text
     from rich.align import Align
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
 
     RICH_AVAILABLE = True
 except ImportError:
     RICH_AVAILABLE = False
-
-from src.utils import (
-    load_config,
-    setup_logging_advanced,
-    ensure_directories_exist,
-    display_banner,
-    count_files_in_directory,
-    calculate_file_hash,
-)
 
 
 class ALPCLI:
@@ -207,7 +196,7 @@ class ALPCLI:
         print(f"\nLLM Model: {model_config.get('llm_model_name', 'Not Set')}")
         print(f"Embedding Model: {model_config.get('embedding_model_name', 'Not Set')}")
         print(f"Device: {model_config.get('embedding_device', 'Not Set')}")
-        print(f"\nRAG Settings:")
+        print("\nRAG Settings:")
         print(f"  - Retrieval Top K: {rag_config.get('retrieval_top_k', 5)}")
         print(f"  - Strict Mode: {rag_config.get('strict_mode', True)}")
         print(f"  - Citations: {rag_config.get('include_citations', True)}")
@@ -344,12 +333,12 @@ class ALPCLI:
             new_value: The new value to set
         """
         print(f"\n{'=' * 60}")
-        print(f"CONFIGURATION CHANGE REQUIRED")
+        print("CONFIGURATION CHANGE REQUIRED")
         print(f"{'=' * 60}")
-        print(f"\n1. Open config.yaml")
+        print("\n1. Open config.yaml")
         print(f"2. Find '{config_key}'")
         print(f"3. Change it to: {new_value}")
-        print(f"4. Save the file")
+        print("4. Save the file")
 
     def prompt_ready(self, test_name: str = "test") -> bool:
         """

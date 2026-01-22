@@ -10,11 +10,11 @@ This script will:
 
 It exposes `create_payload(project_root, output_path, fail_if_chroma)` for tests.
 """
-from pathlib import Path
-import zipfile
+
 import argparse
 import sys
-import os
+import zipfile
+from pathlib import Path
 from typing import Tuple
 
 DEFAULT_INCLUDES = ["src", "data/new_books", "config.yaml", "requirements.txt"]
@@ -30,10 +30,15 @@ def check_env_file(project_root: Path) -> Tuple[bool, str]:
         return False, f"Could not stat .env: {e}"
     if size == 0:
         return True, ".env exists but is empty"
-    return False, ".env file exists and is non-empty; remove or empty it before proceeding"
+    return (
+        False,
+        ".env file exists and is non-empty; remove or empty it before proceeding",
+    )
 
 
-def create_payload(project_root: Path, output_path: Path, fail_if_chroma: bool = True) -> Tuple[Path, bool]:
+def create_payload(
+    project_root: Path, output_path: Path, fail_if_chroma: bool = True
+) -> Tuple[Path, bool]:
     project_root = project_root.resolve()
     ok, msg = check_env_file(project_root)
     if not ok:
@@ -60,18 +65,34 @@ def create_payload(project_root: Path, output_path: Path, fail_if_chroma: bool =
                         if "chroma_db" in str(rel):
                             found_chroma = True
     if found_chroma and fail_if_chroma:
-        raise RuntimeError("chroma_db found in project (or included in payload); aborting as requested")
+        raise RuntimeError(
+            "chroma_db found in project (or included in payload); aborting as requested"
+        )
     return output_path, found_chroma
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Create a payload zip for remote GPU runs")
-    parser.add_argument("--project-root", type=str, default=".", help="Path to project root")
-    parser.add_argument("--output", type=str, default="dist/payload.zip", help="Output zip path")
-    parser.add_argument("--no-fail-on-chroma", action="store_true", help="Do not fail if chroma_db is found (warning only)")
+    parser = argparse.ArgumentParser(
+        description="Create a payload zip for remote GPU runs"
+    )
+    parser.add_argument(
+        "--project-root", type=str, default=".", help="Path to project root"
+    )
+    parser.add_argument(
+        "--output", type=str, default="dist/payload.zip", help="Output zip path"
+    )
+    parser.add_argument(
+        "--no-fail-on-chroma",
+        action="store_true",
+        help="Do not fail if chroma_db is found (warning only)",
+    )
     args = parser.parse_args()
     try:
-        out, chroma = create_payload(Path(args.project_root), Path(args.output), fail_if_chroma=not args.no_fail_on_chroma)
+        out, chroma = create_payload(
+            Path(args.project_root),
+            Path(args.output),
+            fail_if_chroma=not args.no_fail_on_chroma,
+        )
         print(f"Payload written to: {out}")
         print(f"chroma_db found: {chroma}")
     except Exception as e:

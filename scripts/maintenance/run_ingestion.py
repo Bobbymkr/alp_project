@@ -1,5 +1,4 @@
 import sys
-import os
 
 # Add src to path
 sys.path.insert(0, "src")
@@ -13,8 +12,8 @@ def ingest_documents():
 
     try:
         # Initialize components
-        from src.utils import load_config, setup_logging_advanced
         from src.ingest import IngestionOrchestrator
+        from src.utils import load_config, setup_logging_advanced
 
         config = load_config()
         logger = setup_logging_advanced(config)

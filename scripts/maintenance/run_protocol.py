@@ -5,19 +5,23 @@ Usage examples:
 
 GPU mode requires explicit confirmation and an environment variable or --confirm flag.
 """
-from pathlib import Path
+
 import argparse
 import os
 import sys
+from pathlib import Path
+
 from alp_project.scripts.prepare_payload import create_payload
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["LOCAL","GPU"], required=True)
+    parser.add_argument("--mode", choices=["LOCAL", "GPU"], required=True)
     parser.add_argument("--project-root", default=".")
     parser.add_argument("--output", default="dist/payload.zip")
-    parser.add_argument("--confirm", action="store_true", help="Confirm you are allowed to run GPU mode")
+    parser.add_argument(
+        "--confirm", action="store_true", help="Confirm you are allowed to run GPU mode"
+    )
     args = parser.parse_args()
 
     if args.mode == "LOCAL":
@@ -38,7 +42,9 @@ def main():
         print(f"ERROR: {e}")
         sys.exit(4)
 
-    print("Follow Phases 2-5 of the Privacy Shuttles manually or via documented scripts.")
+    print(
+        "Follow Phases 2-5 of the Privacy Shuttles manually or via documented scripts."
+    )
 
 
 if __name__ == "__main__":
