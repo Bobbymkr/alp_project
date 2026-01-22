@@ -434,35 +434,6 @@ ANSWER:"""
 
     async def generate_answer_async(self, prompt: str) -> str:
         """
-        Use the AI model to generate an answer based on the prompt.
-
-        This is where the actual AI "thinking" happens. The model reads the
-        prompt (which includes the context and question) and generates a response.
-
-        On CPU (laptops), this takes 30-60 seconds.
-        On GPU (servers), this takes 5-10 seconds.
-
-        The model generates text one word at a time, predicting what should
-        come next based on the context provided.
-
-        Args:
-            prompt: Complete prompt with rules, context, and question
-
-        Returns:
-            Generated answer text (without the prompt)
-
-        Example:
-            >>> answer = engine.generate_answer(prompt)
-            >>> print(answer)
-            Photosynthesis is the process by which plants convert sunlight...
-        """
-        if self.llm_pipeline is None:
-            error_msg = "LLM not initialized"
-            self.logger.error(error_msg)
-            return f"Error: {error_msg}"
-
-    async def generate_answer_async(self, prompt: str) -> str:
-        """
         Asynchronous answer generation using the AI model.
 
         Args:

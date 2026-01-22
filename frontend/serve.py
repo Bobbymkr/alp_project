@@ -31,7 +31,7 @@ class FrontendHandler(FileSystemEventHandler):
 
         if event.src_path.endswith((".html", ".css", ".js")):
             print(
-                f"📝 {event.src_path.split('/')[-1]} modified - Refresh browser to see changes"
+                f"{Path(event.src_path).name} modified - Refresh browser to see changes"
             )
 
 
@@ -54,36 +54,36 @@ def validate_html():
 
         # Basic validation checks
         if not html_content.strip().startswith("<!DOCTYPE html>"):
-            print("⚠️  Warning: Missing DOCTYPE declaration")
+            print("Warning: Missing DOCTYPE declaration")
 
         if "<html" not in html_content:
-            print("⚠️  Warning: Missing <html> tag")
+            print("Warning: Missing <html> tag")
 
         if "<head>" not in html_content:
-            print("⚠️  Warning: Missing <head> tag")
+            print("Warning: Missing <head> tag")
 
         if "<body>" not in html_content:
-            print("⚠️  Warning: Missing <body> tag")
+            print("Warning: Missing <body> tag")
 
-        print("✅ HTML validation completed")
+        print("HTML validation completed")
         return True
     except Exception as e:
-        print(f"❌ HTML validation failed: {e}")
+        print(f"HTML validation failed: {e}")
         return False
 
 
 def start_dev_server(port=3000, open_browser=True):
     """Start development server with file watching."""
 
-    print("🚀 Starting ALP Frontend Development Server")
-    print(f"📍 Directory: {Path.cwd()}")
-    print(f"🌐 URL: http://localhost:{port}")
+    print("Starting ALP Frontend Development Server")
+    print(f"Directory: {Path.cwd()}")
+    print(f"URL: http://localhost:{port}")
 
     # Validate configuration
     config = load_config()
     if config:
         print(
-            f"📦 App: {config.get('name', 'ALP Frontend')} v{config.get('version', 'Unknown')}"
+            f"App: {config.get('name', 'ALP Frontend')} v{config.get('version', 'Unknown')}"
         )
 
     # Validate HTML
@@ -117,9 +117,9 @@ def start_dev_server(port=3000, open_browser=True):
     # Start server
     try:
         with socketserver.TCPServer(("", port), CustomHTTPRequestHandler) as httpd:
-            print(f"🔥 Server running at http://localhost:{port}")
-            print("👀 Watching for file changes...")
-            print("🛑 Press Ctrl+C to stop")
+            print(f"Server running at http://localhost:{port}")
+            print("Watching for file changes...")
+            print("Press Ctrl+C to stop")
 
             # Open browser if requested
             if open_browser:
@@ -133,12 +133,12 @@ def start_dev_server(port=3000, open_browser=True):
             httpd.serve_forever()
 
     except KeyboardInterrupt:
-        print("\n🛑 Server stopped by user")
+        print("\nServer stopped by user")
     except OSError as e:
         if e.errno == 48:  # Address already in use
-            print(f"❌ Port {port} is already in use. Try a different port.")
+            print(f"Port {port} is already in use. Try a different port.")
         else:
-            print(f"❌ Server error: {e}")
+            print(f"Server error: {e}")
     finally:
         observer.stop()
         observer.join()
@@ -149,18 +149,18 @@ def check_dependencies():
     missing = []
 
     try:
-        import http.server
+        import http.server  # noqa: F401 - intentional import to check availability
     except ImportError:
         missing.append("http.server")
 
     try:
-        import watchdog
+        import watchdog  # noqa: F401 - intentional import to check availability
     except ImportError:
-        print("⚠️  Watchdog not available - file watching disabled")
+        print("Watchdog not available - file watching disabled")
         print("   Install with: pip install watchdog")
 
     if missing:
-        print(f"❌ Missing dependencies: {', '.join(missing)}")
+        print(f"Missing dependencies: {', '.join(missing)}")
         return False
 
     return True
@@ -184,12 +184,12 @@ Examples:
   python serve.py --no-browser    # Start without opening browser
 
 Features:
-  ✅ Hot reload on file changes
-  ✅ HTML validation
-  ✅ Security headers
-  ✅ Custom logging
-  ✅ File watching
-  ✅ Browser auto-open
+  - Hot reload on file changes
+  - HTML validation
+  - Security headers
+  - Custom logging
+  - File watching
+  - Browser auto-open
 """)
 
 
@@ -204,13 +204,8 @@ def main():
     parser.add_argument(
         "--no-browser", action="store_true", help="Don't open browser automatically"
     )
-    parser.add_argument("--help", "-h", action="store_true", help="Show help")
 
     args = parser.parse_args()
-
-    if args.help:
-        show_help()
-        return
 
     if not check_dependencies():
         sys.exit(1)

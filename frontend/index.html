@@ -245,7 +245,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🚀 ALP Web Interface</h1>
+        <h1> ALP Web Interface</h1>
         <p class="subtitle">Autonomous Learning Partner - Ask Questions About Your Documents</p>
 
         <div class="status" id="status">
@@ -276,7 +276,7 @@
 
         <div id="loading" class="loading-container hidden">
             <div class="spinner"></div>
-            <span>Thinking... This may take 30-60 seconds on CPU</span>
+            <span id="loading-text">Thinking... This may take 30-180 seconds on CPU</span>
         </div>
 
         <div id="response-container" class="response-container hidden">
@@ -371,12 +371,17 @@
             // Show loading
             askButton.disabled = true;
             loadingDiv.classList.remove('hidden');
+            document.getElementById('loading-text').textContent = `Thinking... This may take up to ${Math.ceil(CONFIG.timeout / 1000)} seconds on CPU`;
             responseContainer.classList.add('hidden');
             errorDiv.classList.add('hidden');
 
+            // Create AbortController for timeout
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), CONFIG.timeout);
+
             try {
                 // Check if API URL is set correctly
-                console.log(`Sending request to: ${API_URL}/chat`);
+                console.log(`Sending request to: ${API_URL}/chat (timeout: ${CONFIG.timeout}ms)`);
 
                 // Build headers
                 const headers = {
@@ -389,8 +394,11 @@
                 const response = await fetch(`${API_URL}/chat`, {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({ query: question })
+                    body: JSON.stringify({ query: question }),
+                    signal: controller.signal
                 });
+
+                clearTimeout(timeoutId);
 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -417,7 +425,13 @@
                 }
 
             } catch (error) {
-                showError(`Failed to connect to API: ${error.message}`);
+                clearTimeout(timeoutId);
+
+                if (error.name === 'AbortError') {
+                    showError(`Request timed out after ${CONFIG.timeout / 1000} seconds. The AI model is still processing your question on CPU. Please wait longer or try again.`);
+                } else {
+                    showError(`Failed to connect to API: ${error.message}`);
+                }
                 console.error('Error:', error);
             } finally {
                 // Hide loading
@@ -470,7 +484,7 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    showDocumentsStatus(`✅ Ingestion complete: ${data.files_processed} files processed, ${data.chunks_created} chunks created`);
+                    showDocumentsStatus(`Ingestion complete: ${data.files_processed} files processed, ${data.chunks_created} chunks created`);
                 } else {
                     showError(`Ingestion failed: ${data.detail}`);
                 }
@@ -502,7 +516,7 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    showDocumentsStatus(`📚 Documents: ${data.total_count} files in database`);
+                    showDocumentsStatus(`Documents: ${data.total_count} files in database`);
                     
                     // Display documents in answer area
                     answerDiv.textContent = JSON.stringify(data.documents, null, 2);
@@ -539,7 +553,7 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    showDocumentsStatus(`💾 Backup created: ${data.backup_path}`);
+                    showDocumentsStatus(`Backup created: ${data.backup_path}`);
                 } else {
                     showError(`Backup failed: ${data.detail}`);
                 }

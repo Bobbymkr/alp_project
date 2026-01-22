@@ -47,15 +47,15 @@ async def lifespan(app: FastAPI):
     try:
         result = initialize_system()
         if result:
-            print("✓ System initialized successfully")
+            print("System initialized successfully")
             if app_state.logger:
                 app_state.logger.info("System initialized successfully")
         else:
-            print("✗ System initialization returned False, but continuing...")
+            print("System initialization returned False, but continuing...")
     except Exception as e:
-        print(f"✗ Error during startup: {e}")
+        print(f"Error during startup: {e}")
 
-    print("✓ Application ready to serve requests")
+    print("Application ready to serve requests")
     yield
 
     # Shutdown
@@ -532,8 +532,11 @@ async def chat_endpoint(
         context = engine.format_context(chunks)  # type: ignore
         prompt = engine.build_prompt(request.query, context)  # type: ignore
 
-        # Generate answer
-        answer = engine.generate_answer(prompt)  # type: ignore
+        # Generate answer (use async method directly to avoid event loop conflict)
+        if hasattr(engine, "generate_answer_async"):
+            answer = await engine.generate_answer_async(prompt)  # type: ignore
+        else:
+            answer = engine.generate_answer(prompt)  # type: ignore
 
         # Extract sources
         sources = []

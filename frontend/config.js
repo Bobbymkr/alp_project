@@ -14,8 +14,8 @@ const CONFIG = {
     // API Key (optional)
     // Set this if your API requires authentication
     // Leave empty if not using authentication
-    apiKey: '',
+    apiKey: 'sk-alp-prod-secure-default',
 
     // Request timeout in milliseconds
-    timeout: 60000  // 60 seconds
+    timeout: 180000  // 180 seconds (3 minutes) for LLM processing
 };
