@@ -1,0 +1,231 @@
+"""
+ALP Main Entry Point - Refactored
+Version: 1.1.0 - Modular Architecture
+Description: Clean, maintainable main entry point with separated concerns
+Follows PROJECT RULES: Security First, User Authentication, Clean Code
+"""
+
+import sys
+import os
+import logging
+from typing import Optional, Dict, Any
+
+# Add src directory to path
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+# Import separated modules
+from src.utils import (
+    load_config,
+    setup_logging_advanced,
+    ensure_directories_exist,
+    display_banner,
+)
+from src.security import SecurityManager
+from src.cli import ALPCLI
+from src.business_logic import ALPBusinessLogic
+from src.performance_tuner import ALPPerformanceTuner
+
+
+class ALPApplication:
+    """
+    Main application class for the Autonomous Learning Partner.
+
+    This is now a lightweight orchestrator that delegates to specialized modules.
+    """
+
+    def __init__(self):
+        """Initialize the ALP application."""
+        self.config: Optional[Dict[str, Any]] = None
+        self.logger: Optional[logging.Logger] = None
+        self.security_manager: Optional[SecurityManager] = None
+        self.authenticated: bool = False
+
+        # Module instances
+        self.cli: Optional[ALPCLI] = None
+        self.business_logic: Optional[ALPBusinessLogic] = None
+        self.performance_tuner: Optional[ALPPerformanceTuner] = None
+
+    def initialize(self) -> bool:
+        """
+        Initialize the application and all modules.
+
+        Returns:
+            True if initialization successful, False otherwise
+        """
+        try:
+            # Load configuration
+            self.config = load_config()
+
+            # Setup logging
+            self.logger = setup_logging_advanced(self.config)
+            self.logger.info("=" * 60)
+            self.logger.info("ALP Application Starting...")
+            self.logger.info("Version: 1.1.0 - Modular Architecture")
+            self.logger.info("=" * 60)
+
+            # Ensure all directories exist
+            ensure_directories_exist(self.config)
+            self.logger.info("Directory structure verified")
+
+            # Initialize security manager
+            self.security_manager = SecurityManager(self.config)
+            self.logger.info("Security manager initialized")
+
+            # Initialize CLI interface
+            self.cli = ALPCLI(self.config, self.logger, self.security_manager)
+            self.logger.info("CLI interface initialized")
+
+            # Initialize business logic
+            self.business_logic = ALPBusinessLogic(self.config, self.logger)
+            self.logger.info("Business logic initialized")
+
+            # Initialize performance tuner
+            self.performance_tuner = ALPPerformanceTuner(self.config, self.logger)
+            self.logger.info("Performance tuner initialized")
+
+            return True
+
+        except Exception as e:
+            print(f"Error during initialization: {e}")
+            if self.logger:
+                self.logger.error(f"Initialization failed: {e}")
+            return False
+
+    def handle_first_run(self) -> bool:
+        """
+        Handle first-time setup using CLI module.
+
+        Returns:
+            True if setup successful, False otherwise
+        """
+        return self.cli.handle_first_run_setup()
+
+    def authenticate_user(self) -> bool:
+        """
+        Authenticate the user using CLI module.
+
+        Returns:
+            True if authentication successful, False otherwise
+        """
+        return self.cli.handle_authentication()
+
+    def run_main_loop(self) -> int:
+        """
+        Run the main application loop.
+
+        Returns:
+            Exit code (0 for success, 1 for error)
+        """
+        while True:
+            try:
+                # Display menu and get choice
+                self.cli.display_main_menu()
+                choice = self.cli.get_menu_choice()
+
+                # Handle menu choice
+                if choice == "0":
+                    # Exit
+                    self.cli.display_success("Thank you for using ALP!")
+                    return 0
+                elif choice == "1":
+                    # Ingest documents
+                    self.business_logic.ingest_documents(self.cli)
+                elif choice == "2":
+                    # Chat with knowledge base
+                    self.business_logic.chat_with_knowledge_base(self.cli)
+                elif choice == "3":
+                    # Run audit
+                    self.business_logic.run_audit(self.cli)
+                elif choice == "4":
+                    # Create backup
+                    self.business_logic.create_backup(self.cli, self.security_manager)
+                elif choice == "5":
+                    # Show dashboard
+                    self.business_logic.show_dashboard(self.cli)
+                elif choice == "6":
+                    # Display settings
+                    self.cli.display_settings()
+                    self.cli.prompt_continue()
+                elif choice == "7":
+                    # Performance tuning
+                    if self.performance_tuner.handle_performance_tuning_menu(self.cli):
+                        # User chose to return to main menu
+                        continue
+                    else:
+                        # No knowledge base, return to main menu
+                        continue
+                else:
+                    self.cli.display_error("Invalid choice. Please try again.")
+
+            except KeyboardInterrupt:
+                self.cli.display_success("\nExiting ALP...")
+                return 0
+            except Exception as e:
+                self.cli.display_error(f"An error occurred: {e}")
+                self.logger.error(f"Error in main loop: {e}")
+                self.cli.prompt_continue()
+
+    def run(self) -> int:
+        """
+        Run the complete application.
+
+        Returns:
+            Exit code (0 for success, 1 for error)
+        """
+        # Display banner
+        display_banner()
+
+        # Initialize application
+        if not self.initialize():
+            self.cli.display_error("Application initialization failed")
+            return 1
+
+        # Validate that all modules are properly initialized
+        assert self.config is not None
+        assert self.logger is not None
+        assert self.security_manager is not None
+        assert self.cli is not None
+        assert self.business_logic is not None
+        assert self.performance_tuner is not None
+
+        # Check if authentication is required
+        if not self.config.get("security", {}).get("require_authentication", True):
+            self.authenticated = True
+        else:
+            # Check if first-time setup is needed
+            if not self.security_manager.password_file_exists():
+                # First time setup
+                if not self.handle_first_run():
+                    self.cli.display_error("First-time setup failed")
+                    return 1
+                self.authenticated = True
+            else:
+                # Authenticate existing user
+                if not self.authenticate_user():
+                    self.cli.display_error("Authentication failed")
+                    return 1
+                self.authenticated = True
+
+        # Start main application loop
+        if self.authenticated:
+            try:
+                return self.run_main_loop()
+            except Exception as e:
+                self.logger.error(f"Fatal error in main loop: {e}")
+                self.cli.display_error(f"Fatal error: {e}")
+                return 1
+        else:
+            self.cli.display_error("Not authenticated")
+            return 1
+
+
+def main():
+    """Main entry point for the application."""
+    app = ALPApplication()
+    return app.run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -49,22 +49,21 @@ async def lifespan(app: FastAPI):
     try:
         result = initialize_system()
         if result:
-            print("[SUCCESS] System initialized successfully")
+            print("✓ System initialized successfully")
             if app_state.logger:
                 app_state.logger.info("System initialized successfully")
         else:
-            print("[WARNING] System initialization returned False, but continuing...")
+            print("✗ System initialization returned False, but continuing...")
     except Exception as e:
-        print(f"[ERROR] Error during startup: {e}")
+        print(f"✗ Error during startup: {e}")
 
-    print("[SUCCESS] Application ready to serve requests")
+    print("✓ Application ready to serve requests")
     yield
 
     # Shutdown
     print("Shutting down ALP Web API...")
     if app_state.logger:
         app_state.logger.info("Shutting down ALP Web API...")
-
 
 # Initialize FastAPI app with comprehensive OpenAPI documentation
 app = FastAPI(
@@ -135,6 +134,7 @@ except ImportError:
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=["localhost", "127.0.0.1", "0.0.0.0"],
+    allowed_schemes=["http", "https"],  # Allow HTTP for dev, HTTPS for prod
 )
 
 # CORS Configuration
@@ -284,7 +284,6 @@ def initialize_system() -> bool:
     except Exception as e:
         print(f"Failed to initialize system: {e}")
         import traceback
-
         traceback.print_exc()
         return False
 
@@ -319,6 +318,7 @@ def get_chat_engine():
 
 @app.get(
     "/",
+    response_model=Dict[str, str],
     summary="API Root",
     description="Returns basic API information and available endpoints. No authentication required.",
     tags=["General"],
@@ -384,7 +384,7 @@ async def health_check():
     response_model=StatusResponse,
     summary="System Status",
     description="Returns comprehensive system status including model information, "
-    "device configuration, and document count. Requires API key authentication.",
+                "device configuration, and document count. Requires API key authentication.",
     tags=["System"],
     responses={
         200: {
@@ -452,7 +452,7 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     response_model=ChatResponse,
     summary="Ask Question",
     description="Ask a question using RAG (Retrieval-Augmented Generation) pipeline. "
-    "The system retrieves relevant document chunks and generates an answer with source citations.",
+                "The system retrieves relevant document chunks and generates an answer with source citations.",
     tags=["Chat"],
     responses={
         200: {
@@ -461,28 +461,26 @@ async def status_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                 "application/json": {
                     "example": {
                         "question": "What are the main benefits of machine learning?",
-                        "answer": (
-                            "Machine learning offers several key benefits including automation of "
-                            "repetitive tasks, pattern recognition in large datasets, predictive "
-                            "capabilities, and continuous improvement through experience."
-                        ),
+                        "answer": ("Machine learning offers several key benefits including automation of "
+                                   "repetitive tasks, pattern recognition in large datasets, predictive "
+                                   "capabilities, and continuous improvement through experience."),
                         "sources": [
                             {"document": "ml_basics.pdf", "page": 15, "relevance": 0.92}
                         ],
                         "metadata": {
                             "chunks_found": 3,
                             "processing_time": 1.2,
-                            "model_used": "microsoft/DialoGPT-medium",
-                        },
+                            "model_used": "microsoft/DialoGPT-medium"
+                        }
                     }
                 }
-            },
+            }
         },
         401: {"description": "Invalid or missing API key"},
         503: {"description": "Chat module not available"},
-        500: {"description": "Processing error"},
+        500: {"description": "Processing error"}
     },
-    dependencies=[Depends(get_api_key)],
+    dependencies=[Depends(get_api_key)]
 )
 async def chat_endpoint(
     request: ChatRequest, api_key: APIKeyModel = Depends(get_api_key)
@@ -522,7 +520,7 @@ async def chat_endpoint(
             return ChatResponse(
                 question=request.query,
                 answer="I don't have enough information in my knowledge base to answer this question. "
-                "Please try a different question or add more documents.",
+                       "Please try a different question or add more documents.",
                 sources=None,
                 metadata={"chunks_found": 0},
             )
@@ -592,7 +590,7 @@ class IngestResponse(BaseModel):
     response_model=IngestResponse,
     summary="Ingest Documents",
     description="Process and ingest PDF documents into the vector database. "
-    "Supports PDF text extraction, chunking, and embedding generation.",
+                "Supports PDF text extraction, chunking, and embedding generation.",
     tags=["Documents"],
     responses={
         200: {
@@ -604,15 +602,15 @@ class IngestResponse(BaseModel):
                         "files_processed": 3,
                         "chunks_created": 125,
                         "errors": [],
-                        "processing_time": 45.2,
+                        "processing_time": 45.2
                     }
                 }
-            },
+            }
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Ingestion failed"},
+        500: {"description": "Ingestion failed"}
     },
-    dependencies=[Depends(get_api_key)],
+    dependencies=[Depends(get_api_key)]
 )
 async def ingest_endpoint(
     request: Optional[IngestRequest] = None, api_key: APIKeyModel = Depends(get_api_key)
@@ -727,7 +725,7 @@ class DocumentsResponse(BaseModel):
     response_model=DocumentsResponse,
     summary="List Documents",
     description="Retrieve a list of all ingested documents with metadata including "
-    "file names, page counts, and processing dates.",
+                "file names, page counts, and processing dates.",
     tags=["Documents"],
     responses={
         200: {
@@ -740,18 +738,18 @@ class DocumentsResponse(BaseModel):
                                 "filename": "ml_basics.pdf",
                                 "page_count": 25,
                                 "chunk_count": 125,
-                                "processed_date": "2024-01-15T10:30:00Z",
+                                "processed_date": "2024-01-15T10:30:00Z"
                             }
                         ],
-                        "total_count": 1,
+                        "total_count": 1
                     }
                 }
-            },
+            }
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Error retrieving documents"},
+        500: {"description": "Error retrieving documents"}
     },
-    dependencies=[Depends(get_api_key)],
+    dependencies=[Depends(get_api_key)]
 )
 async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
@@ -800,7 +798,7 @@ class MetricsResponse(BaseModel):
     response_model=MetricsResponse,
     summary="System Metrics",
     description="Retrieve comprehensive system performance metrics including health status, "
-    "performance indicators, and database statistics.",
+                "performance indicators, and database statistics.",
     tags=["Monitoring"],
     responses={
         200: {
@@ -812,26 +810,26 @@ class MetricsResponse(BaseModel):
                             "status": "healthy",
                             "uptime": "2 days, 14 hours",
                             "memory_usage": "45%",
-                            "cpu_usage": "12%",
+                            "cpu_usage": "12%"
                         },
                         "performance_metrics": {
                             "avg_response_time": 1.2,
                             "requests_per_minute": 15,
-                            "error_rate": 0.01,
+                            "error_rate": 0.01
                         },
                         "database_stats": {
                             "total_documents": 25,
                             "total_chunks": 1250,
-                            "storage_size": "45MB",
-                        },
+                            "storage_size": "45MB"
+                        }
                     }
                 }
-            },
+            }
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Error retrieving metrics"},
+        500: {"description": "Error retrieving metrics"}
     },
-    dependencies=[Depends(get_api_key)],
+    dependencies=[Depends(get_api_key)]
 )
 async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
@@ -910,15 +908,15 @@ class BackupResponse(BaseModel):
                         "backup_file": "alp_backup_20240115_143022.enc",
                         "size_mb": 125.5,
                         "encrypted": True,
-                        "timestamp": "2024-01-15T14:30:22Z",
+                        "timestamp": "2024-01-15T14:30:22Z"
                     }
                 }
-            },
+            }
         },
         401: {"description": "Invalid or missing API key"},
-        500: {"description": "Backup creation failed"},
+        500: {"description": "Backup creation failed"}
     },
-    dependencies=[Depends(get_api_key)],
+    dependencies=[Depends(get_api_key)]
 )
 async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     """
