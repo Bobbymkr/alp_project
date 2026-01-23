@@ -5,16 +5,13 @@ Description: Clean, maintainable main entry point with separated concerns
 Follows PROJECT RULES: Security First, User Authentication, Clean Code
 """
 
+from __future__ import annotations
+
 import argparse
 import logging
 import os
 import sys
-from typing import Any, Dict, Optional
-
-# Add src directory to path
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+from typing import Any
 
 # Import separated modules
 from src.business_logic import ALPBusinessLogic
@@ -28,6 +25,11 @@ from src.utils import (
     setup_logging_advanced,
 )
 
+# Add src directory to path
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 
 class ALPApplication:
     """
@@ -36,17 +38,17 @@ class ALPApplication:
     This is now a lightweight orchestrator that delegates to specialized modules.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the ALP application."""
-        self.config: Optional[Dict[str, Any]] = None
-        self.logger: Optional[logging.Logger] = None
-        self.security_manager: Optional[SecurityManager] = None
+        self.config: dict[str, Any] = None  # type: ignore[assignment]
+        self.logger: logging.Logger = None  # type: ignore[assignment]
+        self.security_manager: SecurityManager = None  # type: ignore[assignment]
         self.authenticated: bool = False
 
         # Module instances
-        self.cli: Optional[ALPCLI] = None
-        self.business_logic: Optional[ALPBusinessLogic] = None
-        self.performance_tuner: Optional[ALPPerformanceTuner] = None
+        self.cli: ALPCLI = None  # type: ignore[assignment]
+        self.business_logic: ALPBusinessLogic = None  # type: ignore[assignment]
+        self.performance_tuner: ALPPerformanceTuner = None  # type: ignore[assignment]
 
     def initialize(self) -> bool:
         """
@@ -154,7 +156,7 @@ class ALPApplication:
                     self.business_logic.manual_auto_pilot_test(self.cli)
                 elif choice == "8":
                     # Performance tuning
-                    self.performance_tuner.show_menu(self.cli)
+                    self.performance_tuner.handle_performance_tuning_menu(self.cli)
 
             except KeyboardInterrupt:
                 self.cli.display_success("\nExiting ALP...")
@@ -176,7 +178,7 @@ class ALPApplication:
 
         # Initialize application
         if not self.initialize():
-            self.cli.display_error("Application initialization failed")
+            print("Application initialization failed")
             return 1
 
         # Validate that all modules are properly initialized
@@ -192,7 +194,7 @@ class ALPApplication:
             self.authenticated = True
         else:
             # Check if first-time setup is needed
-            if not self.security_manager.password_file_exists():
+            if not self.security_manager.get_security_status()["password_file_exists"]:
                 # First time setup
                 if not self.handle_first_run():
                     self.cli.display_error("First-time setup failed")

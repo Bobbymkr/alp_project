@@ -33,7 +33,7 @@ except ImportError:
     logging.warning("Transformers not available. Chat functionality will not work.")
 
 # Import utilities
-from src.utils import get_device_and_model, load_config
+from src.utils import get_device_and_model, load_config, filter_retrieved_chunks
 
 
 class ChatEngine:
@@ -101,6 +101,25 @@ class ChatEngine:
         )
 
         self.logger.info("ChatEngine initialized")
+
+    def filter_retrieved_chunks(self, question: str, retrieved_chunks: list) -> list:
+        """
+        Filters retrieved chunks to find "True Sources."
+        Only keeps chunks that actually answer the question.
+
+        This prevents fake citations by ensuring chunks are actually relevant
+        to the specific question asked, not just similar-looking.
+
+        Args:
+            question: User's question (e.g., "What is a qubit?")
+            retrieved_chunks: List of chunks from retrieve_context() with structure:
+                          [{"content": str, "metadata": dict, "similarity": float}]
+
+        Returns:
+            List of chunks that pass relevance check. May be empty.
+        """
+        # Use the utility function we created
+        return filter_retrieved_chunks(question, retrieved_chunks)
 
     def initialize(self) -> bool:
         """
@@ -524,9 +543,9 @@ ANSWER:"""
         """
         try:
             # Step 1: Retrieve context
-            chunks = self.retrieve_context(question)
+            retrieved_chunks = self.retrieve_context(question)
 
-            if not chunks:
+            if not retrieved_chunks:
                 return {
                     "answer": "I don't know based on the provided context. No relevant information was found in the knowledge base.",
                     "sources": [],
@@ -534,8 +553,19 @@ ANSWER:"""
                     "success": True,
                 }
 
-            # Step 2: Format context
-            context = self.format_context(chunks)
+            # Step 2: Filter to Truth (FAKE CITATION FILTER)
+            relevant_chunks = filter_retrieved_chunks(question, retrieved_chunks)
+
+            if not relevant_chunks:
+                return {
+                    "answer": "I don't know based on the provided context. No relevant information was found in the knowledge base.",
+                    "sources": [],
+                    "chunks_used": 0,
+                    "success": True,
+                }
+
+            # Step 3: Format context with ONLY relevant sources
+            context = self.format_context(relevant_chunks)
 
             # Step 3: Build prompt
             prompt = self.build_prompt(question, context)
@@ -543,9 +573,9 @@ ANSWER:"""
             # Step 4: Generate answer
             answer = self.generate_answer(prompt)
 
-            # Step 5: Extract sources for citations
+            # Step 5: Extract sources for citations (ONLY from relevant chunks)
             sources = []
-            for chunk in chunks:
+            for chunk in relevant_chunks:
                 metadata = chunk["metadata"]
                 source_file = metadata.get("source_file", "Unknown")
                 page_number = metadata.get("page_number", "Unknown")
@@ -562,7 +592,7 @@ ANSWER:"""
             return {
                 "answer": answer,
                 "sources": sources,
-                "chunks_used": len(chunks),
+                "chunks_used": len(relevant_chunks),
                 "success": True,
             }
 

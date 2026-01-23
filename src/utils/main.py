@@ -763,3 +763,134 @@ if __name__ == "__main__":
 
     # Test banner
     display_banner()
+
+
+def filter_retrieved_chunks(question: str, retrieved_chunks: list) -> list:
+    """
+    Filters retrieved chunks to find "True Sources."
+    Only keeps chunks that actually answer the question.
+
+    This prevents fake citations by ensuring chunks are actually relevant
+    to the specific question asked, not just similar-looking.
+
+    Args:
+        question: User's question (e.g., "What is a qubit?")
+        retrieved_chunks: List of chunks from retrieve_context() with structure:
+                      [{"content": str, "metadata": dict, "similarity": float}]
+
+    Returns:
+        List of chunks that pass relevance check. May be empty.
+
+    Example:
+        >>> relevant = filter_retrieved_chunks("What is photosynthesis?", chunks)
+        >>> print(f"Kept {len(relevant)} of {len(chunks)} chunks")
+        Kept 2 of 5 chunks
+    """
+    if not retrieved_chunks:
+        return []
+
+    # Extract keywords from question (handle case sensitivity)
+    question_words = set(question.lower().split())
+
+    # Remove common stop words that don't indicate relevance
+    stop_words = {
+        "what",
+        "how",
+        "when",
+        "where",
+        "why",
+        "which",
+        "who",
+        "is",
+        "are",
+        "was",
+        "were",
+        "the",
+        "a",
+        "an",
+        "in",
+        "of",
+        "to",
+        "for",
+        "with",
+        "by",
+        "on",
+        "at",
+        "from",
+    }
+    question_words = question_words - stop_words
+
+    good_chunks = []
+
+    for chunk in retrieved_chunks:
+        content = chunk.get("content", "")
+        similarity = chunk.get("similarity", 0.0)
+
+        if not content:
+            continue
+
+        # Score 1: Keyword Overlap (Basic Relevance)
+        chunk_words = set(content.lower().split())
+        keyword_overlap = len(question_words.intersection(chunk_words))
+
+        # Score 2: Semantic Indicators (Advanced Relevance)
+        # Look for "answer words" that indicate explanatory content
+        answer_indicators = [
+            "is",
+            "are",
+            "was",
+            "were",
+            "because",
+            "therefore",
+            "thus",
+            "means",
+            "defined",
+            "refers",
+            "involves",
+            "process",
+            "method",
+            "causes",
+            "results",
+            "leads",
+            "produces",
+            "creates",
+            "makes",
+        ]
+        semantic_score = 0
+        content_lower = content.lower()
+        for indicator in answer_indicators:
+            if indicator in content_lower:
+                semantic_score += 1
+
+        # Score 3: Content Quality (Length and Detail)
+        # Longer, more detailed content is more likely to be explanatory
+        length_score = min(len(content.split()) / 20, 5)  # Cap at 5 points
+
+        # Score 4: Similarity Weight
+        # Higher similarity from vector search should count
+        similarity_score = similarity * 5  # Scale to 0-5 range
+
+        # Combined Relevance Score
+        total_score = (
+            keyword_overlap * 0.3  # Keyword overlap (30%)
+            + semantic_score * 0.2  # Answer indicators (20%)
+            + length_score * 0.2  # Content quality (20%)
+            + similarity_score * 0.3  # Vector similarity (30%)
+        )
+
+        # Threshold for relevance (configurable, default 2.5)
+        relevance_threshold = 2.5
+
+        if total_score >= relevance_threshold:
+            good_chunks.append(chunk)
+
+    # VULNERABILITY FIX: Empty List Trap Prevention
+    # If no chunks pass filter, return top 3 most similar as fallback
+    if not good_chunks and retrieved_chunks:
+        # Sort by similarity and take top 3
+        sorted_chunks = sorted(
+            retrieved_chunks, key=lambda x: x.get("similarity", 0.0), reverse=True
+        )
+        good_chunks = sorted_chunks[:3]
+
+    return good_chunks

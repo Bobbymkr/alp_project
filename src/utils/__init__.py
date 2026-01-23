@@ -23,6 +23,7 @@ from .main import (
     save_processing_history,
     add_processing_record,
     get_device_and_model,
+    filter_retrieved_chunks,
 )
 
 from .rotation import (
@@ -54,6 +55,7 @@ __all__ = [
     "save_processing_history",
     "add_processing_record",
     "get_device_and_model",
+    "filter_retrieved_chunks",
     # Rotation utilities
     "rotate_pilot_logs",
     "check_rotation_needed",
