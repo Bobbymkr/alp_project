@@ -345,9 +345,15 @@
                     headers['X-API-Key'] = CONFIG.apiKey;
                 }
 
+                // Create AbortController for timeout
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 300000); // 300 seconds timeout for CPU
+
                 const response = await fetch(`${API_URL}/status`, {
-                    headers: headers
+                    headers: headers,
+                    signal: controller.signal
                 });
+                clearTimeout(timeoutId);
                 const data = await response.json();
 
                 if (data.status === 'online') {

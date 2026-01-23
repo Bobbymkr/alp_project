@@ -9,7 +9,7 @@
 const CONFIG = {
     // API Server URL
     // Change this to match your backend server
-    apiUrl: 'http://localhost:8000',
+    apiUrl: 'http://localhost:8001',
 
     // API Key (optional)
     // Set this if your API requires authentication
@@ -17,5 +17,5 @@ const CONFIG = {
     apiKey: 'sk-alp-prod-secure-default',
 
     // Request timeout in milliseconds
-    timeout: 180000  // 180 seconds (3 minutes) for LLM processing
+    timeout: 300000  // 300 seconds (5 minutes) for LLM processing on CPU
 };

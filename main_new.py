@@ -195,7 +195,7 @@ class ALPApplication:
             self.authenticated = True
         else:
             # Check if first-time setup is needed
-            if not self.security_manager.password_file_exists():
+            if self.security_manager.is_first_run():
                 # First time setup
                 if not self.handle_first_run():
                     self.cli.display_error("First-time setup failed")

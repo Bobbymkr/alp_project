@@ -248,7 +248,7 @@ class AnalyticsEngine:
             Dictionary with auto-pilot metrics for dashboard display
         """
         status_data = {
-            "auto_pilot_enabled": "Enabled",
+            "auto_pilot_enabled": True,
             "pilot_last_run": "Never",
             "pilot_confidence": "Not Run Yet",
             "pilot_score": "N/A",
@@ -305,7 +305,7 @@ class AnalyticsEngine:
 
         except Exception as e:
             self.logger.warning(f"Error reading auto-pilot status: {str(e)}")
-            status_data["auto_pilot_enabled"] = "Error Reading Status"
+            status_data["auto_pilot_enabled"] = False
 
         return status_data
 
