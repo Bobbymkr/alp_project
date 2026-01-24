@@ -357,13 +357,182 @@ Question:
         ]
 
 
+def verify_truth(
+    answer: str, question: str, context: str, llm_manager: LLMManager
+) -> Dict[str, Any]:
+    """
+    Verify that the answer is explicitly supported by the context text.
+
+    This function implements the "Truth Check" mechanism to eliminate fake citations.
+    It performs three layers of verification:
+    1. Explicit claim verification (YES/NO)
+    2. Semantic consistency check
+    3. Conflict detection within source text
+
+    Args:
+        answer: The answer string to verify
+        question: The original question asked
+        context: The source text context
+        llm_manager: Initialized LLMManager instance
+
+    Returns:
+        Dictionary with:
+        - 'truth_score': int (0-3)
+        - 'explicit_support': bool
+        - 'semantic_consistency': bool
+        - 'has_conflicts': bool
+        - 'explanation': str
+        - 'error': str (if error occurred)
+    """
+    try:
+        # Limit context size for truth checking
+        limited_context = context[:4000] if len(context) > 4000 else context
+
+        # Layer 1: Explicit Claim Verification
+        explicit_prompt = f"""You are a fact-checker. Review the text below and answer ONLY Yes or No.
+
+Question: {question}
+Answer to verify: {answer}
+
+Does the text explicitly state or directly support this answer?
+Answer ONLY Yes if the exact claim is clearly stated in the text.
+Answer ONLY No if the claim is not explicitly stated or contradicted.
+
+Text:
+{limited_context}
+
+Answer (Yes or No only):"""
+
+        try:
+            explicit_response = llm_manager.generate_text(
+                explicit_prompt, max_tokens=10
+            )
+            explicit_response = explicit_response.strip().lower()
+            explicit_support = explicit_response.startswith("yes")
+        except Exception as e:
+            logging.getLogger("ALP").warning(f"Explicit verification failed: {str(e)}")
+            explicit_support = False
+
+        # Layer 2: Semantic Consistency Check
+        semantic_prompt = f"""You are a semantic analyzer. Review the text below and answer ONLY Yes or No.
+
+Question: {question}
+Answer: {answer}
+
+Is the answer semantically consistent with the meaning of the text?
+Consider paraphrasing and implied meaning, but not contradictions.
+Answer Yes if the answer aligns with the text's overall meaning.
+Answer No if the answer contradicts the text's meaning.
+
+Text:
+{limited_context}
+
+Answer (Yes or No only):"""
+
+        try:
+            semantic_response = llm_manager.generate_text(
+                semantic_prompt, max_tokens=10
+            )
+            semantic_response = semantic_response.strip().lower()
+            semantic_consistency = semantic_response.startswith("yes")
+        except Exception as e:
+            logging.getLogger("ALP").warning(f"Semantic verification failed: {str(e)}")
+            semantic_consistency = False
+
+        # Layer 3: Conflict Detection
+        conflict_prompt = f"""You are a conflict detector. Review the text below and answer ONLY Yes or No.
+
+Question: {question}
+Answer: {answer}
+
+Does the text contain information that contradicts or conflicts with this answer?
+Answer Yes if the text says something opposite or incompatible.
+Answer No if the text is consistent or doesn't address the topic.
+
+Text:
+{limited_context}
+
+Answer (Yes or No only):"""
+
+        try:
+            conflict_response = llm_manager.generate_text(
+                conflict_prompt, max_tokens=10
+            )
+            conflict_response = conflict_response.strip().lower()
+            has_conflicts = conflict_response.startswith("yes")
+        except Exception as e:
+            logging.getLogger("ALP").warning(f"Conflict detection failed: {str(e)}")
+            has_conflicts = False
+
+        # Calculate truth score (0-3) with conflict detection and partial credit logic
+        truth_score = 0
+        explanation_parts = []
+
+        if explicit_support and not has_conflicts:
+            truth_score = 3
+            explanation_parts.append("Explicit textual support with no conflicts")
+        elif semantic_consistency and not has_conflicts:
+            truth_score = 2
+            explanation_parts.append("Semantically consistent with text meaning")
+        elif explicit_support and has_conflicts:
+            truth_score = 1
+            explanation_parts.append("Explicit support but conflicts detected")
+        elif semantic_consistency and has_conflicts:
+            truth_score = 1
+            explanation_parts.append("Semantic consistency but conflicts detected")
+        elif explicit_support or semantic_consistency:
+            truth_score = 1
+            explanation_parts.append("Partial support with ambiguity")
+        else:
+            truth_score = 0
+            explanation_parts.append("No textual support found")
+
+        # Enhanced conflict detection: Check for mixed Yes/No responses
+        if has_conflicts and (explicit_support or semantic_consistency):
+            explanation_parts.append("Content confusion - mixed evidence")
+            # Reduce score for severe conflicts
+            if truth_score > 1:
+                truth_score = 1
+
+        # Build detailed explanation
+        explanation = "; ".join(explanation_parts)
+        if has_conflicts:
+            explanation += " (conflicts detected)"
+        if explicit_support:
+            explanation += " (explicit support)"
+        elif semantic_consistency:
+            explanation += " (semantic consistency)"
+
+        return {
+            "truth_score": truth_score,
+            "explicit_support": explicit_support,
+            "semantic_consistency": semantic_consistency,
+            "has_conflicts": has_conflicts,
+            "explanation": explanation,
+            "error": None,
+        }
+
+    except Exception as e:
+        error_msg = f"Error in truth verification: {str(e)}"
+        logging.getLogger("ALP").error(error_msg)
+        return {
+            "truth_score": 0,
+            "explicit_support": False,
+            "semantic_consistency": False,
+            "has_conflicts": True,
+            "explanation": f"Verification failed: {str(e)}",
+            "error": error_msg,
+        }
+
+
 def answer_quiz(
     questions: List[str], context: str, llm_manager: LLMManager
 ) -> List[Dict[str, Any]]:
     """
-    Answer questions using ONLY the provided context.
+    Answer questions using ONLY the provided context with truth verification.
 
     For each question, instructs Llama 3 to answer strictly from context.
+    Then applies truth checking to eliminate fake citations.
     If information is not in context, model should say "I don't know".
 
     Args:
@@ -372,7 +541,7 @@ def answer_quiz(
         llm_manager: Initialized LLMManager instance
 
     Returns:
-        List of dictionaries with 'question', 'answer', and 'is_valid' keys
+        List of dictionaries with enhanced truth verification data
     """
     # Limit context size
     limited_context = context[:5000] if len(context) > 5000 else context
@@ -410,16 +579,53 @@ Answer (using ONLY the context above):
             if any(phrase in answer_lower for phrase in uncertainty_phrases):
                 is_valid = False
 
-            answers.append(
-                {"question": question, "answer": answer, "is_valid": is_valid}
-            )
+            # NEW: Apply truth checking to eliminate fake citations
+            truth_verification = verify_truth(answer, question, context, llm_manager)
+            truth_score = truth_verification.get("truth_score", 0)
+
+            # Enhanced result structure with truth verification data
+            answer_result = {
+                "question": question,
+                "answer": answer,
+                "is_valid": is_valid,
+                "truth_score": truth_score,
+                "explicit_support": truth_verification.get("explicit_support", False),
+                "semantic_consistency": truth_verification.get(
+                    "semantic_consistency", False
+                ),
+                "has_conflicts": truth_verification.get("has_conflicts", False),
+                "truth_explanation": truth_verification.get("explanation", ""),
+                "verification_error": truth_verification.get("error", None),
+            }
+
+            # Log truth check warnings for auditor awareness
+            if truth_score == 0 and is_valid:
+                logging.getLogger("ALP").warning(
+                    f"[AUDITOR] Fake Citation Detected: Question '{question}' has confident answer but no textual support"
+                )
+            elif truth_score == 1 and is_valid:
+                logging.getLogger("ALP").warning(
+                    f"[AUDITOR] Content Confusion: Question '{question}' has partial support with conflicts"
+                )
+
+            answers.append(answer_result)
 
         except Exception as e:
             error_msg = f"Error answering question '{question}': {str(e)}"
             logging.getLogger("ALP").warning(error_msg)
-            # Fail-soft: mark as invalid on error
+            # Fail-soft: mark as invalid on error with truth check failure
             answers.append(
-                {"question": question, "answer": f"Error: {str(e)}", "is_valid": False}
+                {
+                    "question": question,
+                    "answer": f"Error: {str(e)}",
+                    "is_valid": False,
+                    "truth_score": 0,
+                    "explicit_support": False,
+                    "semantic_consistency": False,
+                    "has_conflicts": True,
+                    "truth_explanation": f"Processing failed: {str(e)}",
+                    "verification_error": error_msg,
+                }
             )
 
     return answers
@@ -536,23 +742,51 @@ def verify_document(
         logger.info("Answering quiz questions...")
         answers = answer_quiz(questions, context, llm_manager)
 
-        # Score results (count valid answers)
-        score = sum(1 for ans in answers if ans.get("is_valid", False))
+        # NEW: Enhanced scoring with truth verification
+        # Calculate both traditional score and truth-based score
+        traditional_score = sum(1 for ans in answers if ans.get("is_valid", False))
+        truth_score = sum(ans.get("truth_score", 0) for ans in answers)
         total_questions = len(questions)
 
-        # Determine status
-        if score >= 2:
+        # Use truth score as primary metric, fallback to traditional for compatibility
+        final_score = truth_score if truth_score > 0 else traditional_score
+
+        # Enhanced status determination with truth verification
+        if final_score >= 6:  # Average truth score >= 2 per question
             status = "PASS"
+        elif final_score >= 3:  # Average truth score >= 1 per question
+            status = "REVIEW NEEDED"
         else:
             status = "URGENT REVIEW"
 
+        # Log truth verification summary
+        high_confidence = sum(1 for ans in answers if ans.get("truth_score", 0) >= 2)
+        fake_citations = sum(
+            1
+            for ans in answers
+            if ans.get("is_valid", False) and ans.get("truth_score", 0) == 0
+        )
+
+        if fake_citations > 0:
+            logger.warning(
+                f"[AUDITOR] Detected {fake_citations} fake citations out of {total_questions} questions"
+            )
+
+        logger.info(
+            f"[AUDITOR] Truth Verification: {final_score}/9 possible, {high_confidence} high-confidence answers"
+        )
+
         result = {
-            "score": score,
+            "score": final_score,
+            "traditional_score": traditional_score,
+            "truth_score": truth_score,
             "total_questions": total_questions,
             "status": status,
             "questions": answers,
             "source_file": source_file,
             "error": None,
+            "high_confidence_count": high_confidence,
+            "fake_citation_count": fake_citations,
         }
 
         # Log report

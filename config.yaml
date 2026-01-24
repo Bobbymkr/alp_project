@@ -132,6 +132,14 @@ tuning:
   require_punctuation: true
   results_file: logs/tuning_results.txt
   config_locked: false
+audit:
+  truth_check:
+    enabled: true
+    strict_mode: true
+    conflict_threshold: 0.5
+    partial_credit_enabled: true
+    max_context_length: 4000
+    warning_threshold: 1
 api:
   api_key: ${ALP_API_KEY:sk-alp-prod-secure-default}
   allowed_origins:

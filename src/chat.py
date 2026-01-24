@@ -258,14 +258,30 @@ class ChatEngine:
 
             print("[PASS] Tokenizer loaded")
 
-            # Load model
-            model = AutoModelForCausalLM.from_pretrained(
-                self.model_name,
-                torch_dtype=torch.float16 if self.device == "cuda" else torch.float32,
-                device_map=self.device if self.device == "cuda" else None,
-                trust_remote_code=True,
-                low_cpu_mem_usage=True,
-            )
+            # Load model with progress feedback
+            print(f"   Downloading/loading model {self.model_name}...")
+            print("   This may take several minutes on first run...")
+
+            try:
+                model = AutoModelForCausalLM.from_pretrained(
+                    self.model_name,
+                    torch_dtype=torch.float16
+                    if self.device == "cuda"
+                    else torch.float32,
+                    device_map=self.device if self.device == "cuda" else None,
+                    trust_remote_code=True,
+                    low_cpu_mem_usage=True,
+                    resume_download=True,
+                )
+            except Exception as download_error:
+                # Try again with different settings if first attempt fails
+                print("   Retrying with different settings...")
+                model = AutoModelForCausalLM.from_pretrained(
+                    self.model_name,
+                    torch_dtype=torch.float32,  # Use float32 for better compatibility
+                    trust_remote_code=True,
+                    low_cpu_mem_usage=False,  # Disable this if causing issues
+                )
 
             # Move to device if CPU
             if self.device == "cpu":

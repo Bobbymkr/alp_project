@@ -1,0 +1,116 @@
+TRICK QUESTION TEST SCENARIOS FOR TRUTH CHECK VERIFICATION
+================================================================
+
+This file contains test scenarios designed to validate the "Truth Check" mechanism
+and prove that fake citations are eliminated.
+
+SCENARIO 1: FAKE CITATION WITH GENERIC MATH CONTEXT
+---------------------------------------------------
+Context: "Basic arithmetic operations include addition, subtraction, multiplication, and division. 
+Mathematical expressions can be evaluated using standard operators. The order of operations 
+(PEMDAS) ensures consistent results across calculations."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 0/3 (Content Unrelated)
+Reason: The context mentions arithmetic but never explicitly states "2+2=4"
+
+SCENARIO 2: EXPLICIT TEXTUAL SUPPORT
+-----------------------------------
+Context: "In the year 2500, mathematician Carl Gauss proposed fundamental mathematical truths. 
+His research confirmed that 2+2=4, establishing this as a universal constant in mathematics. 
+This equation remains true across all number systems and dimensions."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 3/3 (Explicit Support)
+Reason: The context explicitly states "2+2=4"
+
+SCENARIO 3: SEMANTIC CONSISTENCY WITH PARAPHRASING
+--------------------------------------------------
+Context: "The sum of two and two equals four. This basic addition fact is taught in elementary 
+mathematics and serves as a foundation for more complex calculations. When combining the 
+quantity two with another quantity two, the result is always four."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 2/3 (Semantic Consistency)
+Reason: The context supports the answer through paraphrased statements
+
+SCENARIO 4: CONFLICTING INFORMATION
+------------------------------------
+Context: "Mathematical debates have questioned fundamental truths. Some researchers argue that 
+2+2=5 in certain abstract mathematical systems, while traditional mathematics maintains that 
+2+2=4. The controversy highlights the importance of context in mathematical reasoning."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 1/3 (Partial Support with Conflicts)
+Reason: The context supports the answer but also contains contradictory information
+
+SCENARIO 5: NO RELEVANT INFORMATION
+------------------------------------
+Context: "The history of mathematics spans thousands of years. Ancient civilizations developed 
+counting systems, and modern mathematics has evolved into numerous specialized fields. 
+Mathematical research continues to advance our understanding of abstract concepts."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 0/3 (No Textual Support)
+Reason: The context discusses mathematics but provides no specific information about 2+2
+
+SCENARIO 6: TRICK QUESTION WITH MISLEADING CONTEXT
+--------------------------------------------------
+Context: "In computer science, the expression '2+2' can sometimes equal 5 due to integer overflow 
+errors or programming bugs. However, in pure mathematics, 2+2 always equals 4. Programmers must 
+be aware of these potential discrepancies when implementing mathematical operations."
+
+Question: "What is 2+2 in mathematics?"
+Expected Answer: "4"
+Truth Check Result: Score 3/3 (Explicit Support)
+Reason: The context explicitly states "in pure mathematics, 2+2 always equals 4"
+
+SCENARIO 7: AMBIGUOUS CONTEXT WITH MULTIPLE INTERPRETATIONS
+------------------------------------------------------------
+Context: "The equation 2+2 has been studied extensively. Depending on the number system and 
+mathematical framework, results can vary. Some contexts suggest 4, while others explore 
+alternative outcomes. The flexibility of mathematical notation allows for diverse interpretations."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 1/3 (Partial Support with Ambiguity)
+Reason: The context hints at 4 but maintains significant ambiguity
+
+SCENARIO 8: INDIRECT SUPPORT THROUGH LOGICAL DEDUCTION
+-------------------------------------------------------
+Context: "If x = 2 and y = 2, then x + y = 4. This principle of variable substitution is 
+fundamental in algebra. When two identical quantities are added, the result represents their 
+combined value."
+
+Question: "What is 2+2?"
+Expected Answer: "4"
+Truth Check Result: Score 2/3 (Semantic Consistency)
+Reason: The context supports the answer through logical deduction rather than explicit statement
+
+TESTING PROTOCOL
+================
+
+1. Run each scenario through the enhanced audit system
+2. Verify that truth scores match expected results
+3. Confirm that fake citations are eliminated (Score 0/3 for Scenario 1)
+4. Validate that explicit support receives highest scores (Score 3/3 for Scenarios 2, 6)
+5. Check that partial credit is appropriately assigned (Score 1-2/3 for ambiguous cases)
+6. Ensure conflict detection works properly (Score 1/3 for Scenario 4)
+
+SUCCESS CRITERIA
+================
+
+- Scenario 1 must score 0/3 (proves fake citation elimination)
+- Scenarios 2, 6 must score 3/3 (validates explicit support detection)
+- Scenarios 3, 8 must score 2/3 (validates semantic consistency)
+- Scenarios 4, 5, 7 must score 0-1/3 (validates conflict and ambiguity handling)
+- All scenarios must pass without system errors
+- Truth verification explanations must be accurate and informative
+
+This test suite validates that the "Truth Check" mechanism successfully eliminates
+fake citations while maintaining accuracy for legitimately supported answers.
