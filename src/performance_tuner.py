@@ -5,6 +5,7 @@ Description: Performance optimization and tuning functionalities
 Separated from main application for better maintainability
 """
 
+import logging
 import os
 import subprocess
 import sys
@@ -20,6 +21,7 @@ except ImportError:
 
 # Import ALP modules
 from src.analytics import get_tuning_config, log_tuning_result, run_precise_latency_test
+from src.cli import ALPCLI
 from src.utils import load_config
 
 
@@ -34,13 +36,13 @@ class ALPPerformanceTuner:
     - Automated tuning suite
     """
 
-    def __init__(self, config: Dict[str, Any], logger):
+    def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """Initialize performance tuner with configuration and logger."""
         self.config = config
         self.logger = logger
         self.console = Console() if RICH_AVAILABLE else None
 
-    def handle_performance_tuning_menu(self, cli_interface) -> bool:
+    def handle_performance_tuning_menu(self, cli_interface: ALPCLI) -> bool:
         """
         Handle the performance tuning menu and user choices.
 

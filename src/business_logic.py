@@ -6,6 +6,7 @@ Handles document ingestion, chat, audits, and performance tuning
 """
 
 import json
+import logging
 import os
 from datetime import datetime
 from typing import Any, Dict, List
@@ -29,7 +30,9 @@ from src.analytics import (
     run_latency_test,
 )
 from src.chat import create_chat_engine
+from src.cli import ALPCLI
 from src.ingest import IngestionOrchestrator
+from src.security import SecurityManager
 from src.utils import calculate_file_hash
 
 
@@ -41,13 +44,13 @@ class ALPBusinessLogic:
     This separation allows for easier testing and maintainability.
     """
 
-    def __init__(self, config: Dict[str, Any], logger):
+    def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """Initialize business logic with configuration and logger."""
         self.config = config
         self.logger = logger
         self.console = Console() if RICH_AVAILABLE else None
 
-    def ingest_documents(self, cli_interface) -> bool:
+    def ingest_documents(self, cli_interface: ALPCLI) -> bool:
         """
         Process PDFs from data/new_books directory.
 
@@ -179,7 +182,7 @@ class ALPBusinessLogic:
 
         return success_count > 0
 
-    def chat_with_knowledge_base(self, cli_interface) -> bool:
+    def chat_with_knowledge_base(self, cli_interface: ALPCLI) -> bool:
         """
         Interactive chat with the knowledge base using RAG.
 
@@ -260,7 +263,7 @@ class ALPBusinessLogic:
         cli_interface.prompt_continue()
         return True
 
-    def run_audit(self, cli_interface) -> bool:
+    def run_audit(self, cli_interface: ALPCLI) -> bool:
         """
         Run consistency audit on a selected document.
 
@@ -424,7 +427,7 @@ class ALPBusinessLogic:
                     f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}"
                 )
 
-    def create_backup(self, cli_interface, security_manager) -> bool:
+    def create_backup(self, cli_interface: ALPCLI, security_manager: SecurityManager) -> bool:
         """
         Create a backup of the database.
 
@@ -458,7 +461,7 @@ class ALPBusinessLogic:
             cli_interface.display_error("Backup failed")
             return False
 
-    def show_dashboard(self, cli_interface) -> bool:
+    def show_dashboard(self, cli_interface: ALPCLI) -> bool:
         """
         Display the Master Dashboard with UI/UX best practices using Rich.
 
@@ -914,7 +917,7 @@ class ALPBusinessLogic:
 
         return status_data
 
-    def manual_auto_pilot_test(self, cli_interface) -> bool:
+    def manual_auto_pilot_test(self, cli_interface: ALPCLI) -> bool:
         """
         Manually trigger auto-pilot verification on recently ingested documents.
 
