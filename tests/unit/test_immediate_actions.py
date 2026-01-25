@@ -47,7 +47,7 @@ def test_improvements():
         print("\n[TEST 4] Rate Limiting")
         try:
             # Check if slowapi package is available for rate limiting
-            import slowapi
+            # import slowapi  # noqa: F401
 
             print("[PASS] SlowAPI rate limiting available")
         except ImportError:

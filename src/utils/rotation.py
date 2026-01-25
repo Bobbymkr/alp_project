@@ -5,11 +5,11 @@ Description: Handles log file rotation to prevent performance degradation
 """
 
 import os
-import shutil
-import yaml
 import zipfile
 from datetime import datetime
 from typing import Optional
+
+import yaml
 
 
 def rotate_pilot_logs() -> Optional[str]:
@@ -27,7 +27,7 @@ def rotate_pilot_logs() -> Optional[str]:
     """
     try:
         # Load configuration
-        with open("config.yaml", "r", encoding="utf-8") as f:
+        with open("config.yaml", encoding="utf-8") as f:
             config = yaml.safe_load(f)
 
         logs_config = config.get("logs", {})
@@ -56,7 +56,7 @@ def rotate_pilot_logs() -> Optional[str]:
             f.write(f"Started: {datetime.now().isoformat()}\n")
             f.write("=" * 50 + "\n")
 
-        return pilot_path
+        return pilot_path  # pilot_path is guaranteed to exist here
 
     except Exception as e:
         print(f"Error during log rotation: {str(e)}")

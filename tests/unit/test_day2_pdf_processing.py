@@ -3,6 +3,7 @@ Day 2 PDF Processing Tests
 Tests for PDFProcessor class implementation.
 """
 
+import inspect
 import os
 import sys
 
@@ -147,7 +148,7 @@ print("\n[TEST 7] PyMuPDF Availability")
 print("-" * 70)
 
 try:
-    import fitz
+    import fitz  # noqa: F401
 
     test("PyMuPDF (fitz) is available", True)
     pymupdf_available = True
@@ -163,7 +164,6 @@ print("\n[TEST 8] Utility Integration")
 print("-" * 70)
 
 # Check that validate_pdf uses validate_pdf_file utility
-import inspect
 
 source = inspect.getsource(processor.validate_pdf)
 test("validate_pdf uses validate_pdf_file utility", "validate_pdf_file" in source)
@@ -179,8 +179,6 @@ test("extract_text uses log_failed_file utility", "log_failed_file" in source)
 # Test 9: Type hints
 print("\n[TEST 9] Type Hints")
 print("-" * 70)
-
-import inspect
 
 # Check extract_text signature
 sig = inspect.signature(processor.extract_text)

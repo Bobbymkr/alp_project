@@ -259,7 +259,7 @@ class AnalyticsEngine:
             # Read auto-pilot status file
             status_file = "logs/auto_pilot_status.json"
             if os.path.exists(status_file):
-                with open(status_file, "r", encoding="utf-8") as f:
+                with open(status_file, encoding="utf-8") as f:
                     pilot_data = json.load(f)
 
                 # Extract metrics

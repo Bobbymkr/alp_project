@@ -5,15 +5,15 @@ Description: Comprehensive tests for truth verification mechanism
 Tests the verify_truth() function and integration with answer_quiz()
 """
 
-import unittest
-from unittest.mock import Mock, patch
-import sys
 import os
+import sys
+import unittest
+from unittest.mock import Mock
 
 # Add src directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from src.audit import verify_truth, answer_quiz, LLMManager
+from src.audit import LLMManager, answer_quiz, verify_truth
 
 
 class TestTruthVerification(unittest.TestCase):
@@ -218,7 +218,8 @@ class TestTruthVerification(unittest.TestCase):
 
         self.mock_llm_manager.generate_text.side_effect = ["Yes", "Yes", "No"]
 
-        result = verify_truth(
+        # The result variable is not used, just for consistency
+        verify_truth(
             answer="Test answer",
             question="Test question",
             context=long_context,

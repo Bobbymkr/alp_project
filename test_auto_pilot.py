@@ -3,13 +3,13 @@
 Test script for Auto-Pilot functionality
 """
 
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from src.business_logic import ALPBusinessLogic
-from src.utils import setup_logging_advanced, load_config
+from src.utils import load_config, setup_logging_advanced
 
 
 def test_auto_pilot():
@@ -56,7 +56,7 @@ def test_auto_pilot():
     # Check if status file was created
     if os.path.exists("logs/auto_pilot_status.json"):
         print("Status file created successfully")
-        with open("logs/auto_pilot_status.json", "r") as f:
+        with open("logs/auto_pilot_status.json") as f:
             import json
 
             status_data = json.load(f)

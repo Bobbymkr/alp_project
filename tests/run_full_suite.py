@@ -306,7 +306,7 @@ class TestSuite:
                         if score > 0.0:
                             has_positive_score = True
                             break
-                    except:
+                    except (ValueError, IndexError):
                         continue
 
             if has_positive_score:
@@ -430,7 +430,7 @@ class TestSuite:
                 self.logger.error(f"Chat test TIMEOUT after {timeout}s")
                 return False
             except Exception as e:
-                signal.alarm(0)  # Cancel timeout on exception
+                # Cancel timeout on exception - signal module is only available on Unix
                 raise e
 
         except Exception as e:

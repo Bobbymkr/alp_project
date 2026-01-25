@@ -14,10 +14,14 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "src"))
 
 # Import project modules
-from src.ingest import (
+from src.ingest import (  # noqa: E402
     IngestionOrchestrator,
 )
-from src.utils import calculate_file_hash, load_config, setup_logging_advanced
+from src.utils import (  # noqa: E402
+    calculate_file_hash,
+    load_config,
+    setup_logging_advanced,
+)
 
 # Try to import ChromaDB for query testing
 try:

@@ -157,7 +157,7 @@ class TestEncryptionSecurity(unittest.TestCase):
         invalid_key = "invalid_key"
 
         # Should raise exception or fail gracefully
-        with self.assertRaises(Exception):
+        with self.assertRaises((ValueError, TypeError)):
             encrypt_data(self.test_data, invalid_key)
 
     def test_decrypt_invalid_data(self):
@@ -166,7 +166,7 @@ class TestEncryptionSecurity(unittest.TestCase):
         invalid_encrypted = "not_valid_encrypted_data"
 
         # Should raise exception or fail gracefully
-        with self.assertRaises(Exception):
+        with self.assertRaises((ValueError, TypeError)):
             decrypt_data(invalid_encrypted, key)
 
 

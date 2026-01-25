@@ -68,7 +68,7 @@ def test_all_immediate_actions():
             from api.app import app
 
             test_results.append("API: PASS")
-        except:
+        except ImportError:
             test_results.append("API: FAIL")
 
         # Async readiness check

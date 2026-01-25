@@ -67,10 +67,10 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
         config = _substitute_env_vars(config)
 
         return config
-    except FileNotFoundError:
-        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"Configuration file not found: {config_path}") from e
     except yaml.YAMLError as e:
-        raise yaml.YAMLError(f"Error parsing configuration file: {e}")
+        raise yaml.YAMLError(f"Error parsing configuration file: {e}") from e
 
 
 def save_config(config: Dict[str, Any], config_path: str = "config.yaml") -> None:
@@ -101,9 +101,9 @@ def save_config(config: Dict[str, Any], config_path: str = "config.yaml") -> Non
         os.replace(temp_path, config_path)
 
     except OSError as e:
-        raise OSError(f"Failed to write configuration file: {e}")
+        raise OSError(f"Failed to write configuration file: {e}") from e
     except yaml.YAMLError as e:
-        raise yaml.YAMLError(f"Error serializing configuration: {e}")
+        raise yaml.YAMLError(f"Error serializing configuration: {e}") from e
 
 
 def setup_logging(log_file_path: str) -> None:
@@ -495,7 +495,7 @@ def calculate_file_hash(filepath: str) -> str:
             for byte_block in iter(lambda: f.read(4096), b""):
                 sha256_hash.update(byte_block)
     except OSError as e:
-        raise OSError(f"Cannot read file {filepath}: {e}")
+        raise OSError(f"Cannot read file {filepath}: {e}") from e
 
     return sha256_hash.hexdigest()
 
@@ -593,9 +593,9 @@ def save_processing_history(history: Dict[str, Any]) -> None:
         if os.path.exists(temp_file):
             try:
                 os.remove(temp_file)
-            except:
+            except OSError:
                 pass
-        raise OSError(f"Cannot save processing history: {e}")
+        raise OSError(f"Cannot save processing history: {e}") from e
 
 
 def add_processing_record(

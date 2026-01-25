@@ -18,7 +18,7 @@ logger = setup_logging(config)
 
 # Check dependencies
 try:
-    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformer  # noqa: F401
 
     SENTENCE_TRANSFORMERS_AVAILABLE = True
 except (ImportError, ValueError) as e:
@@ -34,7 +34,7 @@ try:
     LANGCHAIN_AVAILABLE = True
 except ImportError:
     try:
-        from langchain.schema import Document
+        from langchain.schema import Document  # noqa: F401
 
         LANGCHAIN_AVAILABLE = True
     except ImportError:
@@ -199,7 +199,7 @@ if SENTENCE_TRANSFORMERS_AVAILABLE:
             print(f"    First embedding sample (first 5 values): {first_emb[:5]}")
             print(f"    Embedding min value: {min(first_emb):.6f}")
             print(f"    Embedding max value: {max(first_emb):.6f}")
-            print(f"    Embedding mean: {sum(first_emb)/len(first_emb):.6f}")
+            print(f"    Embedding mean: {sum(first_emb) / len(first_emb):.6f}")
 
             # Check if normalized (should be close to 1.0 for normalized embeddings)
             import math

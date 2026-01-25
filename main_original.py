@@ -10,12 +10,7 @@ import os
 import sys
 from typing import Any, Dict, Optional
 
-# Add src directory to path
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
-# Import separated modules (properly modularized)
+# Import separated modules (properly modularized) - ruff: noqa: E402
 from src.business_logic import ALPBusinessLogic
 from src.cli import ALPCLI
 from src.performance_tuner import ALPPerformanceTuner
@@ -26,6 +21,11 @@ from src.utils import (
     load_config,
     setup_logging_advanced,
 )
+
+# Add src directory to path
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 
 class ALPApplication:

@@ -8,9 +8,10 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 
 import logging
 import os
-import yaml
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+
+import yaml
 
 # ChromaDB for document retrieval
 try:
@@ -35,10 +36,10 @@ except ImportError:
 # Import existing utilities
 from src.focus_roles import FOCUS_ROLES
 from src.utils import (
+    check_rotation_needed,
     format_timestamp,
     get_device_and_model,
     rotate_pilot_logs,
-    check_rotation_needed,
 )
 
 
@@ -133,7 +134,7 @@ class LLMManager:
         except Exception as e:
             error_msg = f"Error loading LLM model: {str(e)}"
             self.logger.error(error_msg)
-            raise RuntimeError(error_msg)
+            raise RuntimeError(error_msg) from e
 
     def generate_text(self, prompt: str, max_tokens: Optional[int] = None) -> str:
         """
@@ -179,7 +180,7 @@ class LLMManager:
         except Exception as e:
             error_msg = f"Error generating text: {str(e)}"
             self.logger.error(error_msg)
-            raise RuntimeError(error_msg)
+            raise RuntimeError(error_msg) from e
 
 
 def generate_quiz(
@@ -792,7 +793,7 @@ def verify_document(
         # Log report
         log_audit_report(result, file_hash, config, logger)
 
-        logger.info(f"Audit complete: {score}/{total_questions} - {status}")
+        logger.info(f"Audit complete: {result.score}/{total_questions} - {status}")
         return result
 
     except Exception as e:
@@ -882,7 +883,7 @@ def write_log(message: str, level: str = "info") -> None:
     """
     try:
         # Load configuration
-        with open("config.yaml", "r", encoding="utf-8") as f:
+        with open("config.yaml", encoding="utf-8") as f:
             config = yaml.safe_load(f)
 
         logs_config = config.get("logs", {})

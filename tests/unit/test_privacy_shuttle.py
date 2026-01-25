@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
-from alp_project.scripts.prepare_payload import create_payload
-from alp_project.scripts.verify_no_env import verify
+
+from scripts.prepare_payload import create_payload
+from scripts.verify_no_env import verify
 
 
 def make_project(tmp_path: Path, with_chroma=False, env_nonempty=False):

@@ -10,11 +10,8 @@ from typing import Any, Dict
 
 # Rich imports for dashboard
 try:
-    from rich.align import Align
     from rich.console import Console
-    from rich.panel import Panel
     from rich.table import Table
-    from rich.text import Text
 
     RICH_AVAILABLE = True
 except ImportError:

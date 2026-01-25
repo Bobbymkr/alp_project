@@ -33,7 +33,7 @@ except ImportError:
     logging.warning("Transformers not available. Chat functionality will not work.")
 
 # Import utilities
-from src.utils import get_device_and_model, load_config, filter_retrieved_chunks
+from src.utils import filter_retrieved_chunks, get_device_and_model, load_config
 
 
 class ChatEngine:
@@ -273,7 +273,7 @@ class ChatEngine:
                     low_cpu_mem_usage=True,
                     resume_download=True,
                 )
-            except Exception as download_error:
+            except Exception:
                 # Try again with different settings if first attempt fails
                 print("   Retrying with different settings...")
                 model = AutoModelForCausalLM.from_pretrained(

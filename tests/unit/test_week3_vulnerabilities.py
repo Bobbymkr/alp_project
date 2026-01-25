@@ -160,7 +160,6 @@ print("\n[VULNERABILITY 2] Security - File Access Validation")
 print("-" * 70)
 
 try:
-
     # Check that validate_pdf_file exists and is used
     add_passed("File validation utility exists")
     print("✓ PASS: File validation utility available")
@@ -251,7 +250,9 @@ try:
                             config_file,
                             i + 1,
                         )
-                        print(f"✗ FAIL: Llama3 found in embedding config (line {i+1})")
+                        print(
+                            f"✗ FAIL: Llama3 found in embedding config (line {i + 1})"
+                        )
                         break
                 else:
                     add_passed("No Llama3 in embedding config")
@@ -293,7 +294,7 @@ try:
                             i + 1,
                         )
                         print(
-                            f"⚠ WARNING: Llama3 reference in EmbeddingGenerator (line {i+1})"
+                            f"⚠ WARNING: Llama3 reference in EmbeddingGenerator (line {i + 1})"
                         )
 
 except Exception as e:
@@ -515,7 +516,7 @@ try:
                 if key and key in seen_keys:
                     add_warning(
                         "Configuration",
-                        f"Duplicate config key: {key} (lines {seen_keys[key]}, {i+1})",
+                        f"Duplicate config key: {key} (lines {seen_keys[key]}, {i + 1})",
                         config_file,
                         i + 1,
                     )
@@ -583,7 +584,12 @@ print("-" * 70)
 
 try:
     # Test that core imports work (avoid heavy ML library imports)
-    from src.ingest import IngestionReport, PDFProcessor, ProcessingResult, TextChunker
+    from src.ingest import (  # noqa: F401
+        IngestionReport,
+        PDFProcessor,
+        ProcessingResult,
+        TextChunker,
+    )
 
     add_passed("Core classes import successfully")
     print("✓ PASS: Core classes import correctly")
@@ -592,7 +598,7 @@ try:
     from src.utils import (
         calculate_file_hash,
         load_processing_history,
-        save_processing_history,
+        save_processing_history,  # noqa: F401
     )
 
     add_passed("New utility functions import successfully")
@@ -601,9 +607,9 @@ try:
     # Test optional imports (don't fail if not fully implemented yet)
     try:
         from src.ingest import (
-            ChromaDBManager,
-            EmbeddingGenerator,
-            IngestionOrchestrator,
+            ChromaDBManager,  # noqa: F401
+            EmbeddingGenerator,  # noqa: F401
+            IngestionOrchestrator,  # noqa: F401
         )
 
         add_passed("All classes import successfully")

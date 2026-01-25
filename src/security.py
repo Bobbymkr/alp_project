@@ -252,8 +252,10 @@ class SecurityManager:
         self.lockout_duration = security_config.get(
             "lockout_duration_seconds", 300
         )  # 5 minutes
-        self.login_attempts = defaultdict(list)  # Track login attempts by IP/session
-        self.locked_until = None
+        self.login_attempts: defaultdict = defaultdict(
+            list
+        )  # Track login attempts by IP/session
+        self.locked_until: Optional[datetime] = None
 
         # Week 2: Password strength requirements
         self.min_password_length = security_config.get("min_password_length", 8)
@@ -530,8 +532,8 @@ class SecurityManager:
             True if authentication successful, False otherwise
         """
         # Week 2: Check if locked out
-        if self.is_locked_out():
-            remaining = (self.locked_until - datetime.now()).seconds
+        if self.locked_until is not None and datetime.now() < self.locked_until:
+            remaining = int((self.locked_until - datetime.now()).total_seconds())
             self.logger.error(f"System locked. Try again in {remaining} seconds")
             self._audit_log("AUTH_ATTEMPT_WHILE_LOCKED", f"Remaining: {remaining}s")
             return False

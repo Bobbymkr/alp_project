@@ -427,7 +427,9 @@ class ALPBusinessLogic:
                     f"\nQ: {q.get('question', '')}\nA: {q.get('answer', '')}\nValid: {q.get('is_valid', False)}"
                 )
 
-    def create_backup(self, cli_interface: ALPCLI, security_manager: SecurityManager) -> bool:
+    def create_backup(
+        self, cli_interface: ALPCLI, security_manager: SecurityManager
+    ) -> bool:
         """
         Create a backup of the database.
 

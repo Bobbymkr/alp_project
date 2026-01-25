@@ -3,6 +3,7 @@ Day 3 Text Chunking Tests
 Tests for TextChunker class implementation.
 """
 
+import inspect
 import sys
 
 from src.ingest import TextChunker
@@ -24,8 +25,8 @@ tests_skipped = 0
 
 # Check LangChain availability
 try:
-    from langchain.schema import Document
-    from langchain.text_splitter import RecursiveCharacterTextSplitter
+    from langchain.schema import Document  # noqa: F401
+    from langchain.text_splitter import RecursiveCharacterTextSplitter  # noqa: F401
 
     LANGCHAIN_AVAILABLE = True
 except ImportError:
@@ -273,8 +274,6 @@ except Exception:
 # Test 8: Type hints
 print("\n[TEST 8] Type Hints")
 print("-" * 70)
-
-import inspect
 
 # Check chunk_text signature
 sig = inspect.signature(chunker.chunk_text)

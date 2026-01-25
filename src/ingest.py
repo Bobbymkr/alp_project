@@ -29,8 +29,8 @@ try:
         # Fallback to older import path
         try:
             from langchain.text_splitter import RecursiveCharacterTextSplitter
-        except (ImportError, ValueError):
-            raise ImportError("LangChain text splitter not available")
+        except (ImportError, ValueError) as e:
+            raise ImportError("LangChain text splitter not available") from e
 
     # Try LangChain 1.x Document import
     try:
@@ -39,8 +39,8 @@ try:
         # Fallback to older import path
         try:
             from langchain.schema import Document
-        except (ImportError, ValueError):
-            raise ImportError("LangChain Document not available")
+        except (ImportError, ValueError) as e:
+            raise ImportError("LangChain Document not available") from e
 
     LANGCHAIN_AVAILABLE = True
 except (ImportError, ValueError):
@@ -808,11 +808,11 @@ class EmbeddingGenerator:
                 except Exception as cpu_error:
                     error_msg = f"Failed to load model on both GPU and CPU: {cpu_error}"
                     self.logger.error(error_msg)
-                    raise RuntimeError(error_msg)
+                    raise RuntimeError(error_msg) from cpu_error
             else:
                 error_msg = f"Failed to load embedding model: {e}"
                 self.logger.error(error_msg)
-                raise RuntimeError(error_msg)
+                raise RuntimeError(error_msg) from e
 
     def generate_embeddings(self, chunks: List[Document]) -> List[List[float]]:
         """
@@ -1104,7 +1104,7 @@ class ChromaDBManager:
                         )
                     except Exception:
                         # If still fails, raise the original create error
-                        raise create_error
+                        raise create_error from None
 
             self.logger.info(
                 f"ChromaDB collection initialized: {self.collection_name} (distance: {self.distance_metric})"

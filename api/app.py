@@ -348,9 +348,9 @@ def get_chat_engine() -> Optional[Any]:
         }
     },
 )
-async def root():  # type: ignore
+async def root() -> Dict[str, Any]:
     """Root endpoint - API discovery and basic information."""
-    return {  # type: ignore
+    return {
         "message": "ALP Web API",
         "version": "4.0.0",
         "endpoints": {

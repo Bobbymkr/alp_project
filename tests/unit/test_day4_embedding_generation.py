@@ -3,6 +3,7 @@ Day 4 Embedding Generation Tests
 Tests for EmbeddingGenerator class implementation.
 """
 
+import inspect
 import os
 import sys
 
@@ -25,7 +26,7 @@ tests_skipped = 0
 
 # Check sentence-transformers availability
 try:
-    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformer  # noqa: F401
 
     SENTENCE_TRANSFORMERS_AVAILABLE = True
 except (ImportError, ValueError) as e:
@@ -176,8 +177,6 @@ except Exception:
 # Test 7: Type hints
 print("\n[TEST 7] Type Hints")
 print("-" * 70)
-
-import inspect
 
 # Check initialize_model signature
 sig = inspect.signature(generator.initialize_model)

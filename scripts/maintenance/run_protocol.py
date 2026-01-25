@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from alp_project.scripts.prepare_payload import create_payload
+from scripts.prepare_payload import create_payload
 
 
 def main():

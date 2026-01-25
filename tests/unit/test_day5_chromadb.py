@@ -3,6 +3,7 @@ Day 5 ChromaDB Integration Tests
 Tests for ChromaDBManager class implementation.
 """
 
+import inspect
 import os
 import shutil
 import tempfile
@@ -27,7 +28,7 @@ tests_skipped = 0
 
 # Check ChromaDB availability
 try:
-    import chromadb
+    import chromadb  # noqa: F401
 
     CHROMADB_AVAILABLE = True
 except ImportError:
@@ -265,8 +266,6 @@ test(
 # Test 9: Type hints
 print("\n[TEST 9] Type Hints")
 print("-" * 70)
-
-import inspect
 
 test(
     "initialize_collection has type hints",
