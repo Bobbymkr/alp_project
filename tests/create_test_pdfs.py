@@ -191,7 +191,7 @@ startxref
 350
 %%EOF"""
 
-    with open(output_path, "wb") as f:
+    with open(output_path, "wb", encoding="utf-8") as f:
         f.write(pdf_content)
     print(f"✓ Created {output_path} ({pdf_type} PDF)")
 
@@ -199,7 +199,7 @@ startxref
 def create_corrupted_pdf(output_path: str):
     """Create a fake PDF by writing invalid PDF data."""
     # Write invalid PDF header/data to simulate corruption
-    with open(output_path, "wb") as f:
+    with open(output_path, "wb", encoding="utf-8") as f:
         # Write some random bytes that are not valid PDF
         f.write(b"CORRUPTED PDF FILE - NOT A VALID PDF FORMAT\n")
         f.write(b"This file should trigger fitz.FileDataError when opened.\n")
