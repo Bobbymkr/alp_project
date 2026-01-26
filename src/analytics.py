@@ -28,6 +28,15 @@ try:
 except ImportError:
     CHROMADB_AVAILABLE = False
 
+# Import CLARA fallback manager
+try:
+    from src.clara_fallback import CLARAFallbackManager
+
+    FALLBACK_AVAILABLE = True
+except ImportError:
+    FALLBACK_AVAILABLE = False
+    logging.warning("CLARA fallback manager not available in analytics")
+
 try:
     import psutil
 
@@ -99,6 +108,12 @@ class AnalyticsEngine:
             "system_memory_mb": 0,
             "cpu_usage_percent": 0,
             "status": "Unknown",
+            # CLARA-specific metrics
+            "clara_enabled": False,
+            "context_length_tokens": 0,
+            "deep_collection_count": 0,
+            "compression_ratio": 0.0,
+            "retrieval_mode": "standard",
         }
 
         try:
@@ -107,11 +122,25 @@ class AnalyticsEngine:
             health_data["model_name"] = model_config.get("llm_model_name", "Unknown")
             health_data["device"] = model_config.get("embedding_device", "Unknown")
 
+            # 1.5. CLARA Configuration
+            clara_config = self.config.get("clara", {})
+            health_data["clara_enabled"] = clara_config.get("enabled", False)
+            health_data["compression_threshold"] = clara_config.get(
+                "compression_threshold", 4096
+            )
+            health_data["max_context_length"] = clara_config.get(
+                "max_context_length", 10000
+            )
+
             # 2. Database Information
             db_path = self.config.get("paths", {}).get(
                 "chroma_db_dir", "data/chroma_db"
             )
             health_data.update(self._get_database_stats(db_path))
+
+            # 2.5. CLARA Database Information
+            if health_data["clara_enabled"]:
+                health_data.update(self._get_clara_stats(db_path))
 
             # 3. System Information
             if PSUTIL_AVAILABLE:
@@ -187,6 +216,76 @@ class AnalyticsEngine:
 
         return stats
 
+    def _get_clara_stats(self, db_path: str) -> Dict[str, Any]:
+        """
+        Get CLARA-specific statistics from both collections.
+
+        Args:
+            db_path: Path to ChromaDB directory
+
+        Returns:
+            Dictionary with CLARA statistics
+        """
+        clara_stats = {
+            "deep_collection_count": 0,
+            "context_length_tokens": 0,
+            "compression_ratio": 0.0,
+            "retrieval_mode": "standard",
+        }
+
+        if not CHROMADB_AVAILABLE:
+            clara_stats["error"] = "ChromaDB not available for CLARA stats"
+            return clara_stats
+
+        try:
+            # Connect to ChromaDB
+            client = chromadb.PersistentClient(
+                path=db_path,
+                settings=Settings(anonymized_telemetry=False, allow_reset=True),
+            )
+
+            # Get deep collection stats
+            clara_config = self.config.get("clara", {})
+            deep_collection_name = clara_config.get(
+                "deep_collection_name", "alp_deep_knowledge_base"
+            )
+
+            try:
+                deep_collection = client.get_collection(name=deep_collection_name)
+                clara_stats["deep_collection_count"] = deep_collection.count()
+            except Exception:
+                clara_stats["deep_collection_count"] = 0
+
+            # Calculate estimated context length (rough estimation)
+            standard_collection = client.get_collection(name="alp_knowledge_base")
+            standard_count = standard_collection.count()
+
+            # Estimate tokens: 1 token ≈ 4 characters, average chunk ≈ 500 chars
+            estimated_tokens_per_chunk = 125
+            clara_stats["context_length_tokens"] = (
+                standard_count * estimated_tokens_per_chunk
+            )
+
+            # Calculate compression ratio if both collections have data
+            if clara_stats["deep_collection_count"] > 0 and standard_count > 0:
+                # Memory tokens vs original chunks
+                clara_stats["compression_ratio"] = (
+                    clara_stats["deep_collection_count"] / standard_count
+                )
+
+            # Determine recommended retrieval mode
+            clara_threshold = clara_config.get("compression_threshold", 4096)
+            if clara_stats["context_length_tokens"] > clara_threshold:
+                clara_stats["retrieval_mode"] = "clara"
+            else:
+                clara_stats["retrieval_mode"] = "standard"
+
+        except Exception as e:
+            self.logger.warning(f"Error getting CLARA stats: {e}")
+            clara_stats["error"] = str(e)
+
+        return clara_stats
+
     def _get_system_stats(self) -> Dict[str, Any]:
         """
         Get system resource statistics.
@@ -212,7 +311,7 @@ class AnalyticsEngine:
 
     def _calculate_overall_status(self, health_data: Dict[str, Any]) -> str:
         """
-        Calculate overall system status based on health metrics.
+        Calculate overall system status based on health metrics including CLARA.
 
         Args:
             health_data: System health data
@@ -222,12 +321,29 @@ class AnalyticsEngine:
         """
         try:
             # Check if database is empty
-            if health_data.get("document_count", 0) == 0:
+            total_docs = health_data.get("document_count", 0) + health_data.get(
+                "deep_collection_count", 0
+            )
+            if total_docs == 0:
                 return "Empty"
 
             # Check if model is configured
             if health_data.get("model_name") == "Unknown":
                 return "Misconfigured"
+
+            # Check CLARA-specific issues
+            if health_data.get("clara_enabled", False):
+                # Check compression ratio
+                compression_ratio = health_data.get("compression_ratio", 0)
+                if compression_ratio > 1.0:
+                    # Memory tokens exceed original chunks (compression failed)
+                    return "CLARA Inefficient"
+
+                # Check if context length exceeds limits
+                context_length = health_data.get("context_length_tokens", 0)
+                max_context = health_data.get("max_context_length", 10000)
+                if context_length > max_context:
+                    return "Context Overflow"
 
             # Check system resources
             cpu_usage = health_data.get("cpu_usage_percent", 0)

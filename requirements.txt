@@ -42,3 +42,9 @@ tqdm>=4.66.0
 
 # File Upload Support
 python-multipart>=0.0.6
+
+# CLARA Deep Learning Support
+# Note: transformers and torch are already included above
+# Additional CLARA-specific dependencies can be added here if needed
+accelerate>=0.21.0  # For better GPU utilization
+bitsandbytes>=0.39.0  # For memory optimization

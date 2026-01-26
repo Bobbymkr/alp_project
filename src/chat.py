@@ -35,6 +35,15 @@ except ImportError:
 # Import utilities
 from src.utils import filter_retrieved_chunks, get_device_and_model, load_config
 
+# Import CLARA fallback manager
+try:
+    from src.clara_fallback import CLARAFallbackManager
+
+    FALLBACK_AVAILABLE = True
+except ImportError:
+    FALLBACK_AVAILABLE = False
+    logging.warning("CLARA fallback manager not available in chat module")
+
 
 class ChatEngine:
     """
@@ -99,6 +108,26 @@ class ChatEngine:
         self.persist_directory = chroma_config.get(
             "persist_directory", "data/chroma_db"
         )
+
+        # CLARA settings for deep retrieval
+        clara_config = config.get("clara", {})
+        self.clara_enabled = clara_config.get("enabled", False)
+        self.deep_collection_name = clara_config.get(
+            "deep_collection_name", "alp_deep_knowledge_base"
+        )
+        self.compression_threshold = clara_config.get("compression_threshold", 4096)
+        self.auto_switch_threshold = clara_config.get("auto_switch_threshold", 8192)
+        self.use_hybrid_mode = clara_config.get("use_hybrid_mode", True)
+
+        # Deep collection reference
+        self.deep_collection = None
+
+        # Initialize fallback manager
+        if FALLBACK_AVAILABLE and self.clara_enabled:
+            self.fallback_manager = CLARAFallbackManager(config, logger)
+            self.logger.info("CLARA fallback manager initialized in chat engine")
+        else:
+            self.fallback_manager = None
 
         self.logger.info("ChatEngine initialized")
 
@@ -205,6 +234,10 @@ class ChatEngine:
 
             # Get collection stats
             doc_count = self.collection.count()
+
+            # Initialize deep collection if CLARA is enabled
+            if self.clara_enabled:
+                self._initialize_deep_collection()
 
             self.logger.info(f"ChromaDB connected: {doc_count} documents in collection")
             print(f"[PASS] ChromaDB connected: {doc_count} documents available")
@@ -374,6 +407,225 @@ class ChatEngine:
             error_msg = f"Error retrieving context: {e}"
             self.logger.error(error_msg)
             return []
+
+    def retrieve_deep(
+        self, question: str, use_deep: bool = False
+    ) -> List[Dict[str, Any]]:
+        """
+        Smart retriever that can search both standard and deep collections.
+
+        This implements the "Reasoner" extension - intelligently choosing between
+        standard RAG (fast) and CLARA mode (deep) based on query complexity
+        and content requirements.
+
+        Args:
+            question: User's question or query
+            use_deep: Force deep mode, otherwise auto-detect based on context
+
+        Returns:
+            List of relevant chunks with metadata from appropriate collection
+
+        Usage:
+            # Simple questions - use standard RAG (fast)
+            chunks = engine.retrieve_deep("What is the company name?", use_deep=False)
+
+            # Complex questions - use CLARA mode (deep)
+            chunks = engine.retrieve_deep("Compare strategies across 5 documents", use_deep=True)
+        """
+start_time = time.time()
+        try:
+            # Auto-detect if deep mode should be used
+            if not use_deep and self.clara_enabled:
+                use_deep = self._should_use_deep_mode(question)
+            
+            # Check fallback manager recommendations
+            if self.fallback_manager:
+                context_size = len(question) * 4  # Rough token estimation
+                query_complexity = "complex" if use_deep else "simple"
+                use_deep = self.fallback_manager.should_use_clara(context_size, query_complexity)
+            
+            if use_deep and self.clara_enabled:
+                result = self._retrieve_from_deep_collection(question)
+            else:
+                # Use standard retrieval
+                result = self.retrieve_context(question)
+            
+            # Monitor performance
+            if self.fallback_manager:
+                retrieval_time = time.time() - start_time
+                self.fallback_manager.monitor_performance("retrieval", retrieval_time, len(result) > 0)
+            
+            return result
+                
+        except Exception as e:
+            retrieval_time = time.time() - start_time
+            
+            # Monitor performance failure
+            if self.fallback_manager:
+                self.fallback_manager.monitor_performance("retrieval", retrieval_time, False)
+            
+            self.logger.error(f"Error in retrieve_deep: {e}")
+            # Fallback to standard retrieval
+            return self.retrieve_context(question)
+
+    def _should_use_deep_mode(self, question: str) -> bool:
+        """
+        Determine if deep mode should be used based on query analysis.
+
+        Args:
+            question: User question to analyze
+
+        Returns:
+            True if deep mode recommended, False for standard mode
+        """
+        # Simple queries use standard mode
+        simple_indicators = [
+            "what is",
+            "name of",
+            "who is",
+            "where is",
+            "when did",
+            "how many",
+            "list",
+            "show",
+            "find",
+        ]
+
+        # Complex queries use deep mode
+        complex_indicators = [
+            "compare",
+            "analyze",
+            "relationship between",
+            "impact of",
+            "difference",
+            "summary",
+            "across",
+            "multiple",
+            "various",
+            "comprehensive",
+            "detailed",
+            "explain",
+            "relationship",
+        ]
+
+        question_lower = question.lower().strip()
+
+        # Check for complex indicators first
+        for indicator in complex_indicators:
+            if indicator in question_lower:
+                self.logger.info(f"Deep mode triggered by keyword: '{indicator}'")
+                return True
+
+        # Check for simple indicators (avoid deep mode)
+        for indicator in simple_indicators:
+            if indicator in question_lower:
+                self.logger.info(f"Standard mode selected by keyword: '{indicator}'")
+                return False
+
+        # Length-based decision
+        if len(question) > 100:  # Long questions likely complex
+            self.logger.info(
+                f"Deep mode selected by question length: {len(question)} chars"
+            )
+            return True
+
+        # Default to standard mode for short, simple questions
+        return False
+
+    def _retrieve_from_deep_collection(self, question: str) -> List[Dict[str, Any]]:
+        """
+        Retrieve from CLARA deep collection using memory tokens.
+
+        Args:
+            question: Query string
+
+        Returns:
+            List of relevant memory tokens with metadata
+        """
+        if self.deep_collection is None:
+            # Initialize deep collection if not already done
+            if not self._initialize_deep_collection():
+                self.logger.error(
+                    "Failed to initialize deep collection, falling back to standard"
+                )
+                return self.retrieve_context(question)
+
+        try:
+            # Query deep collection for relevant memory tokens
+            results = self.deep_collection.query(
+                query_texts=[question],
+                n_results=self.retrieval_top_k,
+                include=["documents", "metadatas", "distances"],
+            )
+
+            # Format results similar to standard retrieval
+            chunks = []
+            if results and results["documents"] and len(results["documents"]) > 0:
+                documents = results["documents"][0]
+                metadatas = results["metadatas"][0] if results["metadatas"] else []
+                distances = results["distances"][0] if results["distances"] else []
+
+                for idx, doc in enumerate(documents):
+                    metadata = metadatas[idx] if idx < len(metadatas) else {}
+                    distance = distances[idx] if idx < len(distances) else 1.0
+
+                    # Convert distance to similarity
+                    similarity = 1.0 - distance
+
+                    # Enhance metadata with deep-specific info
+                    enhanced_metadata = metadata.copy()
+                    enhanced_metadata["collection_type"] = "deep"
+                    enhanced_metadata["retrieval_mode"] = "clara"
+
+                    chunks.append(
+                        {
+                            "content": doc,
+                            "metadata": enhanced_metadata,
+                            "similarity": similarity,
+                        }
+                    )
+
+            self.logger.info(
+                f"Retrieved {len(chunks)} memory tokens from deep collection"
+            )
+            return chunks
+
+        except Exception as e:
+            self.logger.error(f"Error retrieving from deep collection: {e}")
+            # Fallback to standard retrieval
+            return self.retrieve_context(question)
+
+    def _initialize_deep_collection(self) -> bool:
+        """
+        Initialize connection to deep collection.
+
+        Returns:
+            True if successful, False otherwise
+        """
+        if not CHROMADB_AVAILABLE:
+            self.logger.error("ChromaDB not available for deep collection")
+            return False
+
+        try:
+            # Use same client as standard collection
+            if self.chroma_client is None:
+                return False
+
+            # Get deep collection
+            self.deep_collection = self.chroma_client.get_collection(
+                name=self.deep_collection_name
+            )
+
+            # Get collection stats
+            doc_count = self.deep_collection.count()
+            self.logger.info(
+                f"Deep collection connected: {doc_count} memory tokens available"
+            )
+            return True
+
+        except Exception as e:
+            self.logger.error(f"Failed to initialize deep collection: {e}")
+            return False
 
     def format_context(self, chunks: List[Dict[str, Any]]) -> str:
         """
@@ -558,8 +810,10 @@ ANSWER:"""
             [{'file': 'biology.pdf', 'page': 42, 'similarity': 0.95}]
         """
         try:
-            # Step 1: Retrieve context
-            retrieved_chunks = self.retrieve_context(question)
+            # Step 1: Retrieve context using smart retriever
+            retrieved_chunks = self.retrieve_deep(
+                question, use_deep=False
+            )  # Auto-detect
 
             if not retrieved_chunks:
                 return {

@@ -8,6 +8,7 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 import logging
 import os
 import time
+import gc
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -59,12 +60,22 @@ try:
     from sentence_transformers import SentenceTransformer
 
     SENTENCE_TRANSFORMERS_AVAILABLE = True
-except (ImportError, ValueError) as e:
+except ImportError as e:
     # ValueError can occur with Keras compatibility issues
     SENTENCE_TRANSFORMERS_AVAILABLE = False
     logging.warning(
         f"sentence-transformers not available: {e}. Embedding generation will not work."
     )
+
+# Transformers for CLARA compression
+try:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    TRANSFORMERS_AVAILABLE = True
+except ImportError:
+    TRANSFORMERS_AVAILABLE = False
+    logging.warning("Transformers not available. CLARA compression will not work.")
 
 # tqdm for progress tracking
 try:
@@ -100,6 +111,15 @@ from src.utils import (
     sanitize_filename,
     validate_pdf_file,
 )
+
+# Import CLARA fallback manager
+try:
+    from src.clara_fallback import CLARAFallbackManager
+
+    FALLBACK_AVAILABLE = True
+except ImportError:
+    FALLBACK_AVAILABLE = False
+    logging.warning("CLARA fallback manager not available")
 
 # Audit module for consistency checking (Week 5)
 try:
@@ -1026,7 +1046,7 @@ class ChromaDBManager:
 
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
         """
-        Initialize ChromaDB manager.
+        Initialize ChromaDB manager with CLARA dual collection support.
 
         Args:
             config: Configuration dictionary
@@ -1036,6 +1056,7 @@ class ChromaDBManager:
         self.logger = logger
         self.client = None
         self.collection = None
+        self.deep_collection = None  # CLARA deep collection
 
         # Load from existing config structure
         chroma_config = config.get("chromadb", {})
@@ -1047,17 +1068,29 @@ class ChromaDBManager:
         )
         self.distance_metric = chroma_config.get("distance_metric", "cosine")
 
+        # Load CLARA configuration for deep collection
+        clara_config = config.get("clara", {})
+        self.clara_enabled = clara_config.get("enabled", False)
+        self.deep_collection_name = clara_config.get(
+            "deep_collection_name", "alp_deep_knowledge_base"
+        )
+        self.compression_threshold = clara_config.get("compression_threshold", 4096)
+
     def initialize_collection(self) -> None:
         """
-        Initialize ChromaDB collection with existing config.
+        Initialize ChromaDB collection with CLARA dual collection support.
 
-        Creates collection if it doesn't exist.
-        Loads existing collection if it does.
+        Creates both standard and deep collections if they don't exist.
+        Loads existing collections if they do.
 
         Implements fail-soft: logs errors but doesn't crash.
         """
         # If already initialized, skip
-        if self.collection is not None and self.client is not None:
+        if (
+            self.collection is not None
+            and self.client is not None
+            and (not self.clara_enabled or self.deep_collection is not None)
+        ):
             return
 
         if not CHROMADB_AVAILABLE:
@@ -1075,48 +1108,87 @@ class ChromaDBManager:
                 settings=Settings(anonymized_telemetry=False, allow_reset=True),
             )
 
-            # Get or create collection
-            try:
-                # Try to get existing collection (without metadata requirement)
-                self.collection = self.client.get_collection(name=self.collection_name)
-                self.logger.info(
-                    f"Loaded existing ChromaDB collection: {self.collection_name}"
-                )
-            except Exception:
-                # Collection doesn't exist, create it
-                try:
-                    self.collection = self.client.create_collection(
-                        name=self.collection_name,
-                        metadata={"hnsw:space": self.distance_metric},
-                    )
-                    self.logger.info(
-                        f"Created new ChromaDB collection: {self.collection_name}"
-                    )
-                except Exception as create_error:
-                    # Collection might have been created between get and create
-                    # Try to get it again
-                    try:
-                        self.collection = self.client.get_collection(
-                            name=self.collection_name
-                        )
-                        self.logger.info(
-                            f"Loaded existing ChromaDB collection: {self.collection_name} (after create attempt)"
-                        )
-                    except Exception:
-                        # If still fails, raise the original create error
-                        raise create_error from None
+            # Initialize standard collection
+            self._initialize_single_collection(self.collection_name, "standard")
+
+            # Initialize deep collection if CLARA is enabled
+            if self.clara_enabled:
+                self._initialize_single_collection(self.deep_collection_name, "deep")
 
             self.logger.info(
-                f"ChromaDB collection initialized: {self.collection_name} (distance: {self.distance_metric})"
+                f"ChromaDB collections initialized (standard: {self.collection_name}, deep: {self.deep_collection_name if self.clara_enabled else 'disabled'})"
             )
 
         except Exception as e:
-            error_msg = f"Error initializing ChromaDB collection: {str(e)}"
+            error_msg = f"Error initializing ChromaDB collections: {str(e)}"
             self.logger.error(error_msg)
             # Don't set to None if it was already initialized
             if self.collection is None:
                 self.client = None
                 self.collection = None
+                self.deep_collection = None
+
+    def _initialize_single_collection(
+        self, collection_name: str, collection_type: str
+    ) -> None:
+        """
+        Initialize a single ChromaDB collection.
+
+        Args:
+            collection_name: Name of the collection to initialize
+            collection_type: Type ('standard' or 'deep') for logging
+        """
+        try:
+            # Try to get existing collection
+            collection = self.client.get_collection(name=collection_name)
+            self.logger.info(
+                f"Loaded existing {collection_type} ChromaDB collection: {collection_name}"
+            )
+        except Exception:
+            # Collection doesn't exist, create it
+            try:
+                collection = self.client.create_collection(
+                    name=collection_name,
+                    metadata={"hnsw:space": self.distance_metric},
+                )
+                self.logger.info(
+                    f"Created new {collection_type} ChromaDB collection: {collection_name}"
+                )
+            except Exception as create_error:
+                # Collection might have been created between get and create
+                try:
+                    collection = self.client.get_collection(name=collection_name)
+                    self.logger.info(
+                        f"Loaded existing {collection_type} ChromaDB collection: {collection_name} (after create attempt)"
+                    )
+                except Exception:
+                    raise create_error from None
+
+        # Store in appropriate attribute
+        if collection_type == "standard":
+            self.collection = collection
+        elif collection_type == "deep":
+            self.deep_collection = collection
+
+    def should_use_deep_collection(self, context_length: int) -> bool:
+        """
+        Determine if deep collection should be used based on context length.
+
+        Args:
+            context_length: Length of text context in characters
+
+        Returns:
+            True if deep collection should be used, False for standard
+        """
+        if not self.clara_enabled:
+            return False
+
+        # Use compression threshold from config
+        threshold_tokens = self.compression_threshold
+        # Rough estimation: 1 token ≈ 4 characters
+        threshold_chars = threshold_tokens * 4
+
+        return context_length > threshold_chars
 
     def add_documents(
         self,
@@ -1185,8 +1257,51 @@ class ChromaDBManager:
                 for chunk in chunks
             ]
 
+            # Calculate total context length to determine collection
+            total_context_length = sum(len(text) for text in texts)
+            use_deep = self.should_use_deep_collection(total_context_length)
+
+            if use_deep and self.clara_enabled:
+                return self._add_documents_to_deep_collection(
+                    chunks, embeddings, file_hash, metadata
+                )
+            else:
+                return self._add_documents_to_standard_collection(
+                    chunks, embeddings, file_hash, metadata
+                )
+
+        except Exception as e:
+            error_msg = f"Error adding documents to ChromaDB: {str(e)}"
+            self.logger.error(error_msg)
+            return False
+
+    def _add_documents_to_standard_collection(
+        self,
+        chunks: List[Any],
+        embeddings: List[List[float]],
+        file_hash: str,
+        metadata: Dict[str, Any],
+    ) -> bool:
+        """
+        Add documents to the standard ChromaDB collection.
+
+        Args:
+            chunks: List of document chunks
+            embeddings: List of embedding vectors
+            file_hash: SHA256 hash of source file
+            metadata: Additional metadata
+
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            # Extract texts from chunks
+            texts = [
+                chunk.page_content if hasattr(chunk, "page_content") else str(chunk)
+                for chunk in chunks
+            ]
+
             # Prepare metadata for each chunk
-            # Combine base metadata with chunk-specific metadata
             metadatas = []
             ids = []
 
@@ -1201,6 +1316,7 @@ class ChromaDBManager:
                 # Merge with provided metadata
                 combined_metadata = metadata.copy()
                 combined_metadata.update(chunk_metadata)
+                combined_metadata["collection_type"] = "standard"
 
                 # Ensure file_hash is in metadata
                 combined_metadata["file_hash"] = file_hash
@@ -1226,20 +1342,127 @@ class ChromaDBManager:
                 chunk_id = f"{file_hash}_{idx}"
                 ids.append(chunk_id)
 
-            # Add to collection
+            # Add to standard collection
             self.collection.add(
                 embeddings=embeddings, documents=texts, metadatas=metadatas, ids=ids
             )
 
             self.logger.info(
-                f"Added {len(chunks)} documents to ChromaDB collection (file_hash: {file_hash[:16]}...)"
+                f"Added {len(chunks)} documents to standard ChromaDB collection (file_hash: {file_hash[:16]}...)"
             )
             return True
 
         except Exception as e:
-            error_msg = f"Error adding documents to ChromaDB: {str(e)}"
+            error_msg = f"Error adding documents to standard collection: {str(e)}"
             self.logger.error(error_msg)
             return False
+
+    def _add_documents_to_deep_collection(
+        self,
+        chunks: List[Any],
+        embeddings: List[List[float]],
+        file_hash: str,
+        metadata: Dict[str, Any],
+    ) -> bool:
+        """
+        Add documents to the deep CLARA ChromaDB collection using memory tokens.
+
+        Args:
+            chunks: List of document chunks
+            embeddings: List of embedding vectors (not used for deep collection)
+            file_hash: SHA256 hash of source file
+            metadata: Additional metadata
+
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            # Initialize CLARA compressor
+            clara_compressor = CLARADeepCompressor(self.config, self.logger)
+
+            # Combine all text into single context
+            full_context = " ".join(
+                [
+                    chunk.page_content if hasattr(chunk, "page_content") else str(chunk)
+                    for chunk in chunks
+                ]
+            )
+
+            # Compress to memory tokens
+            memory_tokens = clara_compressor.compress_text_deep(full_context)
+
+            if not memory_tokens:
+                self.logger.error(
+                    "CLARA compression failed, falling back to standard collection"
+                )
+                return self._add_documents_to_standard_collection(
+                    chunks, embeddings, file_hash, metadata
+                )
+
+            # Create memory token documents for ChromaDB
+            token_texts = []
+            token_embeddings = []
+            token_metadatas = []
+            token_ids = []
+
+            for idx, memory_token in enumerate(memory_tokens):
+                # Create a text representation of the memory token
+                token_text = f"Memory token {idx + 1}/{len(memory_tokens)} from {metadata.get('source_file', 'unknown')}"
+                token_texts.append(token_text)
+                token_embeddings.append(memory_token)
+
+                # Prepare metadata for this memory token
+                token_metadata = metadata.copy()
+                token_metadata.update(
+                    {
+                        "collection_type": "deep",
+                        "file_hash": file_hash,
+                        "token_index": idx,
+                        "total_tokens": len(memory_tokens),
+                        "compressed_context_length": len(full_context),
+                        "processed_at": format_timestamp(),
+                        "compression_model": clara_compressor.compression_model_name,
+                    }
+                )
+
+                # Convert all metadata to strings
+                string_metadata = {}
+                for key, value in token_metadata.items():
+                    if value is None:
+                        string_metadata[key] = ""
+                    elif isinstance(value, (str, int, float, bool)):
+                        string_metadata[key] = str(value)
+                    else:
+                        string_metadata[key] = str(value)
+
+                token_metadatas.append(string_metadata)
+                token_ids.append(f"{file_hash}_deep_{idx}")
+
+            # Ensure deep collection is initialized
+            if self.deep_collection is None:
+                self.initialize_collection()
+
+            # Add to deep collection
+            self.deep_collection.add(
+                embeddings=token_embeddings,
+                documents=token_texts,
+                metadatas=token_metadatas,
+                ids=token_ids,
+            )
+
+            self.logger.info(
+                f"Added {len(memory_tokens)} memory tokens to deep ChromaDB collection "
+                f"(compressed {len(full_context)} chars, file_hash: {file_hash[:16]}...)"
+            )
+            return True
+
+        except Exception as e:
+            error_msg = f"Error adding documents to deep collection: {str(e)}"
+            self.logger.error(error_msg)
+            self.logger.info("Falling back to standard collection")
+            return self._add_documents_to_standard_collection(
+                chunks, embeddings, file_hash, metadata
+            )
 
     def check_duplicate(self, file_hash: str) -> bool:
         """
@@ -1405,6 +1628,376 @@ class ChromaDBManager:
             return None
 
 
+class CLARADeepCompressor:
+    """
+    CLARA Deep Learning Compressor for handling large document context.
+
+    This class implements the "Digest" functionality that compresses large text
+    into dense "Memory Tokens" that preserve semantic meaning while reducing
+    context window requirements.
+
+    Role: ML Engineer - Deep Learning Implementation
+    Technology: Pre-trained transformer models for text compression
+    Strategy: Lazy loading with CPU/GPU fallback for mixed hardware setups
+    """
+
+    def __init__(self, config: Dict[str, Any], logger: logging.Logger):
+        """
+        Initialize CLARA deep compressor.
+
+        Args:
+            config: Configuration dictionary containing CLARA settings
+            logger: Logger instance for error tracking
+        """
+        self.config = config
+        self.logger = logger
+        self.model = None
+        self.tokenizer = None
+        self.device = None
+        self.is_loaded = False
+
+        # Load CLARA configuration
+        clara_config = config.get("clara", {})
+        self.compression_model_name = clara_config.get(
+            "compression_model", "microsoft/DialoGPT-medium"
+        )
+        self.memory_token_size = clara_config.get("memory_token_size", 256)
+        self.cpu_fallback_enabled = clara_config.get("cpu_fallback_enabled", True)
+        self.batch_compression_size = clara_config.get("batch_compression_size", 8)
+        self.compression_quality = clara_config.get("compression_quality", 0.85)
+
+        # Performance settings
+        perf_config = config.get("performance", {})
+        self.batch_size = perf_config.get("batch_size", 32)
+
+    def initialize_model(self) -> bool:
+        """
+        Lazy load the compression model with hardware detection.
+
+        Implements intelligent device selection:
+        - GPU preferred for performance (A100, RTX series)
+        - CPU fallback for laptop deployments
+        - Memory optimization for constrained environments
+
+        Returns:
+            True if model loaded successfully, False otherwise
+        """
+        if self.is_loaded:
+            return True
+
+        if not TRANSFORMERS_AVAILABLE:
+            self.logger.error(
+                "Transformers library not available for CLARA compression"
+            )
+            return False
+
+        try:
+            # Device detection and selection
+            target_device = self._detect_optimal_device()
+            self.device = target_device
+
+            self.logger.info(
+                f"Loading CLARA compression model: {self.compression_model_name}"
+            )
+            self.logger.info(f"Target device: {self.device}")
+
+            # Load tokenizer first
+            self.tokenizer = AutoTokenizer.from_pretrained(
+                self.compression_model_name, trust_remote_code=True, use_fast=True
+            )
+
+            # Set pad token if not available
+            if self.tokenizer.pad_token is None:
+                self.tokenizer.pad_token = self.tokenizer.eos_token
+
+            # Load model with device-specific optimizations
+            model_kwargs = {
+                "trust_remote_code": True,
+                "low_cpu_mem_usage": True,
+                "torch_dtype": torch.float16
+                if self.device == "cuda"
+                else torch.float32,
+            }
+
+            if self.device == "cuda":
+                model_kwargs["device_map"] = "auto"
+
+            self.model = AutoModelForCausalLM.from_pretrained(
+                self.compression_model_name, **model_kwargs
+            )
+
+            # Move to CPU if not using device_map
+            if self.device == "cpu" and hasattr(self.model, "to"):
+                self.model = self.model.to("cpu")
+
+            self.is_loaded = True
+            self.logger.info(
+                f"CLARA compression model loaded successfully on {self.device}"
+            )
+            return True
+
+        except Exception as e:
+            self.logger.error(f"Failed to load CLARA model: {str(e)}")
+
+            # Attempt CPU fallback if GPU failed
+            if self.cpu_fallback_enabled and self.device != "cpu":
+                self.logger.warning("GPU loading failed, attempting CPU fallback...")
+                try:
+                    self.device = "cpu"
+                    self.tokenizer = AutoTokenizer.from_pretrained(
+                        self.compression_model_name, trust_remote_code=True
+                    )
+                    if self.tokenizer.pad_token is None:
+                        self.tokenizer.pad_token = self.tokenizer.eos_token
+
+                    self.model = AutoModelForCausalLM.from_pretrained(
+                        self.compression_model_name,
+                        torch_dtype=torch.float32,
+                        trust_remote_code=True,
+                    ).to("cpu")
+
+                    self.is_loaded = True
+                    self.logger.info(
+                        "CLARA model loaded successfully on CPU (fallback)"
+                    )
+                    return True
+
+                except Exception as fallback_error:
+                    self.logger.error(
+                        f"CPU fallback also failed: {str(fallback_error)}"
+                    )
+
+            return False
+
+    def _detect_optimal_device(self) -> str:
+        """
+        Detect optimal device for CLARA compression.
+
+        Returns:
+            Device string ('cuda' or 'cpu')
+        """
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                # Check GPU memory (need at least 4GB for CLARA)
+                gpu_memory = torch.cuda.get_device_properties(0).total_memory
+                gpu_memory_gb = gpu_memory / (1024**3)
+
+                if gpu_memory_gb >= 4.0:
+                    return "cuda"
+                else:
+                    self.logger.warning(
+                        f"GPU has insufficient memory ({gpu_memory_gb:.1f}GB < 4GB), using CPU"
+                    )
+                    return "cpu"
+            else:
+                self.logger.info("CUDA not available, using CPU for CLARA compression")
+                return "cpu"
+        except ImportError:
+            self.logger.warning("PyTorch not available, defaulting to CPU")
+            return "cpu"
+
+    def compress_text_deep(self, context: str) -> List[List[float]]:
+        """
+        Compress raw text into dense memory tokens using CLARA methodology.
+
+        This is the core "Digest" function that transforms large text context
+        into compact semantic representations that preserve meaning while fitting
+        within AI model context windows.
+
+        Args:
+            context: Raw text string to be compressed
+
+        Returns:
+            List of memory token vectors (dense embeddings)
+            Each token is a list of float values representing semantic content
+        """
+        if not context or not context.strip():
+            self.logger.warning("Empty context provided for deep compression")
+            return []
+
+        # Initialize model if not loaded
+        if not self.is_loaded:
+            if not self.initialize_model():
+                self.logger.error("Cannot initialize CLARA compression model")
+                return []
+
+        start_time = time.time()
+        try:
+            # Check fallback conditions
+            if self.fallback_manager and not self.fallback_manager.should_use_clara(
+                len(context)
+            ):
+                self.logger.info("Fallback manager recommends standard processing")
+                return []
+
+            # Preprocess context
+            cleaned_context = self._preprocess_context(context)
+
+            # Tokenize context
+            inputs = self.tokenizer(
+                cleaned_context,
+                return_tensors="pt",
+                truncation=True,
+                max_length=2048,  # Limit input for efficiency
+                padding=True,
+            ).to(self.device)
+
+            # Generate compressed representations
+            with torch.no_grad():
+                # Use model's hidden states as compressed representations
+                outputs = self.model(**inputs, output_hidden_states=True)
+
+                # Extract hidden states from middle layers (good balance of abstraction/specificity)
+                hidden_states = outputs.hidden_states
+                num_layers = len(hidden_states)
+
+                # Use layers from middle 25% of network
+                start_layer = int(num_layers * 0.375)
+                end_layer = int(num_layers * 0.625)
+
+                compressed_layers = hidden_states[start_layer:end_layer]
+
+                # Average across selected layers and sequence length
+                compressed_tensor = (
+                    torch.stack(compressed_layers).mean(dim=0).mean(dim=1)
+                )
+
+                # Normalize and convert to list
+                compressed_tokens = torch.nn.functional.normalize(
+                    compressed_tensor, p=2, dim=1
+                )
+
+                # Convert to desired memory token size if needed
+                if compressed_tokens.size(-1) != self.memory_token_size:
+                    # Simple projection to target size
+                    if compressed_tokens.size(-1) > self.memory_token_size:
+                        compressed_tokens = compressed_tokens[
+                            :, : self.memory_token_size
+                        ]
+                    else:
+                        # Pad with zeros if smaller
+                        padding_size = self.memory_token_size - compressed_tokens.size(
+                            -1
+                        )
+                        padding = torch.zeros(compressed_tokens.size(0), padding_size)
+                        compressed_tokens = torch.cat(
+                            [compressed_tokens, padding], dim=1
+                        )
+
+                # Convert to Python list
+                memory_tokens = compressed_tokens.cpu().numpy().tolist()
+
+            compression_time = time.time() - start_time
+
+            # Monitor performance
+            if self.fallback_manager:
+                self.fallback_manager.monitor_performance(
+                    "compression", compression_time, True
+                )
+
+            self.logger.info(
+                f"Successfully compressed {len(context)} chars into {len(memory_tokens)} memory tokens in {compression_time:.2f}s"
+            )
+            return memory_tokens
+
+except Exception as e:
+            compression_time = time.time() - start_time
+            
+            # Monitor performance failure
+            if self.fallback_manager:
+                self.fallback_manager.monitor_performance("compression", compression_time, False)
+            
+            self.logger.error(f"Error during deep compression: {str(e)}")
+            return []
+
+    def _preprocess_context(self, context: str) -> str:
+        """
+        Preprocess text context for optimal compression.
+
+        Args:
+            context: Raw text string
+
+        Returns:
+            Cleaned and preprocessed text
+        """
+        # Basic preprocessing
+        cleaned = context.strip()
+
+        # Remove excessive whitespace
+        import re
+
+        cleaned = re.sub(r"\s+", " ", cleaned)
+
+        # Ensure context isn't too long for model
+        max_chars = 10000  # Conservative limit
+        if len(cleaned) > max_chars:
+            cleaned = cleaned[:max_chars]
+            self.logger.info(
+                f"Truncated context to {max_chars} characters for compression"
+            )
+
+        return cleaned
+
+    def batch_compress(self, contexts: List[str]) -> List[List[List[float]]]:
+        """
+        Compress multiple contexts in batch for improved efficiency.
+
+        Args:
+            contexts: List of text contexts to compress
+
+        Returns:
+            List of memory token lists (one per context)
+        """
+        if not contexts:
+            return []
+
+        # Initialize model if not loaded
+        if not self.is_loaded:
+            if not self.initialize_model():
+                self.logger.error("Cannot initialize CLARA compression model")
+                return [[] for _ in contexts]
+
+        results = []
+
+        # Process in batches to manage memory
+        batch_size = min(self.batch_compression_size, len(contexts))
+
+        for i in range(0, len(contexts), batch_size):
+            batch_contexts = contexts[i : i + batch_size]
+            batch_results = []
+
+            for context in batch_contexts:
+                compressed = self.compress_text_deep(context)
+                batch_results.append(compressed)
+
+            results.extend(batch_results)
+
+            # Clear GPU memory if using CUDA
+            if self.device == "cuda":
+                torch.cuda.empty_cache()
+
+        self.logger.info(f"Batch compressed {len(contexts)} contexts")
+        return results
+
+    def get_model_info(self) -> Dict[str, Any]:
+        """
+        Get information about the CLARA compression model.
+
+        Returns:
+            Dictionary with model details
+        """
+        return {
+            "model_name": self.compression_model_name,
+            "device": self.device,
+            "memory_token_size": self.memory_token_size,
+            "is_loaded": self.is_loaded,
+            "cpu_fallback_enabled": self.cpu_fallback_enabled,
+            "batch_compression_size": self.batch_compression_size,
+        }
+
+
 class IngestionOrchestrator:
     """
     The conductor that coordinates the entire book learning process.
@@ -1459,6 +2052,24 @@ class IngestionOrchestrator:
         self.text_chunker = TextChunker(config, logger)
         self.embedding_generator = EmbeddingGenerator(config, logger)
         self.chromadb_manager = ChromaDBManager(config, logger)
+
+        # Initialize CLARA compressor if enabled
+        clara_config = config.get("clara", {})
+        self.clara_enabled = clara_config.get("enabled", False)
+        if self.clara_enabled:
+            self.clara_compressor = CLARADeepCompressor(config, logger)
+
+            # Initialize fallback manager
+            if FALLBACK_AVAILABLE:
+                self.fallback_manager = CLARAFallbackManager(config, logger)
+                self.logger.info("CLARA fallback manager initialized")
+            else:
+                self.fallback_manager = None
+
+            self.logger.info("CLARA deep compressor initialized")
+        else:
+            self.clara_compressor = None
+            self.fallback_manager = None
 
         # Load from existing config
         paths = config.get("paths", {})
