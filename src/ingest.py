@@ -1902,13 +1902,15 @@ class CLARADeepCompressor:
             )
             return memory_tokens
 
-except Exception as e:
+        except Exception as e:
             compression_time = time.time() - start_time
-            
+
             # Monitor performance failure
             if self.fallback_manager:
-                self.fallback_manager.monitor_performance("compression", compression_time, False)
-            
+                self.fallback_manager.monitor_performance(
+                    "compression", compression_time, False
+                )
+
             self.logger.error(f"Error during deep compression: {str(e)}")
             return []
 

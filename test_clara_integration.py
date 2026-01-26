@@ -186,6 +186,10 @@ def create_test_document():
         return f.name
 
 
+def test_clara_e2e_pytest():
+    assert test_clara_e2e() is True
+
+
 if __name__ == "__main__":
     success = test_clara_e2e()
 

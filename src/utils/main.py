@@ -106,21 +106,32 @@ def save_config(config: Dict[str, Any], config_path: str = "config.yaml") -> Non
         raise yaml.YAMLError(f"Error serializing configuration: {e}") from e
 
 
-def setup_logging(log_file_path: str) -> None:
-    """
-    Set up logging system to write to a file.
+def setup_logging(config_or_path: Any) -> logging.Logger:
+    """Backwards-compatible logging setup.
 
-    Day 8: Basic logging setup function.
-    Configures logging to write to a file with INFO level and standard format.
-    Acts as a "Black Box" recorder for the software.
+    This function supports both the original Day 8 interface and the
+    newer config-driven interface used in later weeks and tests.
+
+    - If passed a configuration dict, it delegates to setup_logging_advanced().
+    - If passed a string/path, it configures basic file logging to that path.
 
     Args:
-        log_file_path: Path to the log file (e.g., "logs/alp.log")
+        config_or_path: Either a configuration dict or a log file path
+
+    Returns:
+        Configured logger instance
 
     Example:
         >>> setup_logging("logs/alp.log")
         >>> logging.info("Test message")
     """
+    # If a full config dict is provided, use advanced logging
+    if isinstance(config_or_path, dict):
+        return setup_logging_advanced(config_or_path)
+
+    # Treat as simple log file path (Day 8 behavior)
+    log_file_path = config_or_path
+
     # Ensure logs directory exists
     log_dir = os.path.dirname(log_file_path)
     if log_dir and not os.path.exists(log_dir):
@@ -134,6 +145,10 @@ def setup_logging(log_file_path: str) -> None:
         format="%(asctime)s - %(levelname)s - %(message)s",
         handlers=[logging.FileHandler(log_file_path, encoding="utf-8")],
     )
+
+    logger = logging.getLogger("ALP")
+    logger.info("Logging system initialized (basic)")
+    return logger
 
 
 def setup_logging_advanced(config: Dict[str, Any]) -> logging.Logger:

@@ -318,6 +318,29 @@ performance:
   max_memory_usage: "4GB"
 ```
 
+### Issue: CLARA Deep Mode Problems
+**Symptoms**: CLARA-enabled deployments are slow, crash during compression, or never seem to use the deep collection.
+
+**Solutions**:
+```bash
+# Verify CLARA configuration
+python -c "from src.utils import load_config; print(load_config().get('clara', {}))"
+
+# Temporarily disable CLARA (revert to standard RAG)
+# Edit config.yaml
+clara:
+  enabled: false
+
+# Check deep collection contents via analytics
+python -c "from src.analytics import AnalyticsEngine; import logging; a = AnalyticsEngine('config.yaml', logging.getLogger('ALP')); print(a.get_system_health().get('deep_collection_count', 0))"
+
+# Lower CLARA workload on CPU-only machines
+# Edit config.yaml
+clara:
+  batch_compression_size: 4
+  compression_threshold: 6000
+```
+
 ---
 
 ## 🔧 Security Issues

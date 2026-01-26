@@ -156,6 +156,12 @@
 
 ---
 
+## 🧠 CLARA Integration Status
+
+- CLARA deep compression and dual-collection retrieval are implemented and guarded by feature flags (`clara.enabled`).
+- When enabled, CLARA extends the effective context window via compressed memory tokens stored in a deep ChromaDB collection.
+- Standard RAG behavior remains the default and is preserved when CLARA is disabled or unavailable.
+
 ## 🎯 RECOMMENDATIONS
 
 ### 🚀 **Immediate Actions**

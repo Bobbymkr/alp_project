@@ -59,8 +59,8 @@ chromadb:
   persist_directory: data/chroma_db
   distance_metric: cosine
 text_processing:
-  chunk_size: 512
-  chunk_overlap: 100
+  chunk_size: 500
+  chunk_overlap: 50
   min_chunk_size: 200
   max_chunk_size: 2048
   separators:
@@ -75,7 +75,7 @@ text_processing:
   - ' '
   - ''
   min_chunk_size: 100
-  max_chunk_size: 1024
+  max_chunk_size: 1000
 rag:
   retrieval_top_k: 5
   similarity_threshold: 0.7

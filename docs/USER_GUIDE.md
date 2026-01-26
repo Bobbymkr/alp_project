@@ -340,6 +340,21 @@ This is a **good thing**! It means:
 3. Add more books about the topic
 4. Accept that ALP only knows what you taught it
 
+### Using CLARA Deep Mode (Long Documents)
+
+If your books are very long (10–50+ pages) or you ask complex, cross-book questions, ALP can use **CLARA** to extend its effective context window.
+
+**How it works (when enabled in `config.yaml`):**
+- Short, simple questions use the standard knowledge base (fast).
+- Long or complex questions may use a "deep" collection of compressed memory tokens.
+- You don't need to change how you ask; routing is automatic.
+
+**What you might notice:**
+- First complex query after startup may be slower while CLARA loads.
+- On laptops (CPU-only), deep mode can take noticeably longer than simple questions.
+
+If you prefer the original behavior only, your developer can set `clara.enabled: false` in `config.yaml`.
+
 ---
 
 ## Understanding Error Messages

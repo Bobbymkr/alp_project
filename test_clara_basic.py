@@ -201,6 +201,10 @@ def test_clara_basic():
     return True
 
 
+def test_clara_basic_pytest():
+    assert test_clara_basic() is True
+
+
 if __name__ == "__main__":
     success = test_clara_basic()
 

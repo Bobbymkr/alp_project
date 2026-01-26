@@ -228,8 +228,10 @@ if tests_failed == 0:
     print("✓ Error handling works (fail-soft)")
     print("✓ Utility integration verified")
     print("✓ Ready for Day 3")
-    sys.exit(0)
 else:
     print(f"\n❌ {tests_failed} TEST(S) FAILED")
     print("Please review and fix the failing tests.")
-    sys.exit(1)
+
+
+def test_day2_pdf_processing_pytest():
+    assert tests_failed == 0

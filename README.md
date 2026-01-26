@@ -30,6 +30,8 @@
 - **Smart Retrieval** - Semantic search with configurable similarity thresholds
 - **Anti-Hallucination** - Strict prompts prevent AI from making up information
 - **Hardware Adaptive** - GPU optimization with CPU fallback
+- **Deep Context via CLARA** - Dual-collection architecture for 50+ page documents
+- **Smart Context Routing** - Automatically chooses standard vs deep retrieval based on query complexity
 
 ### 📚 **Document Intelligence**
 - **Multi-Format Support** - PDF processing with metadata extraction
@@ -205,6 +207,7 @@ print(result['answer'])
 - **📚 Ingestion Pipeline** (`src/ingest.py`) - Document processing
 - **🔐 Security Manager** (`src/security.py`) - Authentication & encryption
 - **📊 Analytics** (`src/analytics.py`) - Performance monitoring
+- **🧬 CLARA Deep Context** (`src/ingest.py`, `src/chat.py`) - Deep compression and dual-collection retrieval for long-context questions
 - **🛠️ Utilities** (`src/utils.py`) - Configuration & helpers
 
 ---
@@ -248,6 +251,18 @@ security:
   lockout_duration_seconds: 300
   backup_encryption_enabled: true
   require_authentication: true
+```
+
+### CLARA Deep Context Settings
+```yaml
+# config.yaml
+clara:
+  enabled: true              # Feature flag; set false to disable CLARA entirely
+  compression_model: "microsoft/DialoGPT-medium"  # Example compression model
+  deep_collection_name: "alp_deep_knowledge_base"
+  compression_threshold: 4096
+  max_context_length: 10000
+  cpu_fallback_enabled: true
 ```
 
 ---
