@@ -15,10 +15,11 @@ import os
 import sys
 from contextlib import asynccontextmanager
 from logging import Logger
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import APIKeyHeader
@@ -757,6 +758,132 @@ async def get_config_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     }
 
     return safe_config
+
+
+class UploadResponse(BaseModel):
+    """Response model for upload endpoint."""
+
+    status: str
+    filename: str
+    size_bytes: int
+    message: str
+
+
+@app.post(
+    "/upload",
+    response_model=UploadResponse,
+    summary="Upload PDF Document",
+    description="Upload a PDF document to the server for later ingestion. "
+    "The file will be saved to the configured documents directory.",
+    tags=["Documents"],
+    responses={
+        200: {
+            "description": "File uploaded successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "success",
+                        "filename": "document.pdf",
+                        "size_bytes": 1048576,
+                        "message": "File uploaded successfully. Run ingestion to process it.",
+                    }
+                }
+            },
+        },
+        400: {"description": "Invalid file type or upload error"},
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Server error during upload"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def upload_file_endpoint(
+    file: UploadFile = File(...), api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Upload a PDF document to the server.
+
+    **Authentication**: Requires valid API key in `X-API-Key` header
+
+    **Features**:
+    - Validates file type (PDF only)
+    - Saves to configured documents directory
+    - Prevents duplicate filenames
+    - Returns upload confirmation
+
+    **Usage Flow**:
+    1. Upload PDF file(s) using this endpoint
+    2. Call `/ingest` endpoint to process uploaded files
+    3. Query documents using `/chat` endpoint
+
+    Args:
+        file: The PDF file to upload
+        api_key: Validated API key
+
+    Returns:
+        Upload response with file details
+
+    Raises:
+        HTTPException: If file type invalid or upload fails
+    """
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        # Validate file type
+        if not file.filename or not file.filename.lower().endswith(".pdf"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid file type. Only PDF files are accepted.",
+            )
+
+        # Get documents directory from config
+        docs_dir = app_state.config.get("documents", {}).get(
+            "directory", "documents/pdfs"
+        )
+        upload_dir = Path(PROJECT_ROOT) / docs_dir
+        upload_dir.mkdir(parents=True, exist_ok=True)
+
+        # Generate safe filename
+        safe_filename = file.filename.replace("..", "").replace("/", "_")
+        file_path = upload_dir / safe_filename
+
+        # Check if file already exists
+        if file_path.exists():
+            # Add timestamp to make unique
+            import time
+
+            timestamp = int(time.time())
+            name_parts = safe_filename.rsplit(".", 1)
+            safe_filename = f"{name_parts[0]}_{timestamp}.{name_parts[1]}"
+            file_path = upload_dir / safe_filename
+
+        # Save file
+        content = await file.read()
+        file_size = len(content)
+
+        with open(file_path, "wb") as f:
+            f.write(content)
+
+        if app_state.logger:
+            app_state.logger.info(
+                f"File uploaded: {safe_filename} ({file_size} bytes) to {file_path}"
+            )
+
+        return UploadResponse(
+            status="success",
+            filename=safe_filename,
+            size_bytes=file_size,
+            message="File uploaded successfully. Run ingestion to process it.",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Upload failed: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Upload failed: {str(e)}"
+        ) from e
 
 
 class DocumentsResponse(BaseModel):

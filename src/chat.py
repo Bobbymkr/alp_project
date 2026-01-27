@@ -432,7 +432,7 @@ class ChatEngine:
             # Complex questions - use CLARA mode (deep)
             chunks = engine.retrieve_deep("Compare strategies across 5 documents", use_deep=True)
         """
-start_time = time.time()
+        start_time = time.time()
         try:
             # Auto-detect if deep mode should be used
             if not use_deep and self.clara_enabled:

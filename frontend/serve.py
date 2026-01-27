@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ALP Frontend Development Server
-Modern development utility with hot reload and validation features
+Simple HTTP server for frontend development
 """
 
 import http.server
@@ -13,26 +13,35 @@ import time
 import webbrowser
 from pathlib import Path
 
-from watchdog.events import FileSystemEventHandler
-from watchdog.observers import Observer
+# Try to import watchdog, but make it optional
+try:
+    from watchdog.events import FileSystemEventHandler
+    from watchdog.observers import Observer
+    WATCHDOG_AVAILABLE = True
+except ImportError:
+    WATCHDOG_AVAILABLE = False
+    print("Note: watchdog not installed. File watching disabled.")
+    print("      Install with: pip install watchdog")
 
 # Add project root to path
 PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 
-class FrontendHandler(FileSystemEventHandler):
-    """File system event handler for frontend changes."""
+# Only define handler if watchdog is available
+if WATCHDOG_AVAILABLE:
+    class FrontendHandler(FileSystemEventHandler):
+        """File system event handler for frontend changes."""
 
-    def on_modified(self, event):
-        """Handle file modifications."""
-        if event.is_directory:
-            return
+        def on_modified(self, event):
+            """Handle file modifications."""
+            if event.is_directory:
+                return
 
-        if event.src_path.endswith((".html", ".css", ".js")):
-            print(
-                f"{Path(event.src_path).name} modified - Refresh browser to see changes"
-            )
+            if event.src_path.endswith((".html", ".css", ".js")):
+                print(
+                    f"{Path(event.src_path).name} modified - Refresh browser to see changes"
+                )
 
 
 def load_config():
@@ -49,7 +58,7 @@ def validate_html():
     """Validate HTML structure."""
     try:
         html_path = Path(__file__).parent / "index.html"
-        with open(html_path) as f:
+        with open(html_path, encoding='utf-8') as f:
             html_content = f.read()
 
         # Basic validation checks
@@ -73,7 +82,7 @@ def validate_html():
 
 
 def start_dev_server(port=3000, open_browser=True):
-    """Start development server with file watching."""
+    """Start development server with optional file watching."""
 
     print("Starting ALP Frontend Development Server")
     print(f"Directory: {Path.cwd()}")
@@ -89,11 +98,16 @@ def start_dev_server(port=3000, open_browser=True):
     # Validate HTML
     validate_html()
 
-    # Setup file watcher
-    event_handler = FrontendHandler()
-    observer = Observer()
-    observer.schedule(event_handler, ".", recursive=True)
-    observer.start()
+    # Setup file watcher (optional)
+    observer = None
+    if WATCHDOG_AVAILABLE:
+        event_handler = FrontendHandler()
+        observer = Observer()
+        observer.schedule(event_handler, ".", recursive=True)
+        observer.start()
+        print("File watching: ENABLED")
+    else:
+        print("File watching: DISABLED (watchdog not installed)")
 
     class CustomHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         """Custom request handler with security headers."""
@@ -140,8 +154,9 @@ def start_dev_server(port=3000, open_browser=True):
         else:
             print(f"Server error: {e}")
     finally:
-        observer.stop()
-        observer.join()
+        if observer:
+            observer.stop()
+            observer.join()
 
 
 def check_dependencies():
@@ -153,14 +168,12 @@ def check_dependencies():
     except ImportError:
         missing.append("http.server")
 
-    try:
-        import watchdog  # noqa: F401 - intentional import to check availability
-    except ImportError:
-        print("Watchdog not available - file watching disabled")
+    if not WATCHDOG_AVAILABLE:
+        print("Optional: watchdog not available - file watching disabled")
         print("   Install with: pip install watchdog")
 
     if missing:
-        print(f"Missing dependencies: {', '.join(missing)}")
+        print(f"Missing required dependencies: {', '.join(missing)}")
         return False
 
     return True

@@ -23,11 +23,11 @@ logging:
   failed_processing_log: logs/failed_processing.txt
   ingestion_history_file: logs/ingestion_history.json
 logs:
-  pilot_file: "logs/auto_pilot_v1.log"
-  archive_folder: "logs/archive"
+  pilot_file: logs/auto_pilot_v1.log
+  archive_folder: logs/archive
   max_file_size_mb: 500
-  rotation_trigger: "SIZE_LIMIT"
-  archive_format: "ZIP"
+  rotation_trigger: SIZE_LIMIT
+  archive_format: ZIP
   confidence_thresholds:
     high_min: 0.8
     medium_min: 0.5
@@ -61,8 +61,8 @@ chromadb:
 text_processing:
   chunk_size: 500
   chunk_overlap: 50
-  min_chunk_size: 200
-  max_chunk_size: 2048
+  min_chunk_size: 100
+  max_chunk_size: 1000
   separators:
   - '
 
@@ -74,8 +74,6 @@ text_processing:
   - '. '
   - ' '
   - ''
-  min_chunk_size: 100
-  max_chunk_size: 1000
 rag:
   retrieval_top_k: 5
   similarity_threshold: 0.7
@@ -151,8 +149,8 @@ api:
   port: 8001
 clara:
   enabled: true
-  compression_model: "microsoft/DialoGPT-medium"
-  deep_collection_name: "alp_deep_knowledge_base"
+  compression_model: microsoft/DialoGPT-medium
+  deep_collection_name: alp_deep_knowledge_base
   compression_threshold: 4096
   max_context_length: 10000
   cpu_fallback_enabled: true
