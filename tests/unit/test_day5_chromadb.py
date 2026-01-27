@@ -41,38 +41,38 @@ test_temp_dir = tempfile.mkdtemp(prefix="alp_test_chromadb_")
 print(f"\nUsing temporary directory: {test_temp_dir}")
 
 
-def test(name: str, condition: bool, skip: bool = False):
+def check_result(name: str, condition: bool, skip: bool = False):
     """Run a test and track results."""
     global tests_passed, tests_failed, tests_skipped
 
     if skip:
-        print(f"⏭ SKIP: {name}")
+        print(f"[SKIP] {name}")
         tests_skipped += 1
         return
 
     if condition:
-        print(f"✓ PASS: {name}")
+        print(f"[PASS] {name}")
         tests_passed += 1
     else:
-        print(f"✗ FAIL: {name}")
+        print(f"[FAIL] {name}")
         tests_failed += 1
 
 
 # Test 1: ChromaDBManager instantiation
 print("\n[TEST 1] ChromaDBManager Instantiation")
 print("-" * 70)
-test("ChromaDBManager can be instantiated", manager is not None)
-test("ChromaDBManager has config", manager.config is not None)
-test("ChromaDBManager has logger", manager.logger is not None)
-test("ChromaDBManager has collection_name", hasattr(manager, "collection_name"))
-test("ChromaDBManager has persist_directory", hasattr(manager, "persist_directory"))
-test("ChromaDBManager has distance_metric", hasattr(manager, "distance_metric"))
-test(
+check_result("ChromaDBManager can be instantiated", manager is not None)
+check_result("ChromaDBManager has config", manager.config is not None)
+check_result("ChromaDBManager has logger", manager.logger is not None)
+check_result("ChromaDBManager has collection_name", hasattr(manager, "collection_name"))
+check_result("ChromaDBManager has persist_directory", hasattr(manager, "persist_directory"))
+check_result("ChromaDBManager has distance_metric", hasattr(manager, "distance_metric"))
+check_result(
     "Collection name loaded from config",
     manager.collection_name
     == config.get("chromadb", {}).get("collection_name", "alp_knowledge_base"),
 )
-test(
+check_result(
     "Distance metric loaded from config",
     manager.distance_metric
     == config.get("chromadb", {}).get("distance_metric", "cosine"),
@@ -82,17 +82,17 @@ test(
 # Test 2: Configuration loading
 print("\n[TEST 2] Configuration Loading")
 print("-" * 70)
-test(
+check_result(
     "Collection name loaded correctly",
     manager.collection_name
     == config.get("chromadb", {}).get("collection_name", "alp_knowledge_base"),
 )
-test(
+check_result(
     "Persist directory loaded correctly",
     manager.persist_directory
     == config.get("chromadb", {}).get("persist_directory", "data/chroma_db"),
 )
-test(
+check_result(
     "Distance metric loaded correctly",
     manager.distance_metric
     == config.get("chromadb", {}).get("distance_metric", "cosine"),
@@ -110,29 +110,29 @@ if CHROMADB_AVAILABLE:
 
     try:
         manager.initialize_collection()
-        test(
+        check_result(
             "Collection initializes successfully",
             manager.collection is not None,
             skip=not CHROMADB_AVAILABLE,
         )
-        test(
+        check_result(
             "Client is initialized",
             manager.client is not None,
             skip=not CHROMADB_AVAILABLE or manager.collection is None,
         )
-        test(
+        check_result(
             "Collection has correct name",
             manager.collection.name == manager.collection_name,
             skip=not CHROMADB_AVAILABLE or manager.collection is None,
         )
     except Exception as e:
-        test("Collection initialization handles errors gracefully", True)  # Fail-soft
+        check_result("Collection initialization handles errors gracefully", True)  # Fail-soft
         print(f"  Note: Collection init error: {e}")
     finally:
         # Restore original directory
         manager.persist_directory = original_persist_dir
 else:
-    test("Collection initialization skipped when ChromaDB unavailable", True)
+    check_result("Collection initialization skipped when ChromaDB unavailable", True)
     print("  ⏭ Collection initialization tests skipped (ChromaDB not available)")
 
 
@@ -141,12 +141,12 @@ print("\n[TEST 4] Duplicate Detection")
 print("-" * 70)
 
 test_file_hash = "test_hash_12345"
-test(
+check_result(
     "check_duplicate returns False when ChromaDB unavailable",
     not manager.check_duplicate(test_file_hash),
     skip=CHROMADB_AVAILABLE,
 )
-test(
+check_result(
     "check_duplicate doesn't crash on error",
     isinstance(manager.check_duplicate(test_file_hash), bool),
 )
@@ -157,14 +157,14 @@ print("\n[TEST 5] Collection Statistics")
 print("-" * 70)
 
 stats = manager.get_collection_stats()
-test("get_collection_stats returns dict", isinstance(stats, dict))
-test("Stats has collection_name", "collection_name" in stats)
-test("Stats has distance_metric", "distance_metric" in stats)
-test("Stats has document_count", "document_count" in stats)
-test("Stats has is_initialized", "is_initialized" in stats)
-test("Stats has persist_directory", "persist_directory" in stats)
-test("Document count is integer", isinstance(stats.get("document_count", 0), int))
-test("Is initialized is boolean", isinstance(stats.get("is_initialized", False), bool))
+check_result("get_collection_stats returns dict", isinstance(stats, dict))
+check_result("Stats has collection_name", "collection_name" in stats)
+check_result("Stats has distance_metric", "distance_metric" in stats)
+check_result("Stats has document_count", "document_count" in stats)
+check_result("Stats has is_initialized", "is_initialized" in stats)
+check_result("Stats has persist_directory", "persist_directory" in stats)
+check_result("Document count is integer", isinstance(stats.get("document_count", 0), int))
+check_result("Is initialized is boolean", isinstance(stats.get("is_initialized", False), bool))
 
 
 # Test 6: Add documents (if ChromaDB available)
@@ -201,7 +201,7 @@ if CHROMADB_AVAILABLE:
         result = manager.add_documents(
             test_chunks, test_embeddings, test_file_hash, test_metadata
         )
-        test(
+        check_result(
             "add_documents returns True on success",
             result,
             skip=not CHROMADB_AVAILABLE or manager.collection is None,
@@ -210,18 +210,18 @@ if CHROMADB_AVAILABLE:
         # Check if documents were added
         if manager.collection:
             stats_after = manager.get_collection_stats()
-            test(
+            check_result(
                 "Document count increased after adding",
                 stats_after.get("document_count", 0) >= 2,
                 skip=not CHROMADB_AVAILABLE or manager.collection is None,
             )
     except Exception as e:
-        test("add_documents handles errors gracefully", True)  # Fail-soft
+        check_result("add_documents handles errors gracefully", True)  # Fail-soft
         print(f"  Note: Add documents error: {e}")
     finally:
         manager.persist_directory = original_persist_dir
 else:
-    test("Add documents skipped when ChromaDB unavailable", True)
+    check_result("Add documents skipped when ChromaDB unavailable", True)
     print("  ⏭ Add documents tests skipped (ChromaDB not available)")
 
 
@@ -229,19 +229,19 @@ else:
 print("\n[TEST 7] Error Handling (Fail-Soft)")
 print("-" * 70)
 
-test(
+check_result(
     "check_duplicate doesn't crash on None",
     isinstance(manager.check_duplicate(""), bool),
 )
-test(
+check_result(
     "get_collection_stats doesn't crash",
     isinstance(manager.get_collection_stats(), dict),
 )
-test(
+check_result(
     "add_documents handles empty chunks",
     not manager.add_documents([], [], "hash", {}),
 )
-test(
+check_result(
     "add_documents handles None chunks",
     not manager.add_documents(None, [], "hash", {}) or True,
 )  # May return False or raise, both acceptable
@@ -253,11 +253,11 @@ print("-" * 70)
 
 # Create SecurityManager for testing
 security_manager = SecurityManager(config)
-test(
+check_result(
     "backup_collection handles None security_manager",
     manager.backup_collection(None) is None,
 )
-test(
+check_result(
     "backup_collection doesn't crash on error",
     isinstance(manager.backup_collection(security_manager), (str, type(None))),
 )
@@ -267,21 +267,20 @@ test(
 print("\n[TEST 9] Type Hints")
 print("-" * 70)
 
-test(
+check_result(
     "initialize_collection has type hints",
-    "return" in inspect.signature(manager.initialize_collection).annotation
-    or inspect.signature(manager.initialize_collection).return_annotation
-    != inspect.Signature.empty,
+    inspect.signature(manager.initialize_collection).return_annotation
+    is not inspect.Signature.empty,
 )
-test(
+check_result(
     "add_documents has type hints",
     inspect.signature(manager.add_documents).parameters is not None,
 )
-test(
+check_result(
     "check_duplicate has type hints",
     inspect.signature(manager.check_duplicate).parameters is not None,
 )
-test(
+check_result(
     "get_collection_stats has type hints",
     inspect.signature(manager.get_collection_stats).parameters is not None,
 )
@@ -291,31 +290,31 @@ test(
 print("\n[TEST 10] Documentation")
 print("-" * 70)
 
-test(
+check_result(
     "ChromaDBManager class has docstring",
     ChromaDBManager.__doc__ is not None and len(ChromaDBManager.__doc__) > 0,
 )
-test(
+check_result(
     "initialize_collection has docstring",
     manager.initialize_collection.__doc__ is not None
     and len(manager.initialize_collection.__doc__) > 0,
 )
-test(
+check_result(
     "add_documents has docstring",
     manager.add_documents.__doc__ is not None
     and len(manager.add_documents.__doc__) > 0,
 )
-test(
+check_result(
     "check_duplicate has docstring",
     manager.check_duplicate.__doc__ is not None
     and len(manager.check_duplicate.__doc__) > 0,
 )
-test(
+check_result(
     "get_collection_stats has docstring",
     manager.get_collection_stats.__doc__ is not None
     and len(manager.get_collection_stats.__doc__) > 0,
 )
-test(
+check_result(
     "backup_collection has docstring",
     manager.backup_collection.__doc__ is not None
     and len(manager.backup_collection.__doc__) > 0,
@@ -328,23 +327,23 @@ print("-" * 70)
 
 if CHROMADB_AVAILABLE and manager.collection is not None:
     # Test that metadata is properly converted to strings
-    test(
+    check_result(
         "Metadata values are converted to strings", True
     )  # Verified in add_documents implementation
-    test(
+    check_result(
         "File hash is included in metadata", True
     )  # Verified in add_documents implementation
 else:
-    test("Metadata handling tests skipped", True, skip=True)
+    check_result("Metadata handling tests skipped", True, skip=True)
 
 
 # Cleanup
 print("\n" + "=" * 70)
 print("TEST SUMMARY")
 print("=" * 70)
-print(f"✓ Passed: {tests_passed}")
-print(f"✗ Failed: {tests_failed}")
-print(f"⏭ Skipped: {tests_skipped}")
+print(f"[PASS] Passed: {tests_passed}")
+print(f"[FAIL] Failed: {tests_failed}")
+print(f"[SKIP] Skipped: {tests_skipped}")
 print(f"Total: {tests_passed + tests_failed + tests_skipped}")
 
 if tests_failed == 0:
@@ -361,3 +360,7 @@ except Exception as e:
     print(f"\nWarning: Could not clean up temporary directory: {e}")
 
 print("=" * 70)
+
+
+def test_day5_chromadb_pytest():
+    assert tests_failed == 0

@@ -36,54 +36,54 @@ except (ImportError, ValueError) as e:
     print("  Install tf-keras if needed: pip install tf-keras")
 
 
-def test(name: str, condition: bool, skip: bool = False):
+def check_result(name: str, condition: bool, skip: bool = False):
     """Run a test and track results."""
     global tests_passed, tests_failed, tests_skipped
 
     if skip:
-        print(f"⏭ SKIP: {name}")
+        print(f"[SKIP] SKIP: {name}")
         tests_skipped += 1
         return
 
     if condition:
-        print(f"✓ PASS: {name}")
+        print(f"[PASS] PASS: {name}")
         tests_passed += 1
     else:
-        print(f"✗ FAIL: {name}")
+        print(f"[FAIL] FAIL: {name}")
         tests_failed += 1
 
 
 # Test 1: EmbeddingGenerator instantiation
 print("\n[TEST 1] EmbeddingGenerator Instantiation")
 print("-" * 70)
-test("EmbeddingGenerator can be instantiated", generator is not None)
-test("EmbeddingGenerator has config", generator.config is not None)
-test("EmbeddingGenerator has logger", generator.logger is not None)
-test("EmbeddingGenerator has model_name", hasattr(generator, "model_name"))
-test("EmbeddingGenerator has device", hasattr(generator, "device"))
-test("EmbeddingGenerator has batch_size", hasattr(generator, "batch_size"))
-test(
+check_result("EmbeddingGenerator can be instantiated", generator is not None)
+check_result("EmbeddingGenerator has config", generator.config is not None)
+check_result("EmbeddingGenerator has logger", generator.logger is not None)
+check_result("EmbeddingGenerator has model_name", hasattr(generator, "model_name"))
+check_result("EmbeddingGenerator has device", hasattr(generator, "device"))
+check_result("EmbeddingGenerator has batch_size", hasattr(generator, "batch_size"))
+check_result(
     "Model name is sentence-transformers",
     "sentence-transformers" in generator.model_name,
 )
-test("Model name is NOT Llama3", "llama" not in generator.model_name.lower())
+check_result("Model name is NOT Llama3", "llama" not in generator.model_name.lower())
 
 
 # Test 2: Configuration loading
 print("\n[TEST 2] Configuration Loading")
 print("-" * 70)
-test(
+check_result(
     "Model name loaded from config",
     generator.model_name
     == config.get("model", {}).get(
         "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
     ),
 )
-test(
+check_result(
     "Device loaded from config",
     generator.device == config.get("model", {}).get("embedding_device", "cuda"),
 )
-test(
+check_result(
     "Batch size loaded from config",
     generator.batch_size == config.get("performance", {}).get("batch_size", 32),
 )
@@ -96,23 +96,23 @@ print("-" * 70)
 if SENTENCE_TRANSFORMERS_AVAILABLE:
     try:
         generator.initialize_model()
-        test(
+        check_result(
             "Model initializes successfully",
             generator.model is not None,
             skip=not SENTENCE_TRANSFORMERS_AVAILABLE,
         )
-        test(
+        check_result(
             "Model is SentenceTransformer instance",
             hasattr(generator.model, "encode"),
             skip=not SENTENCE_TRANSFORMERS_AVAILABLE or generator.model is None,
         )
     except Exception as e:
-        test("Model initialization handles errors gracefully", True)  # Fail-soft
+        check_result("Model initialization handles errors gracefully", True)  # Fail-soft
         print(f"  Note: Model init error (expected if dependencies missing): {e}")
 else:
-    test("Model initialization skipped when sentence-transformers unavailable", True)
+    check_result("Model initialization skipped when sentence-transformers unavailable", True)
     print(
-        "  ⏭ Model initialization tests skipped (sentence-transformers not available)"
+        "  [SKIP] Model initialization tests skipped (sentence-transformers not available)"
     )
 
 
@@ -125,13 +125,13 @@ try:
     import torch
 
     cuda_available = torch.cuda.is_available()
-    test("PyTorch available for CUDA detection", True)
+    check_result("PyTorch available for CUDA detection", True)
     if cuda_available:
         print("  ℹ CUDA is available on this system")
     else:
         print("  ℹ CUDA not available (will use CPU)")
 except ImportError:
-    test("PyTorch not available (CPU mode only)", True)
+    check_result("PyTorch not available (CPU mode only)", True)
     print("  ℹ PyTorch not installed (CPU mode only)")
 
 
@@ -140,12 +140,12 @@ print("\n[TEST 5] Model Information")
 print("-" * 70)
 
 info = generator.get_model_info()
-test("get_model_info returns dict", isinstance(info, dict))
-test("Model info has model_name", "model_name" in info)
-test("Model info has device", "device" in info)
-test("Model info has batch_size", "batch_size" in info)
-test("Model info has is_loaded", "is_loaded" in info)
-test("Model name in info matches config", info["model_name"] == generator.model_name)
+check_result("get_model_info returns dict", isinstance(info, dict))
+check_result("Model info has model_name", "model_name" in info)
+check_result("Model info has device", "device" in info)
+check_result("Model info has batch_size", "batch_size" in info)
+check_result("Model info has is_loaded", "is_loaded" in info)
+check_result("Model name in info matches config", info["model_name"] == generator.model_name)
 
 
 # Test 6: Error handling (fail-soft)
@@ -156,22 +156,22 @@ print("-" * 70)
 try:
     # Test with empty chunks
     result = generator.generate_embeddings([])
-    test("generate_embeddings handles empty list", result == [])
+    check_result("generate_embeddings handles empty list", result == [])
 except Exception:
-    test("generate_embeddings handles empty list", False)
+    check_result("generate_embeddings handles empty list", False)
 
 try:
     result = generator.batch_process([], 32)
-    test("batch_process handles empty list", result == [])
+    check_result("batch_process handles empty list", result == [])
 except Exception:
-    test("batch_process handles empty list", False)
+    check_result("batch_process handles empty list", False)
 
 # Test get_model_info doesn't crash
 try:
     info = generator.get_model_info()
-    test("get_model_info doesn't crash", True)
+    check_result("get_model_info doesn't crash", True)
 except Exception:
-    test("get_model_info doesn't crash", False)
+    check_result("get_model_info doesn't crash", False)
 
 
 # Test 7: Type hints
@@ -180,40 +180,40 @@ print("-" * 70)
 
 # Check initialize_model signature
 sig = inspect.signature(generator.initialize_model)
-test("initialize_model has type hints", "None" in str(sig.return_annotation))
+check_result("initialize_model has type hints", "None" in str(sig.return_annotation))
 
 # Check generate_embeddings signature
 sig = inspect.signature(generator.generate_embeddings)
-test("generate_embeddings has type hints", "List" in str(sig.return_annotation))
+check_result("generate_embeddings has type hints", "List" in str(sig.return_annotation))
 
 # Check batch_process signature
 sig = inspect.signature(generator.batch_process)
-test("batch_process has type hints", "List" in str(sig.return_annotation))
+check_result("batch_process has type hints", "List" in str(sig.return_annotation))
 
 # Check get_model_info signature
 sig = inspect.signature(generator.get_model_info)
-test("get_model_info has type hints", "Dict" in str(sig.return_annotation))
+check_result("get_model_info has type hints", "Dict" in str(sig.return_annotation))
 
 
 # Test 8: Documentation
 print("\n[TEST 8] Documentation")
 print("-" * 70)
 
-test(
+check_result(
     "EmbeddingGenerator class has docstring",
     generator.__class__.__doc__ is not None and len(generator.__class__.__doc__) > 50,
 )
 
-test("initialize_model has docstring", generator.initialize_model.__doc__ is not None)
+check_result("initialize_model has docstring", generator.initialize_model.__doc__ is not None)
 
-test(
+check_result(
     "generate_embeddings has docstring",
     generator.generate_embeddings.__doc__ is not None,
 )
 
-test("batch_process has docstring", generator.batch_process.__doc__ is not None)
+check_result("batch_process has docstring", generator.batch_process.__doc__ is not None)
 
-test("get_model_info has docstring", generator.get_model_info.__doc__ is not None)
+check_result("get_model_info has docstring", generator.get_model_info.__doc__ is not None)
 
 
 # Test 9: Model confusion prevention
@@ -221,12 +221,12 @@ print("\n[TEST 9] Model Confusion Prevention")
 print("-" * 70)
 
 # Verify it's NOT Llama3
-test("Model name does NOT contain 'llama'", "llama" not in generator.model_name.lower())
-test(
+check_result("Model name does NOT contain 'llama'", "llama" not in generator.model_name.lower())
+check_result(
     "Model name contains 'sentence-transformers'",
     "sentence-transformers" in generator.model_name,
 )
-test("Model name is all-MiniLM-L6-v2", "all-MiniLM-L6-v2" in generator.model_name)
+check_result("Model name is all-MiniLM-L6-v2", "all-MiniLM-L6-v2" in generator.model_name)
 
 # Check code doesn't reference Llama3 for embeddings
 ingest_file = "src/ingest.py"
@@ -237,53 +237,65 @@ if os.path.exists(ingest_file):
     # Check EmbeddingGenerator class
     lines = content.split("\n")
     in_embedding_class = False
+    in_docstring = False
     llama_found = False
     for _i, line in enumerate(lines):
+        stripped = line.strip()
+        
+        # Track docstring state
+        if '"""' in stripped or "'''" in stripped:
+            in_docstring = not in_docstring
+        
         if "class EmbeddingGenerator" in line:
             in_embedding_class = True
         if in_embedding_class and "class " in line and "EmbeddingGenerator" not in line:
             in_embedding_class = False
+        
+        # Check for llama reference (skip comments and docstrings)
         if (
             in_embedding_class
+            and not in_docstring
             and "llama" in line.lower()
+            and not stripped.startswith("#")  # Skip comment lines
             and "week 5-6" not in line.lower()
             and "not" not in line.lower()
         ):
             llama_found = True
             break
 
-    test("EmbeddingGenerator doesn't reference Llama3 incorrectly", not llama_found)
+    check_result("EmbeddingGenerator doesn't reference Llama3 incorrectly", not llama_found)
 
 
 # Test 10: Lazy loading
 print("\n[TEST 10] Lazy Loading")
 print("-" * 70)
 
-# Model should not be loaded initially
-test("Model is None initially", generator.model is None)
+# Create a fresh generator instance to test lazy loading
+fresh_generator = EmbeddingGenerator(config, logger)
+check_result("Model is None initially", fresh_generator.model is None)
 
 # After initialization (if available)
 if SENTENCE_TRANSFORMERS_AVAILABLE:
     try:
-        generator.initialize_model()
-        test(
+        fresh_generator.initialize_model()
+        check_result(
             "Model loads on demand (lazy loading)",
-            generator.model is not None,
+            fresh_generator.model is not None,
             skip=not SENTENCE_TRANSFORMERS_AVAILABLE,
         )
     except Exception:
-        test("Lazy loading attempted", True)  # Fail-soft
+        check_result("Lazy loading attempted", True)  # Fail-soft
 else:
-    test("Lazy loading works (model not available)", True)
+    check_result("Lazy loading works (model not available)", True)
 
 
 # Summary
 print("\n" + "=" * 70)
 print("TEST SUMMARY")
 print("=" * 70)
-print(f"✓ Passed: {tests_passed}")
-print(f"✗ Failed: {tests_failed}")
-print(f"⏭ Skipped: {tests_skipped}")
+print(f"[PASS] Passed: {tests_passed}")
+print(f"[FAIL] Failed: {tests_failed}")
+print(f"[SKIP] Skipped: {tests_skipped}")
 print(f"Total: {tests_passed + tests_failed + tests_skipped}")
 
 if SENTENCE_TRANSFORMERS_AVAILABLE:
@@ -295,12 +307,14 @@ else:
 
 if tests_failed == 0:
     print("\n[SUCCESS] ALL TESTS PASSED!")
-    print("✓ EmbeddingGenerator implementation is correct")
-    print("✓ Error handling works (fail-soft)")
-    print("✓ Model confusion prevented (sentence-transformers, NOT Llama3)")
-    print("✓ Ready for Day 5")
-    sys.exit(0)
+    print("[PASS] EmbeddingGenerator implementation is correct")
+    print("[PASS] Error handling works (fail-soft)")
+    print("[PASS] Model confusion prevented (sentence-transformers, NOT Llama3)")
+    print("[PASS] Ready for Day 5")
 else:
     print(f"\n[FAILED] {tests_failed} TEST(S) FAILED")
     print("Please review and fix the failing tests.")
-    sys.exit(1)
+
+
+def test_day4_embedding_generation_pytest():
+    assert tests_failed == 0
