@@ -2460,8 +2460,85 @@ class IngestionOrchestrator:
         Returns:
             List of file paths ready for processing
         """
-        # TODO: Day 6 - Implement file discovery with duplicate checking
-        pass
+        import glob
+        
+        pending_files = []
+        
+        # Ensure directory exists
+        if not os.path.exists(self.new_books_dir):
+            self.logger.warning(
+                f"New books directory does not exist: {self.new_books_dir}"
+            )
+            try:
+                os.makedirs(self.new_books_dir, exist_ok=True)
+                self.logger.info(f"Created directory: {self.new_books_dir}")
+            except Exception as e:
+                self.logger.error(f"Failed to create directory: {e}")
+            return pending_files
+        
+        # Get all PDF files
+        pdf_pattern = os.path.join(self.new_books_dir, "*.pdf")
+        pdf_files = glob.glob(pdf_pattern)
+        
+        if not pdf_files:
+            self.logger.info(f"No PDF files found in {self.new_books_dir}")
+            return pending_files
+        
+        self.logger.info(f"Found {len(pdf_files)} PDF file(s) in {self.new_books_dir}")
+        
+        # Process each file
+        for file_path in pdf_files:
+            try:
+                # Check file size
+                file_size_mb = os.path.getsize(file_path) / (1024 * 1024)
+                if file_size_mb > self.max_file_size_mb:
+                    self.logger.warning(
+                        f"Skipping {os.path.basename(file_path)}: "
+                        f"size {file_size_mb:.2f}MB exceeds limit of {self.max_file_size_mb}MB"
+                    )
+                    continue
+                
+                # Validate PDF file
+                if not validate_pdf_file(file_path):
+                    self.logger.warning(
+                        f"Skipping {os.path.basename(file_path)}: invalid PDF file"
+                    )
+                    continue
+                
+                # Check for duplicates if enabled
+                if self.skip_existing:
+                    try:
+                        file_hash = calculate_file_hash(file_path)
+                        if self.chromadb_manager.check_duplicate(file_hash):
+                            self.logger.info(
+                                f"Skipping duplicate: {os.path.basename(file_path)}"
+                            )
+                            continue
+                    except Exception as e:
+                        # If duplicate check fails, proceed with processing (fail-soft)
+                        self.logger.warning(
+                            f"Duplicate check failed for {os.path.basename(file_path)}: {e}"
+                        )
+                
+                # File passed all checks
+                pending_files.append(file_path)
+                
+            except Exception as e:
+                # Log error but continue processing other files (fail-soft)
+                self.logger.error(
+                    f"Error checking file {os.path.basename(file_path)}: {e}"
+                )
+                continue
+        
+        # Sort by file size (small to large for faster initial feedback)
+        pending_files.sort(key=lambda x: os.path.getsize(x))
+        
+        self.logger.info(
+            f"Found {len(pending_files)} file(s) ready for processing "
+            f"(after filtering duplicates and invalid files)"
+        )
+        
+        return pending_files
 
     def generate_report(self) -> IngestionReport:
         """
@@ -2470,8 +2547,50 @@ class IngestionOrchestrator:
         Returns:
             IngestionReport with statistics
         """
-        # TODO: Day 6 - Implement report generation
-        pass
+        from src.utils.main import load_processing_history
+        
+        try:
+            # Get collection stats from ChromaDB
+            stats = self.chromadb_manager.get_collection_stats()
+            
+            # Load processing history
+            history = load_processing_history()
+            history_stats = history.get('statistics', {})
+            
+            # Calculate metrics
+            success_count = history_stats.get('successful', 0)
+            failure_count = history_stats.get('failed', 0)
+            total_files = success_count + failure_count
+            total_chunks = history_stats.get('total_chunks_created', 0)
+            processing_time = history_stats.get('total_processing_time_seconds', 0.0)
+            
+            # Create and return report
+            report = IngestionReport(
+                success_count=success_count,
+                failure_count=failure_count,
+                total_files=total_files,
+                total_chunks=total_chunks,
+                processing_time=processing_time
+            )
+            
+            self.logger.info(
+                f"Generated report: {success_count} successful, "
+                f"{failure_count} failed, {total_chunks} chunks"
+            )
+            
+            return report
+            
+        except Exception as e:
+            # Fail-soft: return minimal report on error
+            error_msg = f"Error generating report: {e}"
+            self.logger.error(error_msg)
+            return IngestionReport(
+                success_count=0,
+                failure_count=0,
+                total_files=0,
+                total_chunks=0,
+                processing_time=0.0
+            )
 
 
 # Module-level convenience function

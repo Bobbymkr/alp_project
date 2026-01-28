@@ -43,6 +43,13 @@
 
 ## 🚀 Quick Start
 
+### ⚠️ Security Notice
+**Before deploying to production:**
+1. Replace default API key in `.env` file (see [Security Checklist](docs/SECURITY_CHECKLIST.md))
+2. Generate secure SECRET_KEY: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+3. Configure HTTPS/TLS for production deployments
+4. Review and complete [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md)
+
 ### Prerequisites
 - Python 3.8+ 
 - 8GB+ RAM (16GB+ recommended for large document sets)

@@ -942,8 +942,101 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     documents = []
     total_count = 0
     try:
-        # Placeholder: get document list not implemented yet
-        pass
+        # Get ChromaDB configuration
+        chroma_config = app_state.config.get("chromadb", {})
+        collection_name = chroma_config.get("collection_name", "alp_knowledge_base")
+        persist_dir = chroma_config.get("persist_directory", "data/chroma_db")
+        
+        # Check if persist directory exists
+        if not os.path.exists(persist_dir):
+            if app_state.logger:
+                app_state.logger.warning(
+                    f"ChromaDB directory not found: {persist_dir}"
+                )
+            return DocumentsResponse(
+                documents=[],
+                total_count=0,
+            )
+        
+        # Import ChromaDB
+        try:
+            import chromadb
+        except ImportError:
+            if app_state.logger:
+                app_state.logger.error("ChromaDB not available")
+            raise HTTPException(
+                status_code=500, 
+                detail="ChromaDB not available"
+            )
+        
+        # Connect to ChromaDB
+        client = chromadb.PersistentClient(path=persist_dir)
+        
+        # Get collection
+        try:
+            collection = client.get_collection(name=collection_name)
+        except Exception as e:
+            if app_state.logger:
+                app_state.logger.warning(
+                    f"Collection '{collection_name}' not found: {e}"
+                )
+            return DocumentsResponse(
+                documents=[],
+                total_count=0,
+            )
+        
+        # Get all documents from collection
+        results = collection.get(
+            limit=10000,  # Get up to 10k chunks
+            include=["metadatas"]
+        )
+        
+        # Extract unique documents by file_path
+        seen_files = set()
+        documents_dict = {}
+        
+        metadatas = results.get("metadatas", [])
+        ids = results.get("ids", [])
+        
+        for idx, metadata in enumerate(metadatas):
+            if metadata and "file_path" in metadata:
+                file_path = metadata.get("file_path", "")
+                
+                # Skip if already seen
+                if file_path in seen_files:
+                    continue
+                
+                seen_files.add(file_path)
+                
+                # Extract document info
+                import os
+                doc_info = {
+                    "file_path": file_path,
+                    "file_name": os.path.basename(file_path),
+                    "file_hash": metadata.get("file_hash", ""),
+                    "pages": metadata.get("pages", 0),
+                    "title": metadata.get("title", ""),
+                    "author": metadata.get("author", ""),
+                    "chunk_count": 0,  # Will count below
+                }
+                
+                documents_dict[file_path] = doc_info
+        
+        # Count chunks per document
+        for metadata in metadatas:
+            if metadata and "file_path" in metadata:
+                file_path = metadata.get("file_path", "")
+                if file_path in documents_dict:
+                    documents_dict[file_path]["chunk_count"] += 1
+        
+        # Convert to list
+        documents = list(documents_dict.values())
+        total_count = len(documents)
+        
+        if app_state.logger:
+            app_state.logger.info(
+                f"Retrieved {total_count} documents from collection"
+            )
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Error listing documents: {e}")

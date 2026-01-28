@@ -1,6 +1,89 @@
-# Installation Guide - Embedding Generation Dependencies
+# ALP Installation Guide
+
+## Table of Contents
+1. [Quick Start](#quick-start)
+2. [Security Configuration](#security-configuration)
+3. [Dependency Installation](#dependency-installation)
+4. [Docker Deployment](#docker-deployment)
+5. [Troubleshooting](#troubleshooting)
+
+---
 
 ## Quick Start
+
+### System Requirements
+- Python 3.8 or higher
+- 8GB RAM minimum (16GB recommended)
+- 2GB free disk space
+- Optional: NVIDIA GPU with CUDA for acceleration
+
+### Installation Steps
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/Bobbymkr/alp.git
+   cd alp
+   ```
+
+2. **Create environment file**
+   ```bash
+   # Copy example file
+   cp .env.example .env
+   
+   # Edit .env and configure secure keys (see Security Configuration section)
+   ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Initialize the system**
+   ```bash
+   python main.py
+   ```
+
+---
+
+## Security Configuration
+
+### ⚠️ Critical Security Steps
+
+**Before running in production, you MUST:**
+
+1. **Generate a secure API key**
+   ```bash
+   python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
+   ```
+   
+   Update in `.env`:
+   ```
+   ALP_API_KEY=sk-alp-YOUR-GENERATED-KEY-HERE
+   ```
+
+2. **Generate a secure secret key**
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+   
+   Update in `.env`:
+   ```
+   SECRET_KEY=YOUR-GENERATED-SECRET-HERE
+   ```
+
+3. **Review the complete security checklist**
+   See [docs/SECURITY_CHECKLIST.md](SECURITY_CHECKLIST.md) for comprehensive security configuration.
+
+### Port Configuration
+
+ALP uses **port 8000** for the API server:
+- API Server: `http://localhost:8000`
+- Frontend: `http://localhost:3000`
+- API Documentation: `http://localhost:8000/docs`
+
+---
+
+## Dependency Installation
 
 ### Option 1: Python Script (Recommended - Works in CMD and PowerShell)
 

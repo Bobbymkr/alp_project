@@ -92,7 +92,7 @@ sudo kill -9 <PID>  # Linux
 taskkill /PID <PID> /F  # Windows
 
 # Use different port
-uvicorn api.app:app --host 0.0.0.0 --port 8001
+uvicorn api.app:app --host 0.0.0.0 --port 8000
 
 # Kill all Python processes (caution!)
 pkill -f uvicorn
