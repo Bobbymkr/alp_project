@@ -970,7 +970,15 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
             )
         
         # Connect to ChromaDB
-        client = chromadb.PersistentClient(path=persist_dir)
+        try:
+            client = chromadb.PersistentClient(path=persist_dir)
+        except Exception as e:
+            if app_state.logger:
+                app_state.logger.error(f"Failed to connect to ChromaDB: {e}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"ChromaDB connection failed. The database may be corrupted or incompatible. Error: {str(e)}"
+            ) from e
         
         # Get collection
         try:

@@ -239,7 +239,7 @@
         }
 
         .hidden {
-            display: none;
+            display: none !important;
         }
 
         /* Chat History Styles */
@@ -637,7 +637,7 @@
             <strong>API Configuration:</strong>
             <br><br>
             <label for="api-url">API URL:</label>
-            <input type="text" id="api-url" value="http://localhost:8000" placeholder="http://localhost:8000">
+            <input type="text" id="api-url" value="http://localhost:8001" placeholder="http://localhost:8001">
             <button onclick="checkStatus()" style="padding: 5px 15px; margin-left: 10px;">Check</button>
         </div>
 
@@ -962,11 +962,14 @@
                 askButton.disabled = true;
                 loadingDiv.classList.remove('hidden');
                 errorDiv.classList.add('hidden');
+                responseContainer.classList.add('hidden');
                 
                 const headers = {};
                 if (CONFIG.apiKey) {
                     headers['X-API-Key'] = CONFIG.apiKey;
                 }
+
+                console.log(`Fetching documents from: ${API_URL}/documents`);
 
                 const response = await fetch(`${API_URL}/documents`, {
                     method: 'GET',
@@ -978,16 +981,36 @@
                 if (response.ok) {
                     showDocumentsStatus(`Documents: ${data.total_count} files in database`);
                     
-                    // Display documents in answer area
-                    answerDiv.textContent = JSON.stringify(data.documents, null, 2);
+                    // Display documents in a more readable format
+                    if (data.documents && data.documents.length > 0) {
+                        let formattedDocs = `Found ${data.total_count} document(s):\n\n`;
+                        data.documents.forEach((doc, index) => {
+                            formattedDocs += `${index + 1}. ${doc.file_name || doc.file_path}\n`;
+                            formattedDocs += `   Chunks: ${doc.chunk_count || 0}\n`;
+                            if (doc.pages) formattedDocs += `   Pages: ${doc.pages}\n`;
+                            if (doc.title) formattedDocs += `   Title: ${doc.title}\n`;
+                            if (doc.author) formattedDocs += `   Author: ${doc.author}\n`;
+                            formattedDocs += `\n`;
+                        });
+                        answerDiv.textContent = formattedDocs;
+                    } else {
+                        answerDiv.textContent = 'No documents found in the database.\n\nUpload PDFs and run "Ingest Documents" to add content.';
+                    }
                     responseContainer.classList.remove('hidden');
                     sourcesContainer.classList.add('hidden');
                 } else {
-                    showError(`Failed to list documents: ${data.detail}`);
+                    const errorMsg = data.detail || 'Unknown error';
+                    showError(`Failed to list documents: ${errorMsg}`);
+                    console.error('List documents error:', errorMsg);
                 }
 
             } catch (error) {
-                showError(`Failed to list documents: ${error.message}`);
+                console.error('List documents fetch error:', error);
+                let message = error && error.message ? error.message : 'Unknown error';
+                if (message === 'Failed to fetch') {
+                    message = `Cannot connect to backend at ${API_URL}/documents. Please ensure:\n- Backend server is running on port 8001\n- You have uploaded and ingested documents`;
+                }
+                showError(`Failed to list documents: ${message}`);
             } finally {
                 askButton.disabled = false;
                 loadingDiv.classList.add('hidden');
@@ -1279,6 +1302,8 @@
         // ============================================
 
         let selectedFiles = [];
+        let uploadControllers = [];
+        let autoCloseTimer = null;
 
         // Show upload dialog
         function showUploadDialog() {
@@ -1288,10 +1313,70 @@
 
         // Close upload dialog
         function closeUploadDialog() {
-            document.getElementById('upload-modal').classList.add('hidden');
+            console.log('closeUploadDialog called'); // Debug log
+
+            // Cancel any pending auto-close timer
+            if (autoCloseTimer) {
+                clearTimeout(autoCloseTimer);
+                autoCloseTimer = null;
+            }
+
+            if (uploadControllers && uploadControllers.length > 0) {
+                uploadControllers.forEach(controller => {
+                    try {
+                        controller.abort();
+                    } catch (e) {
+                        console.error('Error aborting upload:', e);
+                    }
+                });
+                uploadControllers = [];
+            }
+
+            const modal = document.getElementById('upload-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                console.log('Modal hidden class added, classList:', modal.classList.toString());
+            } else {
+                console.error('Modal element not found');
+            }
+
             selectedFiles = [];
-            document.getElementById('file-list').innerHTML = '';
-            document.getElementById('upload-progress').classList.add('hidden');
+
+            const fileList = document.getElementById('file-list');
+            if (fileList) {
+                fileList.innerHTML = '';
+            }
+
+            const progressDiv = document.getElementById('upload-progress');
+            if (progressDiv) {
+                progressDiv.classList.add('hidden');
+            }
+
+            const progressBar = document.getElementById('upload-progress-bar');
+            if (progressBar) {
+                progressBar.style.width = '0%';
+            }
+
+            const statusDiv = document.getElementById('upload-status');
+            if (statusDiv) {
+                statusDiv.textContent = '';
+                statusDiv.style.color = '#666';
+            }
+
+            const uploadButton = document.getElementById('upload-button');
+            if (uploadButton) {
+                uploadButton.disabled = false;
+            }
+        }
+
+        // Allow closing the upload dialog by clicking outside the modal content
+        const uploadModal = document.getElementById('upload-modal');
+        if (uploadModal) {
+            uploadModal.addEventListener('click', function(event) {
+                if (event.target === uploadModal) {
+                    closeUploadDialog();
+                }
+            });
         }
 
         // Setup drag and drop
@@ -1432,11 +1517,18 @@
                         headers['X-API-Key'] = CONFIG.apiKey;
                     }
 
+                    const controller = new AbortController();
+                    uploadControllers.push(controller);
+
                     const response = await fetch(`${API_URL}/upload`, {
                         method: 'POST',
                         headers: headers,
-                        body: formData
+                        body: formData,
+                        signal: controller.signal
                     });
+
+                    // Remove controller once request completes successfully
+                    uploadControllers = uploadControllers.filter(c => c !== controller);
 
                     if (!response.ok) {
                         throw new Error(`Failed to upload ${file.name}: ${response.statusText}`);
@@ -1444,20 +1536,30 @@
                 }
 
                 // Complete
+                const totalFiles = selectedFiles.length;
                 progressBar.style.width = '100%';
-                statusDiv.textContent = `✓ Successfully uploaded ${selectedFiles.length} file(s)!`;
+                statusDiv.textContent = `✓ Successfully uploaded ${totalFiles} file(s)!`;
                 statusDiv.style.color = '#28a745';
 
-                setTimeout(() => {
+                // Auto-close after 2 seconds
+                autoCloseTimer = setTimeout(() => {
+                    autoCloseTimer = null;
                     closeUploadDialog();
-                    alert(`${selectedFiles.length} file(s) uploaded successfully! Click 'Ingest Documents' to process them.`);
+                    alert(`${totalFiles} file(s) uploaded successfully! Click 'Ingest Documents' to process them.`);
                 }, 2000);
 
             } catch (error) {
                 console.error('Upload error:', error);
-                statusDiv.textContent = `× Error: ${error.message}`;
+                let message = error && error.message ? error.message : 'Unknown error';
+                if (message === 'Failed to fetch') {
+                    message = `Failed to reach API at ${API_URL}/upload. Please ensure the backend server is running and accessible.`;
+                }
+                statusDiv.textContent = `× Error: ${message}`;
                 statusDiv.style.color = '#dc3545';
-                document.getElementById('upload-button').disabled = false;
+                const uploadButton = document.getElementById('upload-button');
+                if (uploadButton) {
+                    uploadButton.disabled = false;
+                }
             }
         }
     </script>

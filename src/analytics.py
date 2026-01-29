@@ -209,10 +209,16 @@ class AnalyticsEngine:
                         stats["document_count"] = total_docs
 
                     except Exception as e:
-                        self.logger.warning(f"Could not connect to ChromaDB: {e}")
+                        # ChromaDB connection failed - log but don't crash
+                        self.logger.warning(f"Could not connect to ChromaDB for stats: {e}")
+                        # Try to estimate document count from file system if possible
+                        stats["document_count"] = 0
+                        stats["collection_count"] = 0
+                        stats["db_connection_error"] = str(e)
 
         except Exception as e:
             self.logger.error(f"Error getting database stats: {e}")
+            stats["error"] = str(e)
 
         return stats
 
@@ -257,8 +263,11 @@ class AnalyticsEngine:
                 clara_stats["deep_collection_count"] = 0
 
             # Calculate estimated context length (rough estimation)
-            standard_collection = client.get_collection(name="alp_knowledge_base")
-            standard_count = standard_collection.count()
+            try:
+                standard_collection = client.get_collection(name="alp_knowledge_base")
+                standard_count = standard_collection.count()
+            except Exception:
+                standard_count = 0
 
             # Estimate tokens: 1 token ≈ 4 characters, average chunk ≈ 500 chars
             estimated_tokens_per_chunk = 125
@@ -281,8 +290,12 @@ class AnalyticsEngine:
                 clara_stats["retrieval_mode"] = "standard"
 
         except Exception as e:
-            self.logger.warning(f"Error getting CLARA stats: {e}")
-            clara_stats["error"] = str(e)
+            self.logger.warning(f"Error getting CLARA stats (ChromaDB connection issue): {e}")
+            clara_stats["error"] = "ChromaDB connection failed"
+            # Return safe defaults
+            clara_stats["deep_collection_count"] = 0
+            clara_stats["context_length_tokens"] = 0
+            clara_stats["retrieval_mode"] = "unknown"
 
         return clara_stats
 
