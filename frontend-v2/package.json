@@ -1,0 +1,62 @@
+{
+  "name": "alp-frontend",
+  "version": "2.0.0",
+  "description": "ALP World-Class Frontend - Production Ready",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:prod": "tsc && vite build --mode production",
+    "preview": "vite preview",
+    "lint": "tsc --noEmit && eslint src --ext .ts,.tsx",
+    "lint:fix": "eslint src --ext .ts,.tsx --fix",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest run --coverage",
+    "test:integration": "vitest run tests/integration.test.ts",
+    "validate": "npm run lint && npm run test",
+    "typecheck": "tsc --noEmit",
+    "analyze": "npm run build -- --mode analyze && npx vite-bundle-visualizer",
+    "lighthouse": "npx lighthouse http://localhost:3000 --output-path=./lighthouse-report.html",
+    "bundle-analyze": "npm run build && npx vite-bundle-visualizer --open",
+    "icons:generate": "node public/icons/generate-icons.js",
+    "pwa:validate": "npx pwa-asset-generator --manifest public/manifest.json",
+    "ci": "npm run lint && npm run typecheck && npm run test:coverage && npm run build:prod"
+  },
+  "keywords": [
+    "alp",
+    "rag",
+    "ai",
+    "frontend",
+    "typescript",
+    "elite"
+  ],
+  "author": "ALP Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.19.30",
+    "@types/prismjs": "^1.26.5",
+    "@typescript-eslint/eslint-plugin": "^6.15.0",
+    "@typescript-eslint/parser": "^6.15.0",
+    "@vitest/coverage-v8": "^1.1.0",
+    "@vitest/ui": "^1.1.0",
+    "canvas": "^2.11.2",
+    "eslint": "^8.56.0",
+    "jsdom": "^23.0.1",
+    "lighthouse": "^11.4.0",
+    "pwa-asset-generator": "^6.3.6",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vite-bundle-visualizer": "^0.11.0",
+    "vitest": "^1.1.0",
+    "workbox-build": "^7.0.0"
+  },
+  "dependencies": {
+    "marked": "^11.1.0",
+    "prismjs": "^1.29.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
