@@ -48,3 +48,13 @@ python-multipart>=0.0.6
 # Additional CLARA-specific dependencies can be added here if needed
 accelerate>=0.21.0  # For better GPU utilization
 bitsandbytes>=0.39.0  # For memory optimization
+
+# Vision/OCR Support - "The Eyes" Upgrade
+marker-pdf>=0.2.0  # Layout-preserving PDF to Markdown conversion
+pdf2image>=1.16.3  # PDF to image conversion for OCR fallback
+Pillow>=10.0.0  # Image processing
+
+# Audio/Video Support - "The Ears" Upgrade
+yt-dlp>=2023.12.30  # YouTube video/audio downloading
+openai-whisper>=20231117  # Audio transcription
+ffmpeg-python>=0.2.0  # FFmpeg wrapper for audio processing

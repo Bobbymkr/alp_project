@@ -8,7 +8,6 @@ Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 import logging
 import os
 import time
-import gc
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -130,6 +129,29 @@ except ImportError:
     AUDIT_AVAILABLE = False
     logging.warning("Audit module not available. Consistency checks will be skipped.")
 
+# Vision and Audio loaders - "The Eyes and Ears" Upgrade
+try:
+    from src.ingestion.vision_loader import VisionPDFLoader, create_vision_loader
+
+    VISION_LOADER_AVAILABLE = True
+except ImportError:
+    VISION_LOADER_AVAILABLE = False
+    logging.warning(
+        "Vision loader not available. "
+        "Install marker-pdf for layout-preserving PDF conversion."
+    )
+
+try:
+    from src.ingestion.audio_loader import AudioVideoLoader, create_audio_loader
+
+    AUDIO_LOADER_AVAILABLE = True
+except ImportError:
+    AUDIO_LOADER_AVAILABLE = False
+    logging.warning(
+        "Audio loader not available. "
+        "Install yt-dlp and openai-whisper for audio/video processing."
+    )
+
 
 @dataclass
 class ProcessingResult:
@@ -169,6 +191,311 @@ class IngestionReport:
     total_files: int = 0
     total_chunks: int = 0
     processing_time: float = 0.0
+
+
+class UniversalLoader:
+    """
+    Universal document and media loader - "The Eyes and Ears" Upgrade.
+
+    Auto-detects input type and routes to appropriate specialized loader:
+    - PDF files: Uses VisionPDFLoader (layout-preserving) or PDFProcessor (standard)
+    - YouTube URLs: Downloads audio and transcribes with Whisper
+    - Audio files: Transcribes with Whisper
+    - Video files: Extracts audio and transcribes with Whisper
+
+    This class provides a single interface for all ingestion sources,
+    creating the "Jarvis" experience where the system figures out
+    what type of content it's receiving.
+
+    Example:
+        >>> loader = UniversalLoader(config, logger)
+        >>> result = loader.load("https://youtube.com/watch?v=...")
+        >>> result = loader.load("document.pdf", use_vision=True)
+        >>> result = loader.load("lecture.mp3")
+    """
+
+    def __init__(self, config: Dict[str, Any], logger: logging.Logger):
+        """
+        Initialize the Universal Loader.
+
+        Args:
+            config: Configuration dictionary with vision and audio settings
+            logger: Logger instance for logging
+        """
+        self.config = config
+        self.logger = logger
+
+        # Initialize specialized loaders (lazy loading - models load on first use)
+        self.vision_loader = None
+        self.audio_loader = None
+        self.pdf_processor = None
+
+        # Configuration
+        self.vision_config = config.get("universal_ingestion", {}).get("vision", {})
+        self.audio_config = config.get("universal_ingestion", {}).get("audio", {})
+        self.universal_enabled = config.get("features", {}).get(
+            "universal_ingestion", True
+        )
+
+        self.logger.info("UniversalLoader initialized")
+
+    def load(self, source: str, use_vision: bool = False, **kwargs) -> Optional[str]:
+        """
+        Load content from any source (URL, file path).
+
+        Auto-detects the source type and routes to the appropriate loader.
+
+        Args:
+            source: URL (YouTube, direct) or file path
+            use_vision: If True, use layout-preserving PDF processing
+            **kwargs: Additional arguments passed to specific loaders
+
+        Returns:
+            Text content of the source, or None on error
+
+        Raises:
+            ValueError: If source type cannot be determined
+            RuntimeError: If no suitable loader is available
+        """
+        if not self.universal_enabled:
+            self.logger.warning("Universal ingestion is disabled in config")
+            return None
+
+        self.logger.info(f"UniversalLoader processing: {source}")
+
+        # Detect source type
+        source_type = self._detect_source_type(source)
+        self.logger.debug(f"Detected source type: {source_type}")
+
+        # Route to appropriate loader
+        if source_type == "youtube":
+            return self._load_audio_video(source, **kwargs)
+
+        elif source_type == "audio":
+            return self._load_audio_video(source, **kwargs)
+
+        elif source_type == "video":
+            return self._load_audio_video(source, **kwargs)
+
+        elif source_type == "pdf":
+            return self._load_pdf(source, use_vision=use_vision, **kwargs)
+
+        else:
+            error_msg = f"Unsupported source type: {source_type}"
+            self.logger.error(error_msg)
+            raise ValueError(error_msg)
+
+    def _detect_source_type(self, source: str) -> str:
+        """
+        Detect the type of source from string patterns.
+
+        Args:
+            source: URL or file path
+
+        Returns:
+            Source type identifier
+        """
+        from urllib.parse import urlparse
+
+        # Check if it's a URL
+        parsed = urlparse(source)
+        is_url = bool(parsed.scheme and parsed.netloc)
+
+        if is_url:
+            # Check for YouTube
+            youtube_patterns = [
+                r"youtube\.com/watch\?",
+                r"youtu\.be/",
+                r"youtube\.com/shorts/",
+                r"youtube\.com/embed/",
+            ]
+            import re
+
+            for pattern in youtube_patterns:
+                if re.search(pattern, source):
+                    return "youtube"
+
+            # Direct audio/video URLs
+            lower_url = source.lower()
+            if any(ext in lower_url for ext in [".mp3", ".wav", ".m4a", ".flac"]):
+                return "audio"
+            if any(ext in lower_url for ext in [".mp4", ".avi", ".mkv", ".mov"]):
+                return "video"
+
+            # Assume it's a direct media URL
+            return "audio"  # Default to audio for unknown URLs
+
+        # Check file extension for local files
+        if os.path.exists(source):
+            ext = os.path.splitext(source)[1].lower()
+
+            if ext == ".pdf":
+                return "pdf"
+
+            audio_exts = {".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".wma"}
+            if ext in audio_exts:
+                return "audio"
+
+            video_exts = {".mp4", ".avi", ".mkv", ".mov", ".webm", ".flv", ".wmv"}
+            if ext in video_exts:
+                return "video"
+
+        # If it looks like a URL but file doesn't exist
+        if source.startswith(("http://", "https://")):
+            return "audio"  # Assume audio URL
+
+        raise ValueError(f"Cannot determine source type for: {source}")
+
+    def _load_pdf(
+        self, file_path: str, use_vision: bool = False, **kwargs
+    ) -> Optional[str]:
+        """
+        Load PDF file using appropriate loader.
+
+        Args:
+            file_path: Path to PDF file
+            use_vision: If True, use layout-preserving vision loader
+            **kwargs: Additional arguments
+
+        Returns:
+            Text content of the PDF
+        """
+        if use_vision and VISION_LOADER_AVAILABLE:
+            return self._load_with_vision(file_path, **kwargs)
+        else:
+            return self._load_with_standard_pdf(file_path, **kwargs)
+
+    def _load_with_vision(self, file_path: str, **kwargs) -> Optional[str]:
+        """
+        Load PDF using VisionPDFLoader for layout preservation.
+
+        Args:
+            file_path: Path to PDF file
+            **kwargs: Additional arguments
+
+        Returns:
+            Markdown-formatted text content
+        """
+        if not VISION_LOADER_AVAILABLE:
+            self.logger.warning("Vision loader not available, falling back to standard")
+            return self._load_with_standard_pdf(file_path, **kwargs)
+
+        try:
+            if self.vision_loader is None:
+                self.vision_loader = create_vision_loader(self.vision_config)
+
+            self.logger.info(f"Loading PDF with vision mode: {file_path}")
+            text = self.vision_loader.load_document(file_path)
+            self.logger.info(f"Vision mode extracted {len(text) if text else 0} chars")
+            return text
+
+        except Exception as e:
+            self.logger.error(f"Vision mode failed: {e}")
+            # Fall back to standard processing
+            force_vision = self.vision_config.get("force_vision_mode", False)
+            if not force_vision:
+                self.logger.info("Falling back to standard PDF processing")
+                return self._load_with_standard_pdf(file_path, **kwargs)
+            return None
+
+    def _load_with_standard_pdf(self, file_path: str, **kwargs) -> Optional[str]:
+        """
+        Load PDF using standard PDFProcessor.
+
+        Args:
+            file_path: Path to PDF file
+            **kwargs: Additional arguments
+
+        Returns:
+            Plain text content
+        """
+        try:
+            if self.pdf_processor is None:
+                self.pdf_processor = PDFProcessor(self.config, self.logger)
+
+            self.logger.info(f"Loading PDF with standard mode: {file_path}")
+            page_data = self.pdf_processor.extract_text(file_path)
+
+            if page_data:
+                # Convert page tuples to single text
+                text_parts = []
+                for page_text, page_num in page_data:
+                    text_parts.append(f"\n## Page {page_num}\n\n")
+                    text_parts.append(page_text)
+
+                full_text = "".join(text_parts)
+                self.logger.info(f"Standard mode extracted {len(full_text)} chars")
+                return full_text
+
+            return None
+
+        except Exception as e:
+            self.logger.error(f"Standard PDF processing failed: {e}")
+            return None
+
+    def _load_audio_video(self, source: str, **kwargs) -> Optional[str]:
+        """
+        Load and transcribe audio/video source.
+
+        Args:
+            source: URL or file path to audio/video
+            **kwargs: Additional arguments
+
+        Returns:
+            Transcribed text content
+        """
+        if not AUDIO_LOADER_AVAILABLE:
+            error_msg = "Audio loader not available. Install yt-dlp and openai-whisper."
+            self.logger.error(error_msg)
+            raise RuntimeError(error_msg)
+
+        try:
+            if self.audio_loader is None:
+                self.audio_loader = create_audio_loader(self.audio_config)
+
+            self.logger.info(f"Transcribing audio/video: {source}")
+            result = self.audio_loader.process(source)
+
+            if result and "text" in result:
+                text = result["text"]
+                self.logger.info(
+                    f"Transcription complete: {len(text)} chars, "
+                    f"language: {result.get('language', 'unknown')}"
+                )
+                return text
+
+            return None
+
+        except Exception as e:
+            self.logger.error(f"Audio/video processing failed: {e}")
+            return None
+
+    def is_source_supported(self, source: str) -> bool:
+        """
+        Check if a source is supported by the universal loader.
+
+        Args:
+            source: URL or file path to check
+
+        Returns:
+            True if the source can be processed
+        """
+        try:
+            source_type = self._detect_source_type(source)
+
+            if source_type == "youtube":
+                return AUDIO_LOADER_AVAILABLE
+
+            if source_type in ["audio", "video"]:
+                return AUDIO_LOADER_AVAILABLE
+
+            if source_type == "pdf":
+                return VISION_LOADER_AVAILABLE or PYMUPDF_AVAILABLE
+
+            return False
+
+        except ValueError:
+            return False
 
 
 class PDFProcessor:
@@ -2461,9 +2788,9 @@ class IngestionOrchestrator:
             List of file paths ready for processing
         """
         import glob
-        
+
         pending_files = []
-        
+
         # Ensure directory exists
         if not os.path.exists(self.new_books_dir):
             self.logger.warning(
@@ -2475,17 +2802,17 @@ class IngestionOrchestrator:
             except Exception as e:
                 self.logger.error(f"Failed to create directory: {e}")
             return pending_files
-        
+
         # Get all PDF files
         pdf_pattern = os.path.join(self.new_books_dir, "*.pdf")
         pdf_files = glob.glob(pdf_pattern)
-        
+
         if not pdf_files:
             self.logger.info(f"No PDF files found in {self.new_books_dir}")
             return pending_files
-        
+
         self.logger.info(f"Found {len(pdf_files)} PDF file(s) in {self.new_books_dir}")
-        
+
         # Process each file
         for file_path in pdf_files:
             try:
@@ -2497,14 +2824,14 @@ class IngestionOrchestrator:
                         f"size {file_size_mb:.2f}MB exceeds limit of {self.max_file_size_mb}MB"
                     )
                     continue
-                
+
                 # Validate PDF file
                 if not validate_pdf_file(file_path):
                     self.logger.warning(
                         f"Skipping {os.path.basename(file_path)}: invalid PDF file"
                     )
                     continue
-                
+
                 # Check for duplicates if enabled
                 if self.skip_existing:
                     try:
@@ -2519,25 +2846,25 @@ class IngestionOrchestrator:
                         self.logger.warning(
                             f"Duplicate check failed for {os.path.basename(file_path)}: {e}"
                         )
-                
+
                 # File passed all checks
                 pending_files.append(file_path)
-                
+
             except Exception as e:
                 # Log error but continue processing other files (fail-soft)
                 self.logger.error(
                     f"Error checking file {os.path.basename(file_path)}: {e}"
                 )
                 continue
-        
+
         # Sort by file size (small to large for faster initial feedback)
         pending_files.sort(key=lambda x: os.path.getsize(x))
-        
+
         self.logger.info(
             f"Found {len(pending_files)} file(s) ready for processing "
             f"(after filtering duplicates and invalid files)"
         )
-        
+
         return pending_files
 
     def generate_report(self) -> IngestionReport:
@@ -2548,38 +2875,38 @@ class IngestionOrchestrator:
             IngestionReport with statistics
         """
         from src.utils.main import load_processing_history
-        
+
         try:
             # Get collection stats from ChromaDB
             stats = self.chromadb_manager.get_collection_stats()
-            
+
             # Load processing history
             history = load_processing_history()
-            history_stats = history.get('statistics', {})
-            
+            history_stats = history.get("statistics", {})
+
             # Calculate metrics
-            success_count = history_stats.get('successful', 0)
-            failure_count = history_stats.get('failed', 0)
+            success_count = history_stats.get("successful", 0)
+            failure_count = history_stats.get("failed", 0)
             total_files = success_count + failure_count
-            total_chunks = history_stats.get('total_chunks_created', 0)
-            processing_time = history_stats.get('total_processing_time_seconds', 0.0)
-            
+            total_chunks = history_stats.get("total_chunks_created", 0)
+            processing_time = history_stats.get("total_processing_time_seconds", 0.0)
+
             # Create and return report
             report = IngestionReport(
                 success_count=success_count,
                 failure_count=failure_count,
                 total_files=total_files,
                 total_chunks=total_chunks,
-                processing_time=processing_time
+                processing_time=processing_time,
             )
-            
+
             self.logger.info(
                 f"Generated report: {success_count} successful, "
                 f"{failure_count} failed, {total_chunks} chunks"
             )
-            
+
             return report
-            
+
         except Exception as e:
             # Fail-soft: return minimal report on error
             error_msg = f"Error generating report: {e}"
@@ -2589,7 +2916,7 @@ class IngestionOrchestrator:
                 failure_count=0,
                 total_files=0,
                 total_chunks=0,
-                processing_time=0.0
+                processing_time=0.0,
             )
 
 

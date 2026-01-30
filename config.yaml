@@ -113,6 +113,63 @@ features:
   web_crawling_enabled: false
   ocr_enabled: false
   bias_detection_enabled: false
+  vision_enabled: true
+  audio_enabled: true
+  universal_ingestion: true
+
+# Universal Ingestion - "The Eyes and Ears" Upgrade
+# Configures the vision (marker) and audio (whisper) loaders
+universal_ingestion:
+  # Vision Settings - "The Eyes" - Layout-preserving PDF conversion
+  vision:
+    enabled: true
+    # Model configuration for marker
+    batch_multiplier: 2
+    max_pages: null  # null = all pages, or set to limit (e.g., 100)
+    start_page: null  # null = start from beginning
+    lang: null  # null = auto-detect language
+    # Processing options
+    extract_images: false  # Extract images separately (not recommended for RAG)
+    force_vision_mode: false  # If true, always use vision; if false, fall back on error
+    # Performance tuning
+    use_gpu: true  # Use GPU for marker if available
+
+  # Audio Settings - "The Ears" - Audio/video transcription
+  audio:
+    enabled: true
+    # Whisper model configuration
+    # Options: tiny, base, small, medium, large
+    # tiny = fastest, least accurate
+    # base = balanced (recommended)
+    # large = slowest, most accurate (requires powerful GPU)
+    whisper_model: base
+    # Processing options
+    language: null  # null = auto-detect, or specify (e.g., "en", "es", "fr")
+    task: transcribe  # Options: transcribe, translate (to English)
+    # Download settings
+    download_dir: ./data/temp_audio
+    keep_downloads: false  # Keep downloaded YouTube audio files
+    max_duration_seconds: 7200  # Max 2 hours per video (0 = unlimited)
+    # Supported formats
+    supported_audio_formats:
+      - .mp3
+      - .wav
+      - .m4a
+      - .flac
+      - .aac
+      - .ogg
+    supported_video_formats:
+      - .mp4
+      - .avi
+      - .mkv
+      - .mov
+      - .webm
+    # YouTube settings
+    youtube_audio_quality: 192  # Audio bitrate in kbps
+    youtube_max_resolution: 720  # Video resolution for fallback (not used for audio)
+    # Transcription options
+    include_timestamps: true  # Include [MM:SS] timestamps in output
+    segment_length: 30  # Approximate segment length in seconds
 tuning:
   chunk_sizes_to_test:
   - 256

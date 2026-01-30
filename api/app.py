@@ -623,6 +623,26 @@ class IngestResponse(BaseModel):
     processing_time: Optional[float] = None
 
 
+class UniversalIngestRequest(BaseModel):
+    """Request model for universal ingestion endpoint - "The Eyes and Ears" Upgrade."""
+
+    source: str
+    use_vision: bool = False
+    topic: Optional[str] = None
+
+
+class UniversalIngestResponse(BaseModel):
+    """Response model for universal ingestion endpoint."""
+
+    status: str
+    message: str
+    source_type: str
+    chunks_created: int
+    processing_time: Optional[float] = None
+    source: str
+    error: Optional[str] = None
+
+
 @app.post(
     "/ingest",
     response_model=IngestResponse,
@@ -729,6 +749,211 @@ async def ingest_endpoint(
             app_state.logger.error(f"API ingestion failed: {e}")
         raise HTTPException(
             status_code=500, detail=f"Ingestion failed: {str(e)}"
+        ) from e
+
+
+@app.post(
+    "/ingest_media",
+    response_model=UniversalIngestResponse,
+    summary="Universal Media Ingestion",
+    description="Ingest any media source: YouTube videos, audio files, or PDFs with layout preservation. "
+    "Auto-detects source type and processes accordingly. Part of the 'Eyes and Ears' upgrade.",
+    tags=["Documents"],
+    responses={
+        200: {
+            "description": "Media ingested successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "success",
+                        "message": "Media processed and stored",
+                        "source_type": "youtube",
+                        "chunks_created": 45,
+                        "processing_time": 125.5,
+                        "source": "https://youtube.com/watch?v=...",
+                        "error": None,
+                    }
+                }
+            },
+        },
+        400: {"description": "Invalid source or unsupported media type"},
+        401: {"description": "Invalid or missing API key"},
+        500: {"description": "Processing failed"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def ingest_media_endpoint(
+    request: UniversalIngestRequest, api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Universal media ingestion endpoint - "The Eyes and Ears" Upgrade.
+
+    Auto-detects and processes any media source:
+    - **YouTube URLs**: Downloads audio and transcribes to text
+    - **Audio files** (MP3, WAV, M4A, etc.): Transcribes speech to text
+    - **Video files** (MP4, AVI, MKV, etc.): Extracts and transcribes audio
+    - **PDF files**: Extracts text with optional layout preservation (vision mode)
+
+    **Authentication**: Requires valid API key in `X-API-Key` header
+
+    **Features**:
+    - Automatic source type detection (YouTube, audio, video, PDF)
+    - Layout-preserving PDF conversion with vision mode
+    - High-quality audio transcription using Whisper
+    - Automatic chunking and embedding generation
+    - Storage in vector database for retrieval
+
+    **Parameters**:
+    - `source`: URL (YouTube, direct) or file path to media
+    - `use_vision`: Enable layout-preserving PDF processing (slower but better for complex documents)
+    - `topic`: Optional topic/category for the content
+
+    **Examples**:
+    ```json
+    {
+        "source": "https://youtube.com/watch?v=dQw4w9WgXcQ",
+        "topic": "Music History"
+    }
+    ```
+
+    ```json
+    {
+        "source": "/path/to/lecture.mp3",
+        "topic": "Physics Lecture"
+    }
+    ```
+
+    ```json
+    {
+        "source": "/path/to/document.pdf",
+        "use_vision": true,
+        "topic": "Research Paper"
+    }
+    ```
+
+    Args:
+        request: Universal ingestion request parameters
+        api_key: Validated API key
+
+    Returns:
+        Universal ingestion response with processing results
+
+    Raises:
+        HTTPException: If processing fails
+    """
+    if app_state.config is None:
+        raise HTTPException(status_code=500, detail="System not initialized")
+
+    try:
+        import time
+
+        from src.ingest import TextChunker, UniversalLoader
+
+        # Check if universal ingestion is enabled
+        if not app_state.config.get("features", {}).get("universal_ingestion", True):
+            raise HTTPException(
+                status_code=400,
+                detail="Universal ingestion is disabled in configuration",
+            )
+
+        # Initialize universal loader
+        universal_loader = UniversalLoader(app_state.config, app_state.logger)
+
+        # Check if source is supported
+        if not universal_loader.is_source_supported(request.source):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Source type not supported or required dependencies not installed: {request.source}",
+            )
+
+        start_time = time.time()
+
+        # Load content based on source type
+        app_state.logger.info(f"Processing media source: {request.source}")
+
+        raw_text = universal_loader.load(request.source, use_vision=request.use_vision)
+
+        if raw_text is None:
+            raise HTTPException(
+                status_code=500, detail="Failed to extract text from media source"
+            )
+
+        # Chunk the text
+        text_chunker = TextChunker(app_state.config, app_state.logger)
+        chunks = text_chunker.create_chunks([(raw_text, 1)], request.source)
+
+        if not chunks:
+            raise HTTPException(
+                status_code=500, detail="No chunks created from media content"
+            )
+
+        # Generate embeddings and store
+        from src.ingest import ChromaDBManager, EmbeddingGenerator
+
+        embedding_generator = EmbeddingGenerator(app_state.config, app_state.logger)
+        chroma_manager = ChromaDBManager(app_state.config, app_state.logger)
+
+        # Add topic metadata if provided
+        metadata = {"source": request.source}
+        if request.topic:
+            metadata["topic"] = request.topic
+
+        # Store chunks
+        stored_count = 0
+        for chunk in chunks:
+            try:
+                chunk_metadata = {**chunk.metadata, **metadata}
+                embedding = embedding_generator.generate_embeddings(
+                    [chunk.page_content]
+                )
+
+                if embedding:
+                    chroma_manager.add_documents(
+                        [chunk.page_content], [chunk_metadata], [embedding[0]]
+                    )
+                    stored_count += 1
+            except Exception as chunk_error:
+                app_state.logger.warning(f"Failed to store chunk: {chunk_error}")
+                continue
+
+        processing_time = time.time() - start_time
+
+        # Detect source type for response
+        source_type = "unknown"
+        if "youtube" in request.source.lower():
+            source_type = "youtube"
+        elif request.source.lower().endswith(".pdf"):
+            source_type = "pdf"
+        elif any(ext in request.source.lower() for ext in [".mp3", ".wav", ".m4a"]):
+            source_type = "audio"
+        elif any(ext in request.source.lower() for ext in [".mp4", ".avi", ".mkv"]):
+            source_type = "video"
+
+        if app_state.logger:
+            app_state.logger.info(
+                f"Media ingestion completed: {request.source} "
+                f"({source_type}) - {stored_count} chunks in {processing_time:.2f}s"
+            )
+
+        return UniversalIngestResponse(
+            status="success" if stored_count > 0 else "failed",
+            message=f"Media processed: {stored_count} chunks stored"
+            if stored_count > 0
+            else "Failed to store chunks",
+            source_type=source_type,
+            chunks_created=stored_count,
+            processing_time=processing_time,
+            source=request.source,
+            error=None if stored_count > 0 else "No chunks were stored",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Universal media ingestion failed: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Media ingestion failed: {str(e)}"
         ) from e
 
 
@@ -881,9 +1106,7 @@ async def upload_file_endpoint(
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Upload failed: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"Upload failed: {str(e)}"
-        ) from e
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}") from e
 
 
 class DocumentsResponse(BaseModel):
@@ -946,29 +1169,24 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         chroma_config = app_state.config.get("chromadb", {})
         collection_name = chroma_config.get("collection_name", "alp_knowledge_base")
         persist_dir = chroma_config.get("persist_directory", "data/chroma_db")
-        
+
         # Check if persist directory exists
         if not os.path.exists(persist_dir):
             if app_state.logger:
-                app_state.logger.warning(
-                    f"ChromaDB directory not found: {persist_dir}"
-                )
+                app_state.logger.warning(f"ChromaDB directory not found: {persist_dir}")
             return DocumentsResponse(
                 documents=[],
                 total_count=0,
             )
-        
+
         # Import ChromaDB
         try:
             import chromadb
         except ImportError:
             if app_state.logger:
                 app_state.logger.error("ChromaDB not available")
-            raise HTTPException(
-                status_code=500, 
-                detail="ChromaDB not available"
-            )
-        
+            raise HTTPException(status_code=500, detail="ChromaDB not available")
+
         # Connect to ChromaDB
         try:
             client = chromadb.PersistentClient(path=persist_dir)
@@ -977,9 +1195,9 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                 app_state.logger.error(f"Failed to connect to ChromaDB: {e}")
             raise HTTPException(
                 status_code=500,
-                detail=f"ChromaDB connection failed. The database may be corrupted or incompatible. Error: {str(e)}"
+                detail=f"ChromaDB connection failed. The database may be corrupted or incompatible. Error: {str(e)}",
             ) from e
-        
+
         # Get collection
         try:
             collection = client.get_collection(name=collection_name)
@@ -992,32 +1210,33 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                 documents=[],
                 total_count=0,
             )
-        
+
         # Get all documents from collection
         results = collection.get(
             limit=10000,  # Get up to 10k chunks
-            include=["metadatas"]
+            include=["metadatas"],
         )
-        
+
         # Extract unique documents by file_path
         seen_files = set()
         documents_dict = {}
-        
+
         metadatas = results.get("metadatas", [])
         ids = results.get("ids", [])
-        
+
         for idx, metadata in enumerate(metadatas):
             if metadata and "file_path" in metadata:
                 file_path = metadata.get("file_path", "")
-                
+
                 # Skip if already seen
                 if file_path in seen_files:
                     continue
-                
+
                 seen_files.add(file_path)
-                
+
                 # Extract document info
                 import os
+
                 doc_info = {
                     "file_path": file_path,
                     "file_name": os.path.basename(file_path),
@@ -1027,24 +1246,22 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
                     "author": metadata.get("author", ""),
                     "chunk_count": 0,  # Will count below
                 }
-                
+
                 documents_dict[file_path] = doc_info
-        
+
         # Count chunks per document
         for metadata in metadatas:
             if metadata and "file_path" in metadata:
                 file_path = metadata.get("file_path", "")
                 if file_path in documents_dict:
                     documents_dict[file_path]["chunk_count"] += 1
-        
+
         # Convert to list
         documents = list(documents_dict.values())
         total_count = len(documents)
-        
+
         if app_state.logger:
-            app_state.logger.info(
-                f"Retrieved {total_count} documents from collection"
-            )
+            app_state.logger.info(f"Retrieved {total_count} documents from collection")
     except Exception as e:
         if app_state.logger:
             app_state.logger.error(f"Error listing documents: {e}")
