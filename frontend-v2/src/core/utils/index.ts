@@ -183,18 +183,24 @@ export function downloadAsFile(data: string, filename: string, type = 'text/plai
   URL.revokeObjectURL(url);
 }
 
-// Export YouTube utilities
-export {
-  parseYouTubeUrl,
-  isValidYouTubeUrl,
-  getYouTubeThumbnail,
-  getYouTubeVideoUrl,
-  extractStartTime,
-  parseYouTubeUrlComplete,
-  isValidVideoId,
-  YOUTUBE_ID_REGEX,
-  type YouTubeParseResult
-} from './youtube';
+/**
+ * Parse YouTube URL to extract video ID
+ */
+export function parseYouTubeUrl(url: string): string | null {
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/)([^&\n?#]+)/,
+    /^([^&\n?#]+)$/ // Just the ID
+  ];
+
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match && match[1]) {
+      return match[1];
+    }
+  }
+
+  return null;
+}
 
 /**
  * Validate email address
