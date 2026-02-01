@@ -50,6 +50,115 @@ class ALPBusinessLogic:
         self.logger = logger
         self.console = Console() if RICH_AVAILABLE else None
 
+        # Track the orchestrator for enhanced vision features
+        self._orchestrator = None
+
+    def _get_orchestrator(self):
+        """Get or create the ingestion orchestrator."""
+        if self._orchestrator is None:
+            from src.ingest import IngestionOrchestrator
+
+            self._orchestrator = IngestionOrchestrator(self.config, self.logger)
+        return self._orchestrator
+
+    def get_last_extraction_quality(self):
+        """Get quality metrics from the last document processed."""
+        if self._orchestrator:
+            return self._orchestrator.get_last_extraction_quality()
+        return None
+
+    def get_last_tables(self):
+        """Get tables extracted from the last document processed."""
+        if self._orchestrator:
+            return self._orchestrator.get_last_tables()
+        return []
+
+    def _archive_file(self, file_path: str, status: str) -> bool:
+        """
+        Archive processed file to appropriate directory.
+
+        Args:
+            file_path: Path to the file to archive
+            status: One of "processed", "failed", "duplicate"
+
+        Returns:
+            True if archived successfully, False otherwise
+        """
+        import shutil
+        from pathlib import Path
+        from datetime import datetime
+
+        # Get archive settings from config
+        ingestion_config = self.config.get("ingestion", {})
+        if not ingestion_config.get("move_after_processing", True):
+            self.logger.info(f"File archiving disabled, keeping {file_path} in place")
+            return True
+
+        # Handle duplicates (delete per user preference)
+        if status == "duplicate" and ingestion_config.get(
+            "delete_duplicate_files", True
+        ):
+            try:
+                os.remove(file_path)
+                self.logger.info(f"Deleted duplicate file: {file_path}")
+                return True
+            except Exception as e:
+                self.logger.error(f"Failed to delete duplicate {file_path}: {e}")
+                return False
+
+        # Get target directory
+        paths_config = self.config.get("paths", {})
+        target_dirs = {
+            "processed": paths_config.get("processed_dir", "data/processed"),
+            "failed": paths_config.get("failed_dir", "data/failed"),
+        }
+
+        target_dir = target_dirs.get(status)
+        if not target_dir:
+            self.logger.error(f"Unknown archive status: {status}")
+            return False
+
+        # Create directory if it doesn't exist
+        try:
+            Path(target_dir).mkdir(parents=True, exist_ok=True)
+        except Exception as e:
+            self.logger.error(f"Failed to create archive directory {target_dir}: {e}")
+            return False
+
+        # Get filename and handle conflicts
+        filename = os.path.basename(file_path)
+        target_path = os.path.join(target_dir, filename)
+
+        conflict_resolution = ingestion_config.get(
+            "archive_conflict_resolution", "timestamp"
+        )
+
+        if os.path.exists(target_path):
+            if conflict_resolution == "timestamp":
+                # Add timestamp to filename
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                name, ext = os.path.splitext(filename)
+                target_path = os.path.join(target_dir, f"{name}_{timestamp}{ext}")
+            elif conflict_resolution == "skip":
+                self.logger.info(
+                    f"File already exists in archive, skipping: {filename}"
+                )
+                return True
+            elif conflict_resolution == "overwrite":
+                self.logger.warning(f"Overwriting existing file in archive: {filename}")
+            else:
+                self.logger.error(f"Unknown conflict resolution: {conflict_resolution}")
+                return False
+
+        # Move the file
+        try:
+            shutil.move(file_path, target_path)
+            self.logger.info(f"Archived {filename} to {status}/")
+            return True
+        except Exception as e:
+            self.logger.error(f"Failed to archive {file_path}: {e}")
+            return False
+
     def ingest_documents(self, cli_interface: ALPCLI) -> bool:
         """
         Process PDFs from data/new_books directory.
@@ -80,8 +189,8 @@ class ALPBusinessLogic:
         cli_interface.display_info("Starting ingestion pipeline...")
         print("=" * 60)
 
-        # Initialize orchestrator
-        orchestrator = IngestionOrchestrator(self.config, self.logger)
+        # Initialize orchestrator (stored for later access to quality metrics)
+        orchestrator = self._get_orchestrator()
 
         # Get list of PDFs
         pdf_files = []
@@ -103,31 +212,46 @@ class ALPBusinessLogic:
                 result = orchestrator.process_single_file(pdf_path)
 
                 if result.success:
-                    print("[PASS] Success!")
-                    print(f"  - Chunks created: {result.chunks_created}")
-                    print(f"  - Processing time: {result.processing_time:.2f}s")
-                    success_count += 1
+                    # Check if it's a duplicate (success but 0 chunks)
+                    if result.chunks_created == 0:
+                        print("ℹ️   Duplicate detected (already in database)")
 
-                    # Store hash for audit
-                    try:
-                        file_hash = calculate_file_hash(pdf_path)
-                        success_hashes.append((file_hash, os.path.basename(pdf_path)))
+                        # Delete duplicate file (per user preference)
+                        if self._archive_file(pdf_path, "duplicate"):
+                            print(f"🗑️   Deleted duplicate file")
+                    else:
+                        print("[PASS] Success!")
+                        print(f"  - Chunks created: {result.chunks_created}")
+                        print(f"  - Processing time: {result.processing_time:.2f}s")
+                        success_count += 1
 
-                        # Track successful document for auto-pilot
-                        ingested_docs.append(
-                            {
-                                "doc_name": os.path.basename(pdf_path),
-                                "file_path": pdf_path,
-                                "file_hash": file_hash,
-                                "status": "success",
-                                "chunks_created": result.chunks_created,
-                                "processing_time": result.processing_time,
-                            }
-                        )
-                    except Exception as e:
-                        self.logger.warning(
-                            f"Could not calculate hash for {pdf_path}: {e}"
-                        )
+                        # Store hash for audit
+                        try:
+                            file_hash = calculate_file_hash(pdf_path)
+                            success_hashes.append(
+                                (file_hash, os.path.basename(pdf_path))
+                            )
+
+                            # Track successful document for auto-pilot
+                            ingested_docs.append(
+                                {
+                                    "doc_name": os.path.basename(pdf_path),
+                                    "file_path": pdf_path,
+                                    "file_hash": file_hash,
+                                    "status": "success",
+                                    "chunks_created": result.chunks_created,
+                                    "processing_time": result.processing_time,
+                                }
+                            )
+                        except Exception as e:
+                            self.logger.warning(
+                                f"Could not calculate hash for {pdf_path}: {e}"
+                            )
+
+                        # Archive successful file
+                        if self._archive_file(pdf_path, "processed"):
+                            print(f"🗂️   Archived to processed/")
+
                 else:
                     print(f"[FAIL] Failed: {result.error_message}")
                     failure_count += 1
@@ -143,6 +267,10 @@ class ALPBusinessLogic:
                             "processing_time": result.processing_time,
                         }
                     )
+
+                    # Archive failed file
+                    if self._archive_file(pdf_path, "failed"):
+                        print(f"🗂️   Archived to failed/ (for review)")
 
             except Exception as e:
                 print(f"[FAIL] Unexpected error: {e}")
@@ -160,6 +288,10 @@ class ALPBusinessLogic:
                         "processing_time": 0.0,
                     }
                 )
+
+                # Archive failed file
+                if self._archive_file(pdf_path, "failed"):
+                    print(f"🗂️   Archived to failed/ (for review)")
 
         # Run Auto-Pilot verification (fail-soft - don't crash ingestion)
         if ingested_docs:
