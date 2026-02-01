@@ -1,0 +1,254 @@
+﻿project:
+  name: ALP
+  version: 4.0.0
+
+system:
+  project_name: Autonomous Learning Partner
+  version: 4.0.0
+  environment: production  # [WARNING] PRODUCTION MODE ENABLED
+
+paths:
+  data_folder: ./data
+  chroma_db_path: ./data/chroma_db
+  new_books_folder: ./data/new_books
+  log_file: ./logs/alp.log
+  data_dir: data
+  new_books_dir: data/new_books
+  chroma_db_dir: data/chroma_db
+  backups_dir: data/backups
+  logs_dir: logs
+  test_documents_dir: tests/test_documents
+
+logging:
+  log_file: logs/alp.log
+  log_level: INFO
+  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  failed_processing_log: logs/failed_processing.txt
+  ingestion_history_file: logs/ingestion_history.json
+
+logs:
+  pilot_file: logs/auto_pilot_v1.log
+  archive_folder: logs/archive
+  max_file_size_mb: 500
+  rotation_trigger: SIZE_LIMIT
+  archive_format: ZIP
+  confidence_thresholds:
+    high_min: 0.8
+    medium_min: 0.5
+
+# [WARNING] SECURITY SETTINGS - PRODUCTION MODE
+security:
+  secret_key_path: ./.env
+  password_hash_file: data/.password_hash
+  backup_encryption_enabled: true
+  require_authentication: true
+  max_login_attempts: 3
+  lockout_duration_seconds: 300
+  min_password_length: 12  # Increased for production
+  require_uppercase: true
+  require_lowercase: true
+  require_digit: true
+  require_special: true  # Require special characters
+  audit_log_file: logs/security_audit.log
+
+llm:
+  model_name: llama3
+  temperature: 0.1
+  max_tokens: 1024
+
+model:
+  llm_model_name: meta-llama/Meta-Llama-3-8B-Instruct
+  llm_temperature: 0.1
+  llm_max_tokens: 1024
+  embedding_model_name: sentence-transformers/all-MiniLM-L6-v2
+  embedding_device: cpu  # Use 'cuda' if GPU available
+
+chromadb:
+  collection_name: alp_knowledge_base
+  persist_directory: data/chroma_db
+  distance_metric: cosine
+
+text_processing:
+  chunk_size: 512
+  chunk_overlap: 50
+  min_chunk_size: 100
+  max_chunk_size: 1000
+  separators:
+  - '\n\n\n'
+  - '\n\n'
+  - '. '
+  - ' '
+  - ''
+
+rag:
+  retrieval_top_k: 5
+  similarity_threshold: 0.7
+  strict_mode: true
+  include_citations: true
+  truth_filter:
+    enabled: true
+    relevance_threshold: 2.5
+    keyword_weight: 0.3
+    semantic_weight: 0.2
+    length_weight: 0.2
+    similarity_weight: 0.3
+    fallback_top_k: 3
+
+performance:
+  batch_size: 32
+  max_workers: 4
+  timeout_seconds: 300
+
+backup:
+  auto_backup_enabled: true
+  backup_frequency_days: 7
+  max_backup_count: 10  # Keep more backups in production
+  compression_enabled: true
+
+ingestion:
+  supported_formats:
+  - .pdf
+  max_file_size_mb: 100
+  skip_existing: true
+  pdf_extract_images: false
+  pdf_extract_tables: false
+  max_retries: 3  # Increased for production reliability
+  retry_delay_seconds: 5
+  continue_on_error: true
+  show_progress_bar: true
+  log_progress_interval: 10
+
+features:
+  consistency_check_enabled: true
+  web_crawling_enabled: false
+  ocr_enabled: false
+  bias_detection_enabled: false
+  vision_enabled: true
+  audio_enabled: true
+  universal_ingestion: true
+
+universal_ingestion:
+  vision:
+    enabled: true
+    batch_multiplier: 2
+    max_pages: null
+    start_page: null
+    lang: null
+    extract_images: false
+    force_vision_mode: false
+    use_gpu: true
+  audio:
+    enabled: true
+    whisper_model: base
+    language: null
+    task: transcribe
+    download_dir: ./data/temp_audio
+    keep_downloads: false
+    max_duration_seconds: 7200
+    supported_audio_formats:
+    - .mp3
+    - .wav
+    - .m4a
+    - .flac
+    - .aac
+    - .ogg
+    supported_video_formats:
+    - .mp4
+    - .avi
+    - .mkv
+    - .mov
+    - .webm
+    youtube_audio_quality: 192
+    youtube_max_resolution: 720
+    include_timestamps: true
+    segment_length: 30
+
+tuning:
+  chunk_sizes_to_test:
+  - 256
+  - 512
+  - 1024
+  max_tokens_to_test:
+  - 256
+  - 512
+  - 1024
+  test_query: What is this document about?
+  target_retrieval_time_seconds: 5.0
+  target_generation_time_seconds: 60.0
+  target_total_time_seconds: 65.0
+  min_answer_length: 50
+  require_punctuation: true
+  results_file: logs/tuning_results.txt
+  config_locked: true  # Lock config in production after tuning
+
+audit:
+  truth_check:
+    enabled: true
+    strict_mode: true
+    conflict_threshold: 0.5
+    partial_credit_enabled: true
+    max_context_length: 4000
+    warning_threshold: 1
+
+# [WARNING] PRODUCTION API SECURITY SETTINGS
+api:
+  # [SECURITY] MANDATORY: Set via environment variable ALP_API_KEY
+  api_key: ${ALP_API_KEY}
+  
+  # [CRITICAL] PRODUCTION MODE - DO NOT DISABLE
+  production_mode: true
+  
+  # [NETWORK] Allowed origins (restrict in production)
+  allowed_origins:
+  - https://your-domain.com
+  - https://app.your-domain.com
+  
+  # 🖥️ Server settings
+  host: 0.0.0.0
+  port: 8000
+  
+  # [LOCK] HTTPS enforcement (required in production)
+  require_https: true
+  
+  # [OFFICE] IP Whitelist (optional but recommended)
+  # Only these IPs/networks can access the API
+  # Comment out to allow all IPs (not recommended)
+  allowed_ips:
+  # - "10.0.0.0/8"      # Internal network example
+  # - "192.168.1.0/24"  # Office network example
+  # - "203.0.113.50"    # Specific IP example
+  
+  # [TIME] Rate Limiting (prevents abuse)
+  rate_limiting:
+    enabled: true
+    default_limit: "100/minute"
+    chat_limit: "30/minute"      # Chat endpoint
+    ingest_limit: "5/minute"     # Document ingestion
+    upload_limit: "10/minute"    # File uploads
+    backup_limit: "3/minute"     # Backup creation
+  
+  # [LOG] Request Logging (audit trail)
+  request_logging:
+    enabled: true
+    log_file: logs/api_access.log
+    log_auth_failures: true
+    log_sensitive_data: false  # NEVER enable in production
+  
+  # [LOCK] Security Headers
+  security_headers:
+    enabled: true
+    hsts_max_age: 31536000  # 1 year
+    content_security_policy: "default-src 'self'"
+
+clara:
+  enabled: true
+  compression_model: microsoft/DialoGPT-medium
+  deep_collection_name: alp_deep_knowledge_base
+  compression_threshold: 4096
+  max_context_length: 10000
+  cpu_fallback_enabled: true
+  memory_token_size: 256
+  batch_compression_size: 8
+  compression_quality: 0.85
+  auto_switch_threshold: 8192
+  use_hybrid_mode: true
