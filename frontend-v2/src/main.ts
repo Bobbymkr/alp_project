@@ -1,6 +1,6 @@
 /**
  * ALP Frontend - Main Entry Point
- * Phase 4: Trust & Transparency Layer - Confidence scores and reasoning
+ * Phase 3: Universal Ingestion - YouTube and file upload interface
  */
 
 // Core imports
@@ -18,25 +18,13 @@ import { AlpInput } from './components/alp-input';
 import { AlpMessage } from './components/alp-message';
 import type { ChatMessage, MessageSource } from './components/alp-chat';
 
-// Import trust & transparency components (Phase 4)
-import { AlpTrustMetrics } from './components/alp-trust-metrics';
-import { AlpReasoning } from './components/alp-reasoning';
-import { AlpSourceVerification } from './components/alp-source-verification';
-import type { TrustMetric } from './components/alp-trust-metrics';
-import type { ReasoningStep } from './components/alp-reasoning';
-import type { VerifiedSource } from './components/alp-source-verification';
-
 // Import universal ingestion components (registers custom elements)
 import { AlpYouTubeInput } from './components/alp-youtube-input';
 import { AlpUniversalIngest } from './components/alp-universal-ingest';
 
 // Re-export components for external use
-export { 
-  AlpChat, AlpInput, AlpMessage, 
-  AlpTrustMetrics, AlpReasoning, AlpSourceVerification,
-  AlpYouTubeInput, AlpUniversalIngest 
-};
-export type { ChatMessage, MessageSource, ReasoningStep, TrustMetric, VerifiedSource };
+export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest };
+export type { ChatMessage, MessageSource };
 
 // Application configuration
 const APP_CONFIG = {
@@ -56,7 +44,7 @@ let universalIngestComponent: AlpUniversalIngest | null = null;
  */
 function initializeApp(): void {
   console.log(`${APP_CONFIG.name} v${APP_CONFIG.version}`);
-  console.log('Phase 4: Trust & Transparency Layer initialized');
+  console.log('Phase 3: Universal Ingestion initialized');
 
   // Initialize API client
   createAPIClient({
@@ -111,36 +99,11 @@ function createChatLayout(): void {
     background: var(--color-background, #f8fafc);
   `;
 
-  // Create trust layer toggle button
-  const trustToggle = document.createElement('button');
-  trustToggle.id = 'trust-toggle';
-  trustToggle.textContent = '🔒 Trust Layer: OFF';
-  trustToggle.style.cssText = `
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    padding: 8px 16px;
-    background: var(--color-surface, #ffffff);
-    border: 1px solid var(--color-border, #e2e8f0);
-    border-radius: 8px;
-    font-family: var(--font-sans, 'Inter', sans-serif);
-    font-size: 14px;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    z-index: 100;
-    transition: all 0.2s ease;
-  `;
-  
-  // Trust layer state
-  let trustLayerEnabled = false;
-
   // Create chat component
   chatComponent = document.createElement('alp-chat') as AlpChat;
   chatComponent.title = 'ALP Assistant';
   chatComponent.style.flex = '1';
   chatComponent.style.minHeight = '0';
-  // Enable trust layer by default (can be toggled)
-  chatComponent.showTrustLayer = trustLayerEnabled;
 
   // Create input component
   inputComponent = document.createElement('alp-input') as AlpInput;
@@ -149,18 +112,6 @@ function createChatLayout(): void {
 
   // Create universal ingest modal component
   universalIngestComponent = document.createElement('alp-universal-ingest') as AlpUniversalIngest;
-
-  // Trust toggle event handler
-  trustToggle.addEventListener('click', () => {
-    trustLayerEnabled = !trustLayerEnabled;
-    if (chatComponent) {
-      chatComponent.showTrustLayer = trustLayerEnabled;
-    }
-    trustToggle.textContent = trustLayerEnabled ? '🔓 Trust Layer: ON' : '🔒 Trust Layer: OFF';
-    trustToggle.style.background = trustLayerEnabled ? 'var(--color-success, #22c55e)' : 'var(--color-surface, #ffffff)';
-    trustToggle.style.color = trustLayerEnabled ? 'white' : 'inherit';
-    showNotification('info', `Trust layer ${trustLayerEnabled ? 'enabled' : 'disabled'}`);
-  });
 
   // Wire up events
   setupChatEvents();
@@ -171,7 +122,6 @@ function createChatLayout(): void {
   chatWrapper.appendChild(inputComponent);
   appContainer.appendChild(chatWrapper);
   appContainer.appendChild(universalIngestComponent);
-  document.body.appendChild(trustToggle);
 
   // Focus input
   setTimeout(() => inputComponent?.focus(), 100);
@@ -333,40 +283,19 @@ async function refreshDocumentList(): Promise<void> {
 /**
  * Simulate an assistant response (placeholder for API integration)
  */
-// Sample reasoning steps for demonstration
-const sampleReasoningSteps: ReasoningStep[] = [
-  { step: 1, title: 'Query Understanding', description: 'Analyzing the user\'s question to identify intent and key concepts', confidence: 95, duration: 120, status: 'complete' },
-  { step: 2, title: 'Context Retrieval', description: 'Searching knowledge base for relevant documents', confidence: 88, duration: 340, status: 'complete' },
-  { step: 3, title: 'Source Verification', description: 'Cross-referencing information across multiple sources', confidence: 92, duration: 280, status: 'complete' },
-  { step: 4, title: 'Answer Synthesis', description: 'Combining retrieved information into coherent response', confidence: 85, duration: 450, status: 'complete' }
-];
-
-// Sample verified sources for demonstration
-const sampleVerifiedSources: VerifiedSource[] = [
-  { id: '1', title: 'ALP Documentation', url: 'https://docs.alp.dev', reliability: 95, type: 'document', lastVerified: new Date().toISOString() },
-  { id: '2', title: 'Knowledge Base v2', reliability: 88, type: 'database', lastVerified: new Date(Date.now() - 86400000).toISOString() },
-  { id: '3', title: 'API Reference', url: 'https://api.alp.dev', reliability: 92, type: 'api', lastVerified: new Date().toISOString() }
-];
-
 function simulateAssistantResponse(): void {
   setTimeout(() => {
     if (!chatComponent || !inputComponent) return;
 
-    // Calculate dynamic confidence based on available sources
-    const baseConfidence = 85;
-    const sourceBonus = sampleVerifiedSources.length * 2;
-    const confidence = Math.min(98, baseConfidence + sourceBonus);
-
     const response: ChatMessage = {
       id: generateMessageId(),
-      content: 'I received your message! This is a placeholder response with **Phase 4 Trust & Transparency** features enabled.\n\nWhen the trust layer is active, you can:\n- View confidence scores on each response\n- Click "Reasoning" to see the AI\'s thought process\n- Check source reliability and verification status\n- See trust metrics at the top of the conversation',
+      content: 'I received your message! This is a placeholder response. In the full implementation, this would come from the ALP backend API.',
       type: 'assistant',
       timestamp: new Date().toISOString(),
-      sources: sampleVerifiedSources
-        .filter(s => s.url) // Only include sources with URLs
-        .map(s => ({ id: s.id, title: s.title, url: s.url!, relevance: s.reliability / 100 })),
-      confidence: confidence,
-      reasoningSteps: sampleReasoningSteps
+      sources: [
+        { id: '1', title: 'Documentation', relevance: 0.95 },
+        { id: '2', title: 'Knowledge Base', relevance: 0.87 }
+      ]
     };
 
     chatComponent.addMessage(response);
