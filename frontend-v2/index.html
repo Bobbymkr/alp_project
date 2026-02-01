@@ -6,19 +6,6 @@
   <title>ALP - Autonomous Learning Partner</title>
   <meta name="description" content="World-class AI interface for document analysis and learning">
   
-  <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#2563eb">
-  <meta name="color-scheme" content="light">
-  <meta name="application-name" content="ALP">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="ALP">
-  <meta name="format-detection" content="telephone=no">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="msapplication-config" content="/browserconfig.xml">
-  <meta name="msapplication-TileColor" content="#2563eb">
-  <meta name="msapplication-tap-highlight" content="no">
-  
   <!-- Preload critical fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,11 +13,6 @@
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="mask-icon" href="/icons/icon.svg" color="#2563eb">
-  <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
-  
-  <!-- PWA Manifest -->
-  <link rel="manifest" href="/manifest.json">
   
   <style>
     /* Critical CSS - inline for performance */
@@ -107,45 +89,5 @@
   
   <!-- Main application script -->
   <script type="module" src="/src/main.ts"></script>
-  
-  <!-- Service Worker Registration -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
-          .then((registration) => {
-            console.log('[PWA] Service Worker registered:', registration.scope);
-            
-            // Handle updates
-            registration.addEventListener('updatefound', () => {
-              const newWorker = registration.installing;
-              if (newWorker) {
-                newWorker.addEventListener('statechange', () => {
-                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    // New version available
-                    console.log('[PWA] New version available');
-                    // Optionally show update notification
-                    if (confirm('A new version of ALP is available. Reload to update?')) {
-                      newWorker.postMessage({ type: 'SKIP_WAITING' });
-                      window.location.reload();
-                    }
-                  }
-                });
-              }
-            });
-          })
-          .catch((error) => {
-            console.error('[PWA] Service Worker registration failed:', error);
-          });
-        
-        // Handle background sync for offline messages
-        if ('SyncManager' in window) {
-          navigator.serviceWorker.ready.then((registration) => {
-            console.log('[PWA] Background sync ready');
-          });
-        }
-      });
-    }
-  </script>
 </body>
 </html>
