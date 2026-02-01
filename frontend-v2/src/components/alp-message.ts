@@ -20,15 +20,12 @@ export interface MessageProps {
   timestamp?: string;
   sources?: MessageSource[];
   isLoading?: boolean;
-  confidence?: number;
-  showReasoningButton?: boolean;
 }
 
 /**
  * AlpMessage Component
  * @element alp-message
  * @fires message-rendered - When message content is rendered
- * @fires show-reasoning - When reasoning button is clicked
  */
 export class AlpMessage extends AlpComponent {
   private static readonly DEFAULT_TIMESTAMP = new Date().toISOString();
@@ -39,9 +36,7 @@ export class AlpMessage extends AlpComponent {
       type: 'assistant',
       timestamp: AlpMessage.DEFAULT_TIMESTAMP,
       sources: [],
-      isLoading: false,
-      confidence: 0,
-      showReasoningButton: false
+      isLoading: false
     });
   }
 
@@ -100,40 +95,15 @@ export class AlpMessage extends AlpComponent {
     return this.getProp<boolean>('isLoading', false)!;
   }
 
-  /**
-   * Set confidence score (0-100)
-   */
-  set confidence(value: number) {
-    this.setProp('confidence', Math.max(0, Math.min(100, value)));
-  }
-
-  get confidence(): number {
-    return this.getProp<number>('confidence', 0)!;
-  }
-
-  /**
-   * Show reasoning toggle button
-   */
-  set showReasoningButton(value: boolean) {
-    this.setProp('showReasoningButton', value);
-  }
-
-  get showReasoningButton(): boolean {
-    return this.getProp<boolean>('showReasoningButton', false)!;
-  }
-
   protected render(): void {
     const type = this.type;
     const content = this.content;
     const timestamp = this.formatTimestamp(this.timestamp);
     const sources = this.sources;
     const isLoading = this.isLoading;
-    const confidence = this.confidence;
-    const showReasoningButton = this.showReasoningButton;
 
     const isUser = type === 'user';
     const alignmentClass = isUser ? 'message--user' : 'message--assistant';
-    const showTrustFeatures = !isUser && confidence > 0;
 
     this.shadow.innerHTML = `
       <style>
@@ -225,76 +195,6 @@ export class AlpMessage extends AlpComponent {
           color: var(--color-text-tertiary, #94a3b8);
         }
 
-        .message__trust {
-          display: flex;
-          align-items: center;
-          gap: var(--spacing-2, 8px);
-        }
-
-        .message__confidence-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--spacing-1, 4px);
-          padding: var(--spacing-0\.5, 2px) var(--spacing-2, 8px);
-          border-radius: var(--radius-full, 9999px);
-          font-size: var(--font-size-xs, 0.75rem);
-          font-weight: var(--font-weight-medium, 500);
-          transition: all var(--motion-duration-fast, 100ms) ease;
-        }
-
-        .message__confidence-badge--high {
-          background: rgba(34, 197, 94, 0.1);
-          color: #22c55e;
-          border: 1px solid rgba(34, 197, 94, 0.2);
-        }
-
-        .message__confidence-badge--medium {
-          background: rgba(245, 158, 11, 0.1);
-          color: #f59e0b;
-          border: 1px solid rgba(245, 158, 11, 0.2);
-        }
-
-        .message__confidence-badge--low {
-          background: rgba(239, 68, 68, 0.1);
-          color: #ef4444;
-          border: 1px solid rgba(239, 68, 68, 0.2);
-        }
-
-        .message__confidence-icon {
-          width: 12px;
-          height: 12px;
-        }
-
-        .message__reasoning-toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--spacing-1, 4px);
-          padding: var(--spacing-0\.5, 2px) var(--spacing-2, 8px);
-          background: transparent;
-          border: 1px solid var(--color-border, #e2e8f0);
-          border-radius: var(--radius-md, 6px);
-          font-size: var(--font-size-xs, 0.75rem);
-          color: var(--color-text-secondary, #475569);
-          cursor: pointer;
-          transition: all var(--motion-duration-fast, 100ms) ease;
-        }
-
-        .message__reasoning-toggle:hover {
-          background: var(--color-hover, rgba(37, 99, 235, 0.08));
-          border-color: var(--color-primary, #2563eb);
-          color: var(--color-primary, #2563eb);
-        }
-
-        .message__reasoning-toggle:focus {
-          outline: 2px solid var(--color-focus, rgba(37, 99, 235, 0.2));
-          outline-offset: 2px;
-        }
-
-        .message__reasoning-icon {
-          width: 12px;
-          height: 12px;
-        }
-
         .message__sources {
           display: flex;
           flex-wrap: wrap;
@@ -375,45 +275,12 @@ export class AlpMessage extends AlpComponent {
         </div>
         <div class="message__meta">
           <span class="message__timestamp">${timestamp}</span>
-          ${showTrustFeatures ? this.renderTrustFeatures(confidence, showReasoningButton) : ''}
         </div>
         ${sources.length > 0 ? this.renderSources(sources) : ''}
       </div>
     `;
 
-    this.emit('message-rendered', { type, content, timestamp, confidence });
-  }
-
-  /**
-   * Render trust features (confidence badge and reasoning button)
-   */
-  private renderTrustFeatures(confidence: number, showReasoningButton: boolean): string {
-    const getConfidenceClass = (score: number): string => {
-      if (score >= 80) return 'high';
-      if (score >= 60) return 'medium';
-      return 'low';
-    };
-
-    const confidenceClass = getConfidenceClass(confidence);
-    
-    return `
-      <div class="message__trust">
-        <span class="message__confidence-badge message__confidence-badge--${confidenceClass}" aria-label="Confidence: ${confidence}%">
-          <svg class="message__confidence-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-          </svg>
-          ${confidence}%
-        </span>
-        ${showReasoningButton ? `
-          <button class="message__reasoning-toggle" id="reasoning-toggle" aria-label="Show reasoning process">
-            <svg class="message__reasoning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-            </svg>
-            Reasoning
-          </button>
-        ` : ''}
-      </div>
-    `;
+    this.emit('message-rendered', { type, content, timestamp });
   }
 
   /**
@@ -446,20 +313,6 @@ export class AlpMessage extends AlpComponent {
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch {
       return '';
-    }
-  }
-
-  protected attachEventListeners(): void {
-    // Handle reasoning toggle button click
-    const reasoningToggle = this.$('#reasoning-toggle');
-    if (reasoningToggle) {
-      reasoningToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.emit('show-reasoning', { 
-          messageId: this.getAttribute('id'),
-          confidence: this.confidence 
-        });
-      });
     }
   }
 }
