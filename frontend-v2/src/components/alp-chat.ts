@@ -13,8 +13,6 @@ export interface ChatMessage {
   type: 'user' | 'assistant';
   timestamp: string;
   sources?: MessageSource[];
-  confidence?: number;
-  reasoningSteps?: import('./alp-reasoning').ReasoningStep[];
 }
 
 // Re-export MessageSource for convenience
@@ -24,7 +22,6 @@ export interface ChatProps {
   messages: ChatMessage[];
   isLoading: boolean;
   title?: string;
-  showTrustLayer?: boolean;
 }
 
 /**
@@ -36,14 +33,12 @@ export interface ChatProps {
 export class AlpChat extends AlpComponent {
   private messageContainer: HTMLElement | null = null;
   private scrollTimeout: ReturnType<typeof setTimeout> | null = null;
-  private currentReasoning: import('./alp-reasoning').ReasoningStep[] | null = null;
 
   protected initialize(): void {
     this.setProps({
       messages: [],
       isLoading: false,
-      title: 'Chat',
-      showTrustLayer: false
+      title: 'Chat'
     });
   }
 
@@ -80,33 +75,10 @@ export class AlpChat extends AlpComponent {
     return this.getProp<string>('title', 'Chat')!;
   }
 
-  /**
-   * Show trust layer with metrics and reasoning
-   */
-  set showTrustLayer(value: boolean) {
-    this.setProp('showTrustLayer', value);
-  }
-
-  get showTrustLayer(): boolean {
-    return this.getProp<boolean>('showTrustLayer', false)!;
-  }
-
-  /**
-   * Calculate overall conversation confidence from all assistant messages
-   */
-  get overallConfidence(): number {
-    const assistantMessages = this.messages.filter(m => m.type === 'assistant' && m.confidence);
-    if (assistantMessages.length === 0) return 0;
-    const total = assistantMessages.reduce((sum, m) => sum + (m.confidence || 0), 0);
-    return Math.round(total / assistantMessages.length);
-  }
-
   protected render(): void {
     const messages = this.messages;
     const isLoading = this.isLoading;
     const title = this.title;
-    const showTrustLayer = this.showTrustLayer;
-    const overallConfidence = this.overallConfidence;
 
     this.shadow.innerHTML = `
       <style>
@@ -158,13 +130,6 @@ export class AlpChat extends AlpComponent {
         .chat__status-indicator--loading {
           background: var(--color-warning, #f59e0b);
           animation: pulse 1s infinite;
-        }
-
-        .chat__trust-panel {
-          flex-shrink: 0;
-          padding: var(--spacing-3, 12px) var(--spacing-4, 16px);
-          background: var(--color-surface, #ffffff);
-          border-bottom: 1px solid var(--color-border, #e2e8f0);
         }
 
         .chat__container {
@@ -258,68 +223,6 @@ export class AlpChat extends AlpComponent {
             opacity: 0.5;
           }
         }
-
-        .chat__reasoning-modal {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          z-index: var(--z-index-modal, 1400);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: var(--spacing-4, 16px);
-        }
-
-        .chat__reasoning-backdrop {
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
-          backdrop-filter: blur(4px);
-        }
-
-        .chat__reasoning-panel {
-          position: relative;
-          width: 100%;
-          max-width: 600px;
-          max-height: 80vh;
-          background: var(--color-surface, #ffffff);
-          border-radius: var(--radius-lg, 8px);
-          box-shadow: var(--elevation-5, 0 20px 25px -5px rgb(0 0 0 / 0.1));
-          overflow: hidden;
-          z-index: 1;
-        }
-
-        .chat__reasoning-close {
-          position: absolute;
-          top: var(--spacing-3, 12px);
-          right: var(--spacing-3, 12px);
-          width: 32px;
-          height: 32px;
-          border-radius: var(--radius-full, 9999px);
-          background: var(--color-elevated, #f1f5f9);
-          border: none;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 2;
-          transition: all var(--motion-duration-fast, 100ms) ease;
-        }
-
-        .chat__reasoning-close:hover {
-          background: var(--color-hover, rgba(37, 99, 235, 0.08));
-        }
-
-        .chat__reasoning-close svg {
-          width: 16px;
-          height: 16px;
-          color: var(--color-text-secondary, #475569);
-        }
       </style>
       <div class="chat__header">
         <h2 class="chat__title">${title}</h2>
@@ -328,16 +231,6 @@ export class AlpChat extends AlpComponent {
           <span>${isLoading ? 'Thinking...' : 'Online'}</span>
         </div>
       </div>
-      ${showTrustLayer && messages.length > 0 ? `
-        <div class="chat__trust-panel" id="trust-panel">
-          <alp-trust-metrics 
-            overall="${overallConfidence}" 
-            sources="${this.calculateSourceScore()}" 
-            context="${this.calculateContextScore()}" 
-            recency="${this.calculateRecencyScore()}"
-          ></alp-trust-metrics>
-        </div>
-      ` : ''}
       <div class="chat__container" id="message-container">
         ${messages.length === 0 
           ? `<div class="chat__empty">
@@ -349,19 +242,6 @@ export class AlpChat extends AlpComponent {
           : ''
         }
       </div>
-      ${showTrustLayer ? `
-        <div class="chat__reasoning-modal" id="reasoning-modal" style="display: none;">
-          <div class="chat__reasoning-backdrop"></div>
-          <div class="chat__reasoning-panel" id="reasoning-panel-content">
-            <button class="chat__reasoning-close" id="close-reasoning" aria-label="Close reasoning panel">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M6 18L18 6M6 6l12 12"/>
-              </svg>
-            </button>
-            <alp-reasoning id="reasoning-component" title="Reasoning Process"></alp-reasoning>
-          </div>
-        </div>
-      ` : ''}
     `;
 
     // Store reference to container
@@ -369,11 +249,6 @@ export class AlpChat extends AlpComponent {
 
     // Render all messages
     this.renderMessages();
-    
-    // Render reasoning if available
-    if (showTrustLayer && this.currentReasoning) {
-      this.renderReasoning(this.currentReasoning);
-    }
   }
 
   /**
@@ -391,20 +266,11 @@ export class AlpChat extends AlpComponent {
     // Add all messages
     this.messages.forEach(message => {
       const messageEl = document.createElement('alp-message') as AlpMessage;
-      messageEl.id = message.id;
       messageEl.content = message.content;
       messageEl.type = message.type;
       messageEl.timestamp = message.timestamp;
       if (message.sources) {
         messageEl.sources = message.sources;
-      }
-      // Add trust features for assistant messages
-      if (message.type === 'assistant' && this.showTrustLayer) {
-        messageEl.confidence = message.confidence || 0;
-        messageEl.showReasoningButton = !!message.reasoningSteps;
-        
-        // Listen for reasoning request
-        messageEl.addEventListener('show-reasoning', (e) => this.handleShowReasoning(e as CustomEvent));
       }
       this.messageContainer!.appendChild(messageEl);
     });
@@ -478,112 +344,12 @@ export class AlpChat extends AlpComponent {
         // Could implement scroll button visibility here
       });
     }
-
-    // Listen for close reasoning button
-    if (this.showTrustLayer) {
-      const closeBtn = this.$('#close-reasoning');
-      if (closeBtn) {
-        closeBtn.addEventListener('click', () => this.hideReasoning());
-      }
-
-      // Close on backdrop click
-      const backdrop = this.$('.chat__reasoning-backdrop');
-      if (backdrop) {
-        backdrop.addEventListener('click', () => this.hideReasoning());
-      }
-    }
   }
 
   protected beforeDisconnect(): void {
     if (this.scrollTimeout) {
       clearTimeout(this.scrollTimeout);
     }
-  }
-
-  /**
-   * Calculate source reliability score based on message sources
-   */
-  private calculateSourceScore(): number {
-    const assistantMessages = this.messages.filter(m => m.type === 'assistant' && m.sources && m.sources.length > 0);
-    if (assistantMessages.length === 0) return 0;
-    
-    // Average based on number of sources per message
-    const avgSources = assistantMessages.reduce((sum, m) => sum + (m.sources?.length || 0), 0) / assistantMessages.length;
-    // Score: more sources = higher score, max at 5 sources
-    return Math.min(100, Math.round((avgSources / 5) * 100));
-  }
-
-  /**
-   * Calculate context match score (placeholder - would use actual context matching)
-   */
-  private calculateContextScore(): number {
-    // Placeholder: use confidence as proxy for context match
-    return Math.round(this.overallConfidence * 0.9);
-  }
-
-  /**
-   * Calculate recency score (placeholder - would use actual timestamp analysis)
-   */
-  private calculateRecencyScore(): number {
-    // Placeholder: assume recent data
-    return 85;
-  }
-
-  /**
-   * Render reasoning steps in the panel
-   */
-  private renderReasoning(steps: import('./alp-reasoning').ReasoningStep[]): void {
-    const reasoningComponent = this.shadow.getElementById('reasoning-component') as import('./alp-reasoning').AlpReasoning | null;
-    if (reasoningComponent) {
-      reasoningComponent.steps = steps;
-    }
-    this.currentReasoning = steps;
-  }
-
-  /**
-   * Show reasoning modal
-   */
-  showReasoning(steps?: import('./alp-reasoning').ReasoningStep[]): void {
-    if (!this.showTrustLayer) return;
-    
-    if (steps) {
-      this.renderReasoning(steps);
-    }
-    
-    const modal = this.shadow.getElementById('reasoning-modal');
-    if (modal) {
-      modal.style.display = 'block';
-    }
-  }
-
-  /**
-   * Hide reasoning modal
-   */
-  hideReasoning(): void {
-    const modal = this.shadow.getElementById('reasoning-modal');
-    if (modal) {
-      modal.style.display = 'none';
-    }
-  }
-
-  /**
-   * Handle show-reasoning event from a message
-   */
-  private handleShowReasoning(event: CustomEvent): void {
-    const messageId = event.detail?.messageId;
-    const message = this.messages.find(m => m.id === messageId);
-    
-    if (message?.reasoningSteps) {
-      this.showReasoning(message.reasoningSteps);
-    } else {
-      // Show default reasoning for the last assistant message
-      const lastAssistant = [...this.messages].reverse().find(m => m.type === 'assistant');
-      if (lastAssistant?.reasoningSteps) {
-        this.showReasoning(lastAssistant.reasoningSteps);
-      }
-    }
-    
-    this.emit('reasoning-requested', { messageId, message });
   }
 }
 
