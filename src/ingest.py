@@ -141,6 +141,22 @@ except ImportError:
         "Install marker-pdf for layout-preserving PDF conversion."
     )
 
+# Enhanced Vision Loader with smart features
+try:
+    from src.ingestion.enhanced_vision_loader import (
+        EnhancedVisionPDFLoader,
+        create_enhanced_vision_loader,
+        ExtractionQuality,
+    )
+
+    ENHANCED_VISION_AVAILABLE = True
+except ImportError:
+    ENHANCED_VISION_AVAILABLE = False
+    logging.warning(
+        "Enhanced vision loader not available. "
+        "Install marker-pdf for layout-preserving PDF conversion with enhancements."
+    )
+
 try:
     from src.ingestion.audio_loader import AudioVideoLoader, create_audio_loader
 
@@ -230,6 +246,9 @@ class UniversalLoader:
         self.audio_loader = None
         self.pdf_processor = None
 
+        # Track extraction quality from last document processed
+        self._last_extraction_quality: Optional[Any] = None
+
         # Configuration
         self.vision_config = config.get("universal_ingestion", {}).get("vision", {})
         self.audio_config = config.get("universal_ingestion", {}).get("audio", {})
@@ -237,7 +256,7 @@ class UniversalLoader:
             "universal_ingestion", True
         )
 
-        self.logger.info("UniversalLoader initialized")
+        self.logger.info("UniversalLoader initialized (with enhanced vision support)")
 
     def load(self, source: str, use_vision: bool = False, **kwargs) -> Optional[str]:
         """
@@ -367,7 +386,7 @@ class UniversalLoader:
 
     def _load_with_vision(self, file_path: str, **kwargs) -> Optional[str]:
         """
-        Load PDF using VisionPDFLoader for layout preservation.
+        Load PDF using EnhancedVisionPDFLoader for layout preservation with smart features.
 
         Args:
             file_path: Path to PDF file
@@ -376,21 +395,41 @@ class UniversalLoader:
         Returns:
             Markdown-formatted text content
         """
-        if not VISION_LOADER_AVAILABLE:
-            self.logger.warning("Vision loader not available, falling back to standard")
+        if not ENHANCED_VISION_AVAILABLE:
+            self.logger.warning(
+                "Enhanced vision loader not available, falling back to standard"
+            )
             return self._load_with_standard_pdf(file_path, **kwargs)
 
         try:
             if self.vision_loader is None:
-                self.vision_loader = create_vision_loader(self.vision_config)
+                self.vision_loader = create_enhanced_vision_loader(self.vision_config)
 
-            self.logger.info(f"Loading PDF with vision mode: {file_path}")
-            text = self.vision_loader.load_document(file_path)
+            self.logger.info(f"Loading PDF with enhanced vision mode: {file_path}")
+
+            # Enhanced loader returns (text, quality_metrics) tuple
+            text, quality = self.vision_loader.load_document(file_path)
+
+            # Log extraction quality
             self.logger.info(f"Vision mode extracted {len(text) if text else 0} chars")
+            self.logger.info(f"Extraction confidence: {quality.confidence_score:.1%}")
+            self.logger.info(
+                f"Tables found: {quality.tables_found}, parsed: {quality.tables_parsed}"
+            )
+            self.logger.info(
+                f"Images found: {quality.images_found}, described: {quality.images_described}"
+            )
+
+            if quality.warnings:
+                self.logger.warning(f"Extraction warnings: {quality.warnings}")
+
+            # Store quality metrics for later retrieval
+            self._last_extraction_quality = quality
+
             return text
 
         except Exception as e:
-            self.logger.error(f"Vision mode failed: {e}")
+            self.logger.error(f"Enhanced vision mode failed: {e}")
             # Fall back to standard processing
             force_vision = self.vision_config.get("force_vision_mode", False)
             if not force_vision:
@@ -469,6 +508,29 @@ class UniversalLoader:
         except Exception as e:
             self.logger.error(f"Audio/video processing failed: {e}")
             return None
+
+    def get_last_extraction_quality(self) -> Optional[Any]:
+        """
+        Get quality metrics from the last document processed.
+
+        Returns:
+            ExtractionQuality object with confidence score,
+            table counts, image counts, and warnings.
+            Returns None if no document has been processed yet.
+        """
+        return self._last_extraction_quality
+
+    def get_last_tables(self) -> List[Any]:
+        """
+        Get tables extracted from the last document processed.
+
+        Returns:
+            List of TableData objects with headers, rows, and captions.
+            Returns empty list if no tables or no document processed.
+        """
+        if self.vision_loader and hasattr(self.vision_loader, "get_last_tables"):
+            return self.vision_loader.get_last_tables()
+        return []
 
     def is_source_supported(self, source: str) -> bool:
         """
@@ -2382,6 +2444,19 @@ class IngestionOrchestrator:
         self.embedding_generator = EmbeddingGenerator(config, logger)
         self.chromadb_manager = ChromaDBManager(config, logger)
 
+        # Initialize universal loader for enhanced vision (if enabled)
+        self.universal_loader = None
+        self._last_extraction_quality = None
+        vision_config = config.get("universal_ingestion", {}).get("vision", {})
+        if vision_config.get("enable_enhanced_vision", True):
+            if ENHANCED_VISION_AVAILABLE:
+                self.universal_loader = UniversalLoader(config, logger)
+                self.logger.info("Enhanced vision loader initialized in orchestrator")
+            else:
+                self.logger.warning(
+                    "Enhanced vision not available, using standard processing"
+                )
+
         # Initialize CLARA compressor if enabled
         clara_config = config.get("clara", {})
         self.clara_enabled = clara_config.get("enabled", False)
@@ -2598,7 +2673,39 @@ class IngestionOrchestrator:
             metadata["file_hash"] = file_hash
 
             # Step 5: Extract text (page-by-page)
-            page_data = self.pdf_processor.extract_text(file_path)
+            # Use UniversalLoader with enhanced vision if available
+            page_data = None
+            extraction_quality = None
+
+            if self.universal_loader:
+                try:
+                    self.logger.info(f"Using enhanced vision loader for: {file_path}")
+                    text, quality = self.universal_loader.load_document(file_path)
+                    if text:
+                        # Convert to page_data format (list of tuples)
+                        # Split by page markers if present
+                        pages = text.split("\n## Page ")
+                        page_data = []
+                        for i, page_content in enumerate(pages[1:], 1):  # Skip header
+                            page_text = page_content.strip()
+                            if page_text:
+                                page_data.append((page_text, i))
+                        extraction_quality = quality
+                        self._last_extraction_quality = quality
+                        self.logger.info(
+                            f"Enhanced vision extraction: confidence={quality.confidence_score:.1%}, "
+                            f"tables={quality.tables_found}, images={quality.images_found}"
+                        )
+                except Exception as e:
+                    self.logger.warning(
+                        f"Enhanced vision failed: {e}, falling back to standard"
+                    )
+                    page_data = None
+
+            # Fallback to standard PDF processing
+            if page_data is None:
+                page_data = self.pdf_processor.extract_text(file_path)
+
             if page_data is None:
                 error_msg = "Text extraction failed"
                 self.logger.error(f"{error_msg}: {file_path}")
@@ -2918,6 +3025,29 @@ class IngestionOrchestrator:
                 total_chunks=0,
                 processing_time=0.0,
             )
+
+    def get_last_extraction_quality(self):
+        """
+        Get quality metrics from the last document processed.
+
+        Returns:
+            ExtractionQuality object with confidence score,
+            table counts, image counts, and warnings.
+            Returns None if no document has been processed yet.
+        """
+        return self._last_extraction_quality
+
+    def get_last_tables(self):
+        """
+        Get tables extracted from the last document processed.
+
+        Returns:
+            List of TableData objects with headers, rows, and captions.
+            Returns empty list if no tables or no document processed.
+        """
+        if self.universal_loader:
+            return self.universal_loader.get_last_tables()
+        return []
 
 
 # Module-level convenience function
