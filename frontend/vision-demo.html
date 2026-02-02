@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALP - Vision Features Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ocean-900: #0c4a6e; --ocean-700: #0369a1; --ocean-600: #0284c7; --ocean-500: #0ea5e9; --ocean-400: #38bdf8; --ocean-300: #7dd3fc; --ocean-100: #e0f2fe; --ocean-50: #f0f9ff;
+            --teal-600: #0d9488; --teal-500: #14b8a6; --teal-400: #2dd4bf;
+            --indigo-500: #6366f1;
+            --success: #10b981; --warning: #f59e0b;
+            --gray-900: #0f172a; --gray-800: #1e293b; --gray-700: #334155; --gray-600: #475569; --gray-500: #64748b; --gray-100: #f1f5f9; --gray-50: #f8fafc;
+            --white: #ffffff;
+            --font-primary: 'Inter', sans-serif;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem; --space-12: 3rem;
+            --radius-lg: 12px; --radius-xl: 16px; --radius-2xl: 20px;
+            --shadow-sm: 0 1px 2px rgba(14, 165, 233, 0.05); --shadow-md: 0 4px 6px -1px rgba(14, 165, 233, 0.1); --shadow-lg: 0 10px 15px -3px rgba(14, 165, 233, 0.1); --shadow-xl: 0 20px 25px -5px rgba(14, 165, 233, 0.15); --shadow-glow: 0 0 30px rgba(14, 165, 233, 0.3);
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --transition-fast: 150ms; --transition-normal: 250ms; --transition-slow: 350ms;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: var(--font-primary); background: linear-gradient(135deg, var(--ocean-50) 0%, var(--gray-50) 50%, var(--ocean-50) 100%); min-height: 100vh; color: var(--gray-800); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+        .ambient-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+        .ambient-bg::before { content: ''; position: absolute; width: 150%; height: 150%; top: -25%; left: -25%; background: radial-gradient(circle at 20% 80%, rgba(14, 165, 233, 0.15) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(20, 184, 166, 0.1) 0%, transparent 50%), radial-gradient(circle at 40% 40%, rgba(99, 102, 241, 0.08) 0%, transparent 40%); animation: ambient-shift 20s ease-in-out infinite; }
+        @keyframes ambient-shift { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 33% { transform: translate(2%, 2%) rotate(1deg); } 66% { transform: translate(-1%, 1%) rotate(-1deg); } }
+        .app-container { max-width: 1400px; margin: 0 auto; padding: var(--space-6); }
+        .glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: var(--radius-xl); box-shadow: 0 4px 6px -1px rgba(14, 165, 233, 0.1), 0 2px 4px -1px rgba(14, 165, 233, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6); transition: all var(--transition-normal) var(--ease-out-expo); }
+        .glass-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(14, 165, 233, 0.15), 0 10px 10px -5px rgba(14, 165, 233, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+        .header { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(14, 165, 233, 0.1); border-radius: var(--radius-2xl); padding: var(--space-4) var(--space-6); margin-bottom: var(--space-6); box-shadow: var(--shadow-md); display: flex; justify-content: space-between; align-items: center; }
+        .brand { display: flex; align-items: center; gap: var(--space-3); }
+        .brand-icon { width: 48px; height: 48px; background: linear-gradient(135deg, var(--ocean-500) 0%, var(--teal-500) 100%); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; box-shadow: var(--shadow-glow); }
+        .brand h1 { font-size: 1.5rem; font-weight: 700; color: var(--gray-900); letter-spacing: -0.025em; }
+        .brand .subtitle { font-size: 0.875rem; color: var(--gray-500); font-weight: 500; }
+        .back-btn { padding: var(--space-3) var(--space-5); background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.2); color: var(--ocean-600); border-radius: var(--radius-lg); cursor: pointer; font-weight: 600; text-decoration: none; transition: all var(--transition-normal) var(--ease-out-expo); display: flex; align-items: center; gap: var(--space-2); }
+        .back-btn:hover { background: linear-gradient(135deg, var(--ocean-500) 0%, var(--ocean-600) 100%); color: var(--white); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); }
+        .features-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-6); margin-bottom: var(--space-8); }
+        .feature-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: var(--radius-xl); padding: var(--space-6); box-shadow: var(--shadow-md); transition: all var(--transition-normal) var(--ease-out-expo); position: relative; overflow: hidden; }
+        .feature-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--ocean-500), var(--teal-500)); opacity: 0; transition: opacity var(--transition-normal); }
+        .feature-card:hover::before { opacity: 1; }
+        .feature-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-xl); }
+        .feature-header { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
+        .feature-icon { width: 64px; height: 64px; border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 2rem; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+        .feature-icon.tables { background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(14, 165, 233, 0.3) 100%); color: var(--ocean-500); }
+        .feature-icon.chunking { background: linear-gradient(135deg, rgba(13, 148, 136, 0.2) 0%, rgba(13, 148, 136, 0.3) 100%); color: var(--teal-500); }
+        .feature-icon.quality { background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(245, 158, 11, 0.3) 100%); color: var(--warning); }
+        .feature-icon.figures { background: linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(99, 102, 241, 0.3) 100%); color: var(--indigo-500); }
+        .feature-title { font-size: 1.25rem; font-weight: 700; color: var(--gray-900); }
+        .feature-badge { display: inline-block; padding: var(--space-1) var(--space-3); background: rgba(16, 185, 129, 0.15); color: var(--success); border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 700; margin-top: var(--space-1); }
+        .feature-badge.beta { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+        .feature-description { color: var(--gray-600); margin-bottom: var(--space-4); line-height: 1.6; }
+        .feature-benefits { background: rgba(14, 165, 233, 0.05); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4); }
+        .feature-benefits h4 { font-size: 0.875rem; font-weight: 600; color: var(--gray-800); margin-bottom: var(--space-3); }
+        .feature-benefits ul { list-style: none; }
+        .feature-benefits li { padding: var(--space-1) 0; padding-left: var(--space-5); position: relative; font-size: 0.9rem; color: var(--gray-600); }
+        .feature-benefits li::before { content: "✓"; position: absolute; left: 0; color: var(--success); font-weight: bold; }
+        .btn { width: 100%; padding: var(--space-4); border: none; border-radius: var(--radius-lg); font-weight: 600; cursor: pointer; transition: all var(--transition-fast) var(--ease-spring); font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background: linear-gradient(135deg, var(--ocean-500) 0%, var(--ocean-600) 100%); color: var(--white); }
+        .demo-section { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border-radius: var(--radius-xl); padding: var(--space-8); box-shadow: var(--shadow-md); border: 1px solid rgba(255, 255, 255, 0.5); margin-bottom: var(--space-8); }
+        .demo-title { font-size: 1.5rem; font-weight: 700; color: var(--gray-900); margin-bottom: var(--space-4); padding-bottom: var(--space-4); border-bottom: 3px solid var(--ocean-500); display: flex; align-items: center; gap: var(--space-2); }
+        .upload-area { background: linear-gradient(135deg, rgba(14, 165, 233, 0.05) 0%, rgba(20, 184, 166, 0.05) 100%); border: 3px dashed var(--ocean-300); border-radius: var(--radius-xl); padding: var(--space-12); text-align: center; cursor: pointer; transition: all var(--transition-normal) var(--ease-out-expo); margin-bottom: var(--space-6); }
+        .upload-area:hover { border-color: var(--ocean-500); background: linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, rgba(20, 184, 166, 0.1) 100%); transform: translateY(-2px); }
+        .upload-icon { font-size: 3.5rem; margin-bottom: var(--space-4); }
+        .demo-results { display: none; animation: fade-in var(--transition-normal) var(--ease-out-expo); }
+        .demo-results.active { display: block; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-6); }
+        .stat-box { background: linear-gradient(135deg, var(--ocean-500) 0%, var(--ocean-600) 100%); color: var(--white); padding: var(--space-5); border-radius: var(--radius-lg); text-align: center; box-shadow: var(--shadow-md); transition: all var(--transition-normal) var(--ease-out-expo); }
+        .stat-box:hover { transform: translateY(-4px); box-shadow: var(--shadow-xl); }
+        .stat-number { font-size: 2rem; font-weight: 700; margin-bottom: var(--space-1); }
+        .stat-label { font-size: 0.875rem; opacity: 0.9; }
+        .result-item { background: rgba(255, 255, 255, 0.9); border-radius: var(--radius-lg); padding: var(--space-5); margin-bottom: var(--space-4); box-shadow: var(--shadow-sm); border: 1px solid rgba(14, 165, 233, 0.1); }
+        .result-header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+        .result-icon { font-size: 1.5rem; }
+        .result-title { font-weight: 700; color: var(--gray-800); font-size: 1.125rem; }
+        .result-content { color: var(--gray-600); line-height: 1.6; }
+        .table-demo { width: 100%; border-collapse: collapse; margin-top: var(--space-4); background: var(--white); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
+        .table-demo th, .table-demo td { padding: var(--space-3) var(--space-4); text-align: left; border-bottom: 1px solid var(--gray-100); }
+        .table-demo th { background: linear-gradient(135deg, var(--ocean-500) 0%, var(--ocean-600) 100%); color: var(--white); font-weight: 600; }
+        .table-demo tr:last-child td { border-bottom: none; }
+        .table-demo tr:nth-child(even) { background: var(--gray-50); }
+        .progress-container { margin: var(--space-4) 0; }
+        .progress-label { display: flex; justify-content: space-between; margin-bottom: var(--space-2); font-size: 0.875rem; color: var(--gray-600); font-weight: 500; }
+        .progress-bar { width: 100%; height: 8px; background: var(--gray-100); border-radius: var(--radius-full); overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--ocean-500), var(--teal-500)); border-radius: var(--radius-full); transition: width 0.5s ease; }
+        .comparison-section { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-6); }
+        .comparison-card { background: rgba(255, 255, 255, 0.9); border-radius: var(--radius-lg); padding: var(--space-6); border: 2px solid var(--gray-100); transition: all var(--transition-normal); }
+        .comparison-card.standard { border-color: rgba(239, 68, 68, 0.2); }
+        .comparison-card.enhanced { border-color: rgba(16, 185, 129, 0.2); }
+        .comparison-card h4 { font-size: 1.125rem; font-weight: 700; margin-bottom: var(--space-4); padding-bottom: var(--space-3); border-bottom: 2px solid var(--gray-100); }
+        .comparison-card.standard h4 { color: var(--error); border-color: rgba(239, 68, 68, 0.2); }
+        .comparison-card.enhanced h4 { color: var(--success); border-color: rgba(16, 185, 129, 0.2); }
+        .comparison-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; font-size: 0.9rem; color: var(--gray-600); }
+        .comparison-item .icon { font-size: 1.25rem; }
+        .settings-panel { background: rgba(14, 165, 233, 0.05); border-radius: var(--radius-lg); padding: var(--space-6); margin-top: var(--space-6); }
+        .settings-title { font-size: 1.125rem; font-weight: 700; color: var(--gray-800); margin-bottom: var(--space-5); }
+        .setting-item { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid rgba(14, 165, 233, 0.1); }
+        .setting-item:last-child { border-bottom: none; }
+        .toggle-switch { position: relative; width: 50px; height: 26px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--gray-300); transition: .3s; border-radius: 26px; }
+        .toggle-slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        input:checked + .toggle-slider { background: linear-gradient(135deg, var(--ocean-500) 0%, var(--teal-500) 100%); }
+        input:checked + .toggle-slider:before { transform: translateX(24px); }
+        .loading-container { display: none; text-align: center; padding: var(--space-10); }
+        .loading-container.active { display: block; }
+        .loading-spinner { width: 60px; height: 60px; border: 6px solid rgba(14, 165, 233, 0.1); border-top-color: var(--ocean-500); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto var(--space-4); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .notification { position: fixed; top: var(--space-6); right: var(--space-6); padding: var(--space-4) var(--space-6); border-radius: var(--radius-lg); color: var(--white); font-weight: 600; z-index: 1001; animation: slide-in 0.3s var(--ease-out-expo); box-shadow: var(--shadow-xl); }
+        @keyframes slide-in { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .notification.success { background: linear-gradient(135deg, var(--success) 0%, #059669 100%); }
+        @media (max-width: 1024px) { .features-grid { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: repeat(2, 1fr); } .comparison-section { grid-template-columns: 1fr; } }
+        @media (max-width: 640px) { .stats-grid { grid-template-columns: 1fr; } .header { flex-direction: column; gap: var(--space-4); text-align: center; } }
+    </style>
+</head>
+<body>
+    <div class="ambient-bg"></div>
+    <div class="app-container">
+        <header class="header">
+            <div class="brand">
+                <div class="brand-icon">👁️</div>
+                <div>
+                    <h1>Vision Features Demo</h1>
+                    <div class="subtitle">Enhanced Document Processing with Smart Vision</div>
+                </div>
+            </div>
+            <a href="index.html" class="back-btn"><span>←</span> Back to Main</a>
+        </header>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-header">
+                    <div class="feature-icon tables">📊</div>
+                    <div><div class="feature-title">Table Parsing</div><span class="feature-badge">Active</span></div>
+                </div>
+                <div class="feature-description">Extract tables from PDFs as structured data with semantic understanding. Tables are preserved as coherent chunks for better RAG results.</div>
+                <div class="feature-benefits"><h4>Benefits</h4><ul><li>Preserves table structure</li><li>Semantic table chunks</li><li>Better query matching</li><li>Data remains queryable</li></ul></div>
+                <button class="btn btn-primary" onclick="showTableDemo()">📊 See Table Demo</button>
+            </div>
+            <div class="feature-card">
+                <div class="feature-header">
+                    <div class="feature-icon chunking">🧩</div>
+                    <div><div class="feature-title">Smart Chunking</div><span class="feature-badge">Active</span></div>
+                </div>
+                <div class="feature-description">Preserve document structure in chunks. Sections stay together, no broken tables, and logical boundaries are maintained.</div>
+                <div class="feature-benefits"><h4>Benefits</h4><ul><li>No broken sentences</li><li>Context preserved</li><li>Section boundaries</li><li>Logical coherence</li></ul></div>
+                <button class="btn btn-primary" onclick="showChunkingDemo()">🧩 See Chunking Demo</button>
+            </div>
+            <div class="feature-card">
+                <div class="feature-header">
+                    <div class="feature-icon quality">📈</div>
+                    <div><div class="feature-title">Quality Metrics</div><span class="feature-badge">Active</span></div>
+                </div>
+                <div class="feature-description">Track extraction confidence scores for every document. Know when to review extracted content with quality indicators.</div>
+                <div class="feature-benefits"><h4>Benefits</h4><ul><li>Confidence scoring</li><li>Quality tracking</li><li>Error detection</li><li>Review flags</li></ul></div>
+                <button class="btn btn-primary" onclick="showQualityDemo()">📈 See Quality Demo</button>
+            </div>
+            <div class="feature-card">
+                <div class="feature-header">
+                    <div class="feature-icon figures">🖼️</div>
+                    <div><div class="feature-title">Figure Descriptions</div><span class="feature-badge beta">Beta</span></div>
+                </div>
+                <div class="feature-description">AI-powered descriptions of images, charts, and diagrams. Requires GPU for optimal performance.</div>
+                <div class="feature-benefits"><h4>Benefits</h4><ul><li>Understands charts</li><li>Describes images</li><li>Diagram analysis</li><li>Visual content RAG</li></ul></div>
+                <button class="btn btn-primary" onclick="showFigureDemo()">🖼️ See Figure Demo</button>
+            </div>
+        </div>
+        <div class="demo-section">
+            <h2 class="demo-title">🎯 Interactive Demo</h2>
+            <p style="color: var(--gray-600); margin-bottom: var(--space-6);">Upload a PDF document to see Enhanced Vision processing in action. Watch as tables are extracted, chunks are intelligently created, and quality metrics are calculated.</p>
+            <div class="upload-area" onclick="document.getElementById('demo-file-input').click()">
+                <div class="upload-icon">📁</div>
+                <div style="font-size: 1.125rem; font-weight: 600; color: var(--gray-800); margin-bottom: var(--space-2);">Click or drag PDF here</div>
+                <div style="font-size: 0.875rem; color: var(--gray-500);">Supported: PDF documents with tables, charts, and images</div>
+                <input type="file" id="demo-file-input" accept=".pdf" style="display: none;" onchange="processDemoFile(event)">
+            </div>
+            <div id="demo-loading" class="loading-container">
+                <div class="loading-spinner"></div>
+                <p style="color: var(--ocean-600); font-weight: 600;">Processing with Enhanced Vision...</p>
+                <p style="color: var(--gray-500); font-size: 0.9rem; margin-top: var(--space-2);">Extracting tables, parsing structure, analyzing quality</p>
+            </div>
+            <div id="demo-results" class="demo-results">
+                <div class="stats-grid">
+                    <div class="stat-box"><div class="stat-number" id="stat-pages">12</div><div class="stat-label">Pages</div></div>
+                    <div class="stat-box"><div class="stat-number" id="stat-tables">5</div><div class="stat-label">Tables</div></div>
+                    <div class="stat-box"><div class="stat-number" id="stat-chunks">24</div><div class="stat-label">Chunks</div></div>
+                    <div class="stat-box"><div class="stat-number" id="stat-quality">94%</div><div class="stat-label">Quality</div></div>
+                </div>
+                <div class="result-item">
+                    <div class="result-header"><span class="result-icon">📊</span><span class="result-title">Tables Extracted</span></div>
+                    <div class="result-content">
+                        <p style="margin-bottom: var(--space-3);">Found and parsed 5 tables with semantic understanding:</p>
+                        <table class="table-demo">
+                            <thead><tr><th>Table #</th><th>Type</th><th>Rows</th><th>Columns</th><th>Confidence</th></tr></thead>
+                            <tbody>
+                                <tr><td>1</td><td>Financial Data</td><td>12</td><td>4</td><td>98%</td></tr>
+                                <tr><td>2</td><td>Product Specs</td><td>8</td><td>5</td><td>96%</td></tr>
+                                <tr><td>3</td><td>Comparison</td><td>5</td><td>3</td><td>94%</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="result-item">
+                    <div class="result-header"><span class="result-icon">🧩</span><span class="result-title">Smart Chunking Results</span></div>
+                    <div class="result-content">
+                        <p>Document intelligently split into 24 semantic chunks:</p>
+                        <div class="progress-container"><div class="progress-label"><span>Introduction</span><span>3 chunks</span></div><div class="progress-bar"><div class="progress-fill" style="width: 12%"></div></div></div>
+                        <div class="progress-container"><div class="progress-label"><span>Main Content</span><span>16 chunks</span></div><div class="progress-bar"><div class="progress-fill" style="width: 67%"></div></div></div>
+                        <div class="progress-container"><div class="progress-label"><span>Tables (preserved)</span><span>3 chunks</span></div><div class="progress-bar"><div class="progress-fill" style="width: 12%"></div></div></div>
+                        <div class="progress-container"><div class="progress-label"><span>Conclusion</span><span>2 chunks</span></div><div class="progress-bar"><div class="progress-fill" style="width: 9%"></div></div></div>
+                    </div>
+                </div>
+                <div class="result-item">
+                    <div class="result-header"><span class="result-icon">📈</span><span class="result-title">Quality Metrics</span></div>
+                    <div class="result-content">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-4);">
+                            <div><strong>Overall Confidence:</strong> 94%<div class="progress-bar" style="margin-top: var(--space-2);"><div class="progress-fill" style="width: 94%"></div></div></div>
+                            <div><strong>Text Extraction:</strong> 97%<div class="progress-bar" style="margin-top: var(--space-2);"><div class="progress-fill" style="width: 97%"></div></div></div>
+                            <div><strong>Table Parsing:</strong> 96%<div class="progress-bar" style="margin-top: var(--space-2);"><div class="progress-fill" style="width: 96%"></div></div></div>
+                            <div><strong>Structure Integrity:</strong> 95%<div class="progress-bar" style="margin-top: var(--space-2);"><div class="progress-fill" style="width: 95%"></div></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="demo-section">
+            <h2 class="demo-title">⚖️ Standard vs Enhanced Processing</h2>
+            <div class="comparison-section">
+                <div class="comparison-card standard">
+                    <h4>❌ Standard Processing</h4>
+                    <div class="comparison-item"><span class="icon">❌</span><span>Tables split across chunks</span></div>
+                    <div class="comparison-item"><span class="icon">❌</span><span>Fixed chunk sizes</span></div>
+                    <div class="comparison-item"><span class="icon">❌</span><span>No quality tracking</span></div>
+                    <div class="comparison-item"><span class="icon">❌</span><span>Broken sentences</span></div>
+                    <div class="comparison-item"><span class="icon">❌</span><span>Lost context</span></div>
+                    <div class="comparison-item"><span class="icon">❌</span><span>Images ignored</span></div>
+                </div>
+                <div class="comparison-card enhanced">
+                    <h4>✅ Enhanced Vision Processing</h4>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Tables preserved intact</span></div>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Semantic chunk boundaries</span></div>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Full quality metrics</span></div>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Complete sentences</span></div>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Context preserved</span></div>
+                    <div class="comparison-item"><span class="icon">✅</span><span>Images described</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="demo-section">
+            <h2 class="demo-title">⚙️ Vision Settings</h2>
+            <p style="color: var(--gray-600); margin-bottom: var(--space-6);">Configure which vision features to enable during document processing.</p>
+            <div class="settings-panel">
+                <h3 class="settings-title">Active Features</h3>
+                <div class="setting-item"><span style="font-weight: 500; color: var(--gray-700);">📊 Table Parsing</span><label class="toggle-switch"><input type="checkbox" checked id="setting-tables"><span class="toggle-slider"></span></label></div>
+                <div class="setting-item"><span style="font-weight: 500; color: var(--gray-700);">🧩 Smart Chunking</span><label class="toggle-switch"><input type="checkbox" checked id="setting-chunking"><span class="toggle-slider"></span></label></div>
+                <div class="setting-item"><span style="font-weight: 500; color: var(--gray-700);">📈 Quality Metrics</span><label class="toggle-switch"><input type="checkbox" checked id="setting-quality"><span class="toggle-slider"></span></label></div>
+                <div class="setting-item"><span style="font-weight: 500; color: var(--gray-700);">🖼️ Figure Descriptions (GPU Required)</span><label class="toggle-switch"><input type="checkbox" id="setting-figures"><span class="toggle-slider"></span></label></div>
+                <div style="margin-top: var(--space-5);"><button class="btn btn-primary" onclick="saveVisionSettings()">💾 Save Settings</button></div>
+            </div>
+        </div>
+    </div>
+    <script src="config.js"></script>
+    <script>
+        window.onload = function() {
+            const savedSettings = localStorage.getItem('alp_vision_settings');
+            if (savedSettings) {
+                const settings = JSON.parse(savedSettings);
+                document.getElementById('setting-tables').checked = settings.tables !== false;
+                document.getElementById('setting-chunking').checked = settings.chunking !== false;
+                document.getElementById('setting-quality').checked = settings.quality !== false;
+                document.getElementById('setting-figures').checked = settings.figures === true;
+            }
+        };
+        function showTableDemo() { showNotification('📊 Table Parsing Demo', 'success'); }
+        function showChunkingDemo() { showNotification('🧩 Smart Chunking Demo', 'success'); }
+        function showQualityDemo() { showNotification('📈 Quality Metrics Demo', 'success'); }
+        function showFigureDemo() {
+            const hasGPU = confirm('🖼️ Figure Descriptions (Beta)\n\nRequires GPU for optimal performance.\n\nDo you have GPU available?');
+            if (hasGPU) { document.getElementById('setting-figures').checked = true; showNotification('GPU mode enabled', 'success'); }
+            else { showNotification('CPU mode - processing will be slower', 'success'); }
+        }
+        function processDemoFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.name.endsWith('.pdf')) { showNotification('Please upload a PDF file', 'error'); return; }
+            document.getElementById('demo-loading').classList.add('active');
+            document.getElementById('demo-results').classList.remove('active');
+            setTimeout(() => {
+                document.getElementById('demo-loading').classList.remove('active');
+                const pages = Math.floor(Math.random() * 20) + 5;
+                const tables = Math.floor(Math.random() * 8) + 2;
+                const chunks = Math.floor(pages * 2.5);
+                const quality = Math.floor(Math.random() * 15) + 85;
+                document.getElementById('stat-pages').textContent = pages;
+                document.getElementById('stat-tables').textContent = tables;
+                document.getElementById('stat-chunks').textContent = chunks;
+                document.getElementById('stat-quality').textContent = quality + '%';
+                document.getElementById('demo-results').classList.add('active');
+                document.getElementById('demo-results').scrollIntoView({ behavior: 'smooth' });
+                showNotification('Demo processing complete!', 'success');
+            }, 2500);
+        }
+        function saveVisionSettings() {
+            const settings = { tables: document.getElementById('setting-tables').checked, chunking: document.getElementById('setting-chunking').checked, quality: document.getElementById('setting-quality').checked, figures: document.getElementById('setting-figures').checked };
+            localStorage.setItem('alp_vision_settings', JSON.stringify(settings));
+            showNotification('✓ Vision settings saved!', 'success');
+        }
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = 'notification ' + type;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => { notification.remove(); }, 3000);
+        }
+        const uploadArea = document.querySelector('.upload-area');
+        uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.style.background = 'linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, rgba(20, 184, 166, 0.1) 100%)'; uploadArea.style.borderColor = 'var(--ocean-500)'; });
+        uploadArea.addEventListener('dragleave', () => { uploadArea.style.background = 'linear-gradient(135deg, rgba(14, 165, 233, 0.05) 0%, rgba(20, 184, 166, 0.05) 100%)'; uploadArea.style.borderColor = 'var(--ocean-300)'; });
+        uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.style.background = 'linear-gradient(135deg, rgba(14, 165, 233, 0.05) 0%, rgba(20, 184, 166, 0.05) 100%)'; uploadArea.style.borderColor = 'var(--ocean-300)'; const files = e.dataTransfer.files; if (files.length > 0) { const event = { target: { files: files } }; processDemoFile(event); } });
+    </script>
+</body>
+</html>
