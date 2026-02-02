@@ -72,14 +72,6 @@ class ALPApplication:
             ensure_directories_exist(self.config)
             self.logger.info("Directory structure verified")
 
-            # Create archive directories for file processing
-            from src.utils.main import create_archive_directories
-
-            if create_archive_directories(self.config):
-                self.logger.info("Archive directories created")
-            else:
-                self.logger.warning("Failed to create some archive directories")
-
             # Initialize security manager
             self.security_manager = SecurityManager(self.config)
             self.logger.info("Security manager initialized")
@@ -135,50 +127,36 @@ class ALPApplication:
                 self.cli.display_main_menu()
                 choice = self.cli.get_menu_choice()
 
-                # Handle menu choice (Reduced menu - 6 options)
+                # Handle menu choice
                 if choice == "0":
                     # Exit
                     self.cli.display_success("Thank you for using ALP!")
                     return 0
                 elif choice == "1":
-                    # Ingest & Process Documents (with automatic archiving)
+                    # Ingest documents
                     self.business_logic.ingest_documents(self.cli)
-                    # Auto-display summary after ingestion
-                    quality = self.business_logic.get_last_extraction_quality()
-                    if quality:
-                        self.cli.display_extraction_quality(quality)
-                        self.cli.prompt_continue()
                 elif choice == "2":
                     # Chat with knowledge base
                     self.business_logic.chat_with_knowledge_base(self.cli)
                 elif choice == "3":
+                    # Run audit
+                    self.business_logic.run_audit(self.cli)
+                elif choice == "4":
+                    # Create backup
+                    self.business_logic.create_backup(self.cli, self.security_manager)
+                elif choice == "5":
                     # Show dashboard
                     self.business_logic.show_dashboard(self.cli)
-                elif choice == "4":
+                elif choice == "6":
                     # Display settings
                     self.cli.display_settings()
                     self.cli.prompt_continue()
-                elif choice == "5":
-                    # Maintenance submenu
-                    self._handle_maintenance_menu()
-                elif choice == "6":
-                    # Run Vision Features Demo
-                    self.cli.display_info("Running Enhanced Vision Features Demo...")
-                    import subprocess
-
-                    try:
-                        result = subprocess.run(
-                            ["python", "demo_enhanced_vision.py"],
-                            capture_output=True,
-                            text=True,
-                            timeout=60,
-                        )
-                        print(result.stdout)
-                        if result.stderr:
-                            print("[WARN] Demo warnings:", result.stderr)
-                    except Exception as e:
-                        self.cli.display_error(f"Demo failed: {e}")
-                    self.cli.prompt_continue()
+                elif choice == "7":
+                    # Manual auto-pilot test
+                    self.business_logic.manual_auto_pilot_test(self.cli)
+                elif choice == "8":
+                    # Performance tuning
+                    self.performance_tuner.handle_performance_tuning_menu(self.cli)
 
             except KeyboardInterrupt:
                 self.cli.display_success("\nExiting ALP...")
@@ -187,141 +165,6 @@ class ALPApplication:
                 self.cli.display_error(f"An error occurred: {e}")
                 self.logger.error(f"Error in main loop: {e}")
                 self.cli.prompt_continue()
-
-    def _handle_maintenance_menu(self) -> None:
-        """
-        Handle the maintenance submenu.
-
-        Provides access to audit, backup, tuning, and file management.
-        """
-        while True:
-            try:
-                # Display maintenance menu
-                self.cli.display_maintenance_menu()
-                choice = self.cli.get_maintenance_choice()
-
-                if choice == "0":
-                    # Back to main menu
-                    break
-                elif choice == "1":
-                    # Run Consistency Check (Audit)
-                    self.business_logic.run_audit(self.cli)
-                elif choice == "2":
-                    # Create Backup
-                    self.business_logic.create_backup(self.cli, self.security_manager)
-                elif choice == "3":
-                    # Performance Tuning
-                    self.performance_tuner.handle_performance_tuning_menu(self.cli)
-                elif choice == "4":
-                    # System Health Check
-                    self.business_logic.show_system_health(self.cli)
-                elif choice == "5":
-                    # View Failed Documents
-                    self._view_failed_documents()
-                elif choice == "6":
-                    # Restore Files from Archive
-                    self._restore_from_archive()
-
-            except KeyboardInterrupt:
-                break
-            except Exception as e:
-                self.cli.display_error(f"Maintenance menu error: {e}")
-                self.logger.error(f"Error in maintenance menu: {e}")
-
-    def _view_failed_documents(self) -> None:
-        """Display list of failed documents for review."""
-        failed_dir = self.config.get("paths", {}).get("failed_dir", "data/failed")
-
-        if not os.path.exists(failed_dir):
-            self.cli.display_info(
-                f"No failed documents directory found at {failed_dir}"
-            )
-            return
-
-        import glob
-
-        failed_files = glob.glob(os.path.join(failed_dir, "*.pdf"))
-
-        if not failed_files:
-            self.cli.display_info("No failed documents found. Great job!")
-            return
-
-        print(f"\n📁 Failed Documents in {failed_dir}:")
-        print("-" * 60)
-        for i, file_path in enumerate(failed_files, 1):
-            filename = os.path.basename(file_path)
-            size_mb = os.path.getsize(file_path) / (1024 * 1024)
-            print(f"{i}. {filename} ({size_mb:.2f} MB)")
-
-        print(f"\nTotal: {len(failed_files)} failed document(s)")
-        print("\nThese files can be:")
-        print("  - Fixed and re-processed (move back to data/new_books/)")
-        print("  - Deleted if no longer needed")
-        print("  - Reviewed for errors")
-
-        self.cli.prompt_continue()
-
-    def _restore_from_archive(self) -> None:
-        """Restore files from processed archive back to new_books."""
-        import shutil
-
-        processed_dir = self.config.get("paths", {}).get(
-            "processed_dir", "data/processed"
-        )
-        new_books_dir = self.config.get("paths", {}).get(
-            "new_books_dir", "data/new_books"
-        )
-
-        if not os.path.exists(processed_dir):
-            self.cli.display_info(f"No processed directory found at {processed_dir}")
-            return
-
-        import glob
-
-        archived_files = glob.glob(os.path.join(processed_dir, "*.pdf"))
-
-        if not archived_files:
-            self.cli.display_info("No archived files found to restore")
-            return
-
-        print(f"\n📁 Available files in {processed_dir}:")
-        print("-" * 60)
-        for i, file_path in enumerate(archived_files[:10], 1):  # Show first 10
-            filename = os.path.basename(file_path)
-            print(f"{i}. {filename}")
-
-        if len(archived_files) > 10:
-            print(f"... and {len(archived_files) - 10} more")
-
-        print(f"\n⚠️  Warning: Restoring will re-process these files.")
-        confirm = input("\nRestore all files to new_books/? (yes/no): ").strip().lower()
-
-        if confirm == "yes":
-            restored_count = 0
-            for file_path in archived_files:
-                try:
-                    filename = os.path.basename(file_path)
-                    target = os.path.join(new_books_dir, filename)
-
-                    # Handle conflicts
-                    if os.path.exists(target):
-                        from datetime import datetime
-
-                        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                        name, ext = os.path.splitext(filename)
-                        target = os.path.join(new_books_dir, f"{name}_{timestamp}{ext}")
-
-                    shutil.move(file_path, target)
-                    restored_count += 1
-                except Exception as e:
-                    self.logger.error(f"Failed to restore {file_path}: {e}")
-
-            print(f"✅ Restored {restored_count} file(s) to new_books/")
-            print("Select 'Ingest & Process Documents' to re-process them")
-        else:
-            print("Restore cancelled")
-
-        self.cli.prompt_continue()
 
     def run(self) -> int:
         """
