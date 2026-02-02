@@ -1,63 +1,221 @@
-# ALP Configuration - Enhanced Vision Loader Settings
-# Add this to your existing config.yaml file
+project:
+  name: ALP
+  version: 4.0.0
+system:
+  project_name: Autonomous Learning Partner
+  version: 4.0.0
+  environment: development
+paths:
+  data_folder: ./data
+  chroma_db_path: ./data/chroma_db
+  new_books_folder: ./data/new_books
+  log_file: ./logs/alp.log
+  data_dir: data
+  new_books_dir: data/new_books
+  chroma_db_dir: data/chroma_db
+  backups_dir: data/backups
+  logs_dir: logs
+  test_documents_dir: tests/test_documents
+logging:
+  log_file: logs/alp.log
+  log_level: INFO
+  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  failed_processing_log: logs/failed_processing.txt
+  ingestion_history_file: logs/ingestion_history.json
+logs:
+  pilot_file: logs/auto_pilot_v1.log
+  archive_folder: logs/archive
+  max_file_size_mb: 500
+  rotation_trigger: SIZE_LIMIT
+  archive_format: ZIP
+  confidence_thresholds:
+    high_min: 0.8
+    medium_min: 0.5
+security:
+  secret_key_path: ./.env
+  password_hash_file: data/.password_hash
+  backup_encryption_enabled: true
+  require_authentication: true
+  max_login_attempts: 3
+  lockout_duration_seconds: 300
+  min_password_length: 8
+  require_uppercase: true
+  require_lowercase: true
+  require_digit: true
+  require_special: false
+  audit_log_file: logs/security_audit.log
+llm:
+  model_name: llama3
+  temperature: 0.1
+  max_tokens: 512
+model:
+  llm_model_name: meta-llama/Meta-Llama-3-8B-Instruct
+  llm_temperature: 0.1
+  llm_max_tokens: 512
+  embedding_model_name: sentence-transformers/all-MiniLM-L6-v2
+  embedding_device: cpu
+chromadb:
+  collection_name: alp_knowledge_base
+  persist_directory: data/chroma_db
+  distance_metric: cosine
+text_processing:
+  chunk_size: 500
+  chunk_overlap: 50
+  min_chunk_size: 100
+  max_chunk_size: 1000
+  separators:
+  - '
 
+
+    '
+  - '
+
+    '
+  - '. '
+  - ' '
+  - ''
+rag:
+  retrieval_top_k: 5
+  similarity_threshold: 0.7
+  strict_mode: true
+  include_citations: true
+  truth_filter:
+    enabled: true
+    relevance_threshold: 2.5
+    keyword_weight: 0.3
+    semantic_weight: 0.2
+    length_weight: 0.2
+    similarity_weight: 0.3
+    fallback_top_k: 3
+performance:
+  batch_size: 32
+  max_workers: 4
+  timeout_seconds: 300
+backup:
+  auto_backup_enabled: true
+  backup_frequency_days: 7
+  max_backup_count: 5
+  compression_enabled: true
+ingestion:
+  supported_formats:
+  - .pdf
+  max_file_size_mb: 100
+  skip_existing: true
+  pdf_extract_images: false
+  pdf_extract_tables: false
+  max_retries: 2
+  retry_delay_seconds: 5
+  continue_on_error: true
+  show_progress_bar: true
+  log_progress_interval: 10
+features:
+  consistency_check_enabled: true
+  web_crawling_enabled: false
+  ocr_enabled: false
+  bias_detection_enabled: false
+  vision_enabled: true
+  audio_enabled: true
+  universal_ingestion: true
+
+# Universal Ingestion - "The Eyes and Ears" Upgrade
+# Configures the vision (marker) and audio (whisper) loaders
 universal_ingestion:
+  # Vision Settings - "The Eyes" - Layout-preserving PDF conversion
   vision:
-    # Basic marker-pdf settings
-    batch_multiplier: 2              # Higher = faster but more memory
-    max_pages: null                  # null = process all pages
-    start_page: null                 # null = start from page 1
-    lang: null                       # null = auto-detect language
-    
-    # Enhanced Vision Loader Features
-    # These enable the new smart document processing capabilities
-    
-    enable_table_parsing: true       # Extract tables as structured data
-                                    # Benefits: Semantic table chunks for better RAG
-                                    # Cost: ~10-50ms per table (negligible)
-    
-    enable_figure_descriptions: false # Describe images/charts using vision models
-                                     # Benefits: Understands figures, charts, diagrams
-                                     # Cost: 1-5 seconds per image, requires GPU
-                                     # Set to true only for academic/scientific docs
-    
-    enable_smart_chunking: true      # Preserve document structure in chunks
-                                    # Benefits: Sections stay together, no broken tables
-                                    # Cost: <5ms (negligible)
-    
-    enable_quality_metrics: true     # Track extraction confidence
-                                    # Benefits: Know when to review extracted content
-                                    # Cost: Free (just counting)
-    
-    # Vision model for figure descriptions (only used if enable_figure_descriptions=true)
-    # Options:
-    # - "microsoft/git-base-coco" (default, small, fast)
-    # - "Salesforce/blip-image-captioning-base" (good general descriptions)
-    # - "nlpconnect/vit-gpt2-image-captioning" (detailed descriptions)
-    vision_model: "microsoft/git-base-coco"
-    
-    # Force vision mode (don't fall back to standard PDF processing on error)
-    force_vision_mode: false
+    enabled: true
+    # Model configuration for marker
+    batch_multiplier: 2
+    max_pages: null  # null = all pages, or set to limit (e.g., 100)
+    start_page: null  # null = start from beginning
+    lang: null  # null = auto-detect language
+    # Processing options
+    extract_images: false  # Extract images separately (not recommended for RAG)
+    force_vision_mode: false  # If true, always use vision; if false, fall back on error
+    # Performance tuning
+    use_gpu: true  # Use GPU for marker if available
 
-# Example: Different settings for different use cases
-# 
-# Use Case 1: General Documents (default)
-#   enable_table_parsing: true
-#   enable_figure_descriptions: false
-#   enable_smart_chunking: true
-#
-# Use Case 2: Academic Papers with Charts
-#   enable_table_parsing: true
-#   enable_figure_descriptions: true
-#   enable_smart_chunking: true
-#
-# Use Case 3: Fast Batch Processing
-#   enable_table_parsing: false
-#   enable_figure_descriptions: false
-#   enable_smart_chunking: true
-#
-# Use Case 4: Maximum Quality (slower)
-#   enable_table_parsing: true
-#   enable_figure_descriptions: true
-#   enable_smart_chunking: true
-#   batch_multiplier: 1  # Lower = more accurate but slower
+  # Audio Settings - "The Ears" - Audio/video transcription
+  audio:
+    enabled: true
+    # Whisper model configuration
+    # Options: tiny, base, small, medium, large
+    # tiny = fastest, least accurate
+    # base = balanced (recommended)
+    # large = slowest, most accurate (requires powerful GPU)
+    whisper_model: base
+    # Processing options
+    language: null  # null = auto-detect, or specify (e.g., "en", "es", "fr")
+    task: transcribe  # Options: transcribe, translate (to English)
+    # Download settings
+    download_dir: ./data/temp_audio
+    keep_downloads: false  # Keep downloaded YouTube audio files
+    max_duration_seconds: 7200  # Max 2 hours per video (0 = unlimited)
+    # Supported formats
+    supported_audio_formats:
+      - .mp3
+      - .wav
+      - .m4a
+      - .flac
+      - .aac
+      - .ogg
+    supported_video_formats:
+      - .mp4
+      - .avi
+      - .mkv
+      - .mov
+      - .webm
+    # YouTube settings
+    youtube_audio_quality: 192  # Audio bitrate in kbps
+    youtube_max_resolution: 720  # Video resolution for fallback (not used for audio)
+    # Transcription options
+    include_timestamps: true  # Include [MM:SS] timestamps in output
+    segment_length: 30  # Approximate segment length in seconds
+tuning:
+  chunk_sizes_to_test:
+  - 256
+  - 512
+  - 1024
+  max_tokens_to_test:
+  - 256
+  - 512
+  - 1024
+  test_query: What is this document about?
+  target_retrieval_time_seconds: 5.0
+  target_generation_time_seconds: 60.0
+  target_total_time_seconds: 65.0
+  min_answer_length: 50
+  require_punctuation: true
+  results_file: logs/tuning_results.txt
+  config_locked: false
+audit:
+  truth_check:
+    enabled: true
+    strict_mode: true
+    conflict_threshold: 0.5
+    partial_credit_enabled: true
+    max_context_length: 4000
+    warning_threshold: 1
+api:
+  # WARNING: REPLACE THIS KEY IN PRODUCTION!
+  # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
+  # Or use environment variable: export ALP_API_KEY=your-secure-key
+  api_key: ${ALP_API_KEY:sk-alp-prod-secure-default}
+  allowed_origins:
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+  - http://localhost:3001
+  - http://127.0.0.1:3001
+  host: 0.0.0.0
+  port: 8000
+clara:
+  enabled: true
+  compression_model: microsoft/DialoGPT-medium
+  deep_collection_name: alp_deep_knowledge_base
+  compression_threshold: 4096
+  max_context_length: 10000
+  cpu_fallback_enabled: true
+  memory_token_size: 256
+  batch_compression_size: 8
+  compression_quality: 0.85
+  auto_switch_threshold: 8192
+  use_hybrid_mode: true
