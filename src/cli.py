@@ -34,16 +34,18 @@ class ALPCLI:
         self.console = Console() if RICH_AVAILABLE else None
 
     def display_main_menu(self) -> None:
-        """Display the main menu (Reduced - 6 options + exit)."""
+        """Display the main menu."""
         print("\n" + "=" * 60)
         print("MAIN MENU")
         print("=" * 60)
-        print("\n1. Ingest & Process Documents")
+        print("\n1. Ingest New Books (Process PDFs)")
         print("2. Chat with Knowledge Base")
-        print("3. Show Dashboard")
-        print("4. Settings & Configuration")
-        print("5. Maintenance (Audit, Backup, Tuning, Files)")
-        print("6. Vision Features Demo")
+        print("3. Run Consistency Check (Audit)")
+        print("4. Create Backup")
+        print("5. Show Dashboard")
+        print("6. Settings")
+        print("7. Manual Auto-Pilot Test")
+        print("8. Performance Tuning (Week 10)")
         print("0. Exit")
         print()
 
@@ -51,31 +53,9 @@ class ALPCLI:
         """Get and validate user menu choice."""
         while True:
             choice = input("Enter your choice: ").strip()
-            if choice in ["0", "1", "2", "3", "4", "5", "6"]:
+            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
                 return choice
-            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 6.")
-
-    def display_maintenance_menu(self) -> None:
-        """Display the maintenance submenu."""
-        print("\n" + "=" * 60)
-        print("MAINTENANCE MENU")
-        print("=" * 60)
-        print("\n1. Run Consistency Check (Audit)")
-        print("2. Create Backup")
-        print("3. Performance Tuning")
-        print("4. System Health Check")
-        print("5. View Failed Documents")
-        print("6. Restore Files from Archive")
-        print("0. Back to Main Menu")
-        print()
-
-    def get_maintenance_choice(self) -> str:
-        """Get and validate maintenance menu choice."""
-        while True:
-            choice = input("Enter your choice: ").strip()
-            if choice in ["0", "1", "2", "3", "4", "5", "6"]:
-                return choice
-            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 6.")
+            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 8.")
 
     def handle_first_run_setup(self) -> bool:
         """
@@ -210,7 +190,6 @@ class ALPCLI:
 
         model_config = self.config.get("model", {})
         rag_config = self.config.get("rag", {})
-        vision_config = self.config.get("universal_ingestion", {}).get("vision", {})
 
         print(f"\nLLM Model: {model_config.get('llm_model_name', 'Not Set')}")
         print(f"Embedding Model: {model_config.get('embedding_model_name', 'Not Set')}")
@@ -219,94 +198,6 @@ class ALPCLI:
         print(f"  - Retrieval Top K: {rag_config.get('retrieval_top_k', 5)}")
         print(f"  - Strict Mode: {rag_config.get('strict_mode', True)}")
         print(f"  - Citations: {rag_config.get('include_citations', True)}")
-
-        print("\nEnhanced Vision Settings:")
-        print(f"  - Table Parsing: {vision_config.get('enable_table_parsing', False)}")
-        print(
-            f"  - Figure Descriptions: {vision_config.get('enable_figure_descriptions', False)}"
-        )
-        print(
-            f"  - Smart Chunking: {vision_config.get('enable_smart_chunking', False)}"
-        )
-        print(
-            f"  - Quality Metrics: {vision_config.get('enable_quality_metrics', False)}"
-        )
-
-    def display_extraction_quality(self, quality) -> None:
-        """Display extraction quality metrics."""
-        if quality is None:
-            print("\n[FAIL] No document has been processed yet.")
-            print("       Process a PDF with 'Ingest New Books' first.")
-            return
-
-        print("\n" + "=" * 60)
-        print("DOCUMENT EXTRACTION QUALITY REPORT")
-        print("=" * 60)
-
-        # Confidence score with visual indicator
-        confidence = quality.confidence_score
-        if confidence >= 0.8:
-            status = "[OK] High Quality"
-        elif confidence >= 0.6:
-            status = "[WARN] Medium Quality"
-        else:
-            status = "[FAIL] Low Quality - Review Recommended"
-
-        print(f"\nOverall Confidence: {confidence:.1%} {status}")
-        print(f"Pages with Content: {quality.pages_with_content}/{quality.total_pages}")
-
-        if quality.tables_found > 0:
-            print(
-                f"Tables: {quality.tables_found} found, {quality.tables_parsed} parsed "
-                + f"({quality.tables_parsed / quality.tables_found:.0%} success)"
-            )
-        else:
-            print("Tables: None detected")
-
-        if quality.images_found > 0:
-            print(
-                f"Images: {quality.images_found} found, {quality.images_described} described "
-                + f"({quality.images_described / quality.images_found:.0%} success)"
-            )
-        else:
-            print("Images: None detected")
-
-        if quality.warnings:
-            print("\n[WARN] Extraction Warnings:")
-            for warning in quality.warnings:
-                print(f"  - {warning}")
-
-    def display_extracted_tables(self, tables) -> None:
-        """Display extracted tables."""
-        if not tables:
-            print("\n[INFO] No tables extracted from last document.")
-            print("       Process a PDF with tables using 'Ingest New Books'.")
-            return
-
-        print("\n" + "=" * 60)
-        print(f"EXTRACTED TABLES ({len(tables)} found)")
-        print("=" * 60)
-
-        for i, table in enumerate(tables, 1):
-            print(f"\nTable {i}:")
-            print("-" * 40)
-
-            if table.caption:
-                print(f"Caption: {table.caption}")
-
-            print(f"Headers: {', '.join(table.headers)}")
-            print(f"Rows: {len(table.rows)}")
-
-            # Display first few rows
-            display_rows = min(3, len(table.rows))
-            if display_rows > 0:
-                print(f"\nPreview (first {display_rows} rows):")
-                for j, row in enumerate(table.rows[:display_rows]):
-                    row_str = " | ".join(str(cell) for cell in row)
-                    print(f"  {j + 1}. {row_str}")
-
-                if len(table.rows) > display_rows:
-                    print(f"  ... and {len(table.rows) - display_rows} more rows")
 
     def prompt_continue(self) -> None:
         """Prompt user to press Enter to continue."""
