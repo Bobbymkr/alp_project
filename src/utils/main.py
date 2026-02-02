@@ -909,38 +909,3 @@ def filter_retrieved_chunks(question: str, retrieved_chunks: list) -> list:
         good_chunks = sorted_chunks[:3]
 
     return good_chunks
-
-
-def create_archive_directories(config: Dict[str, Any]) -> bool:
-    """
-    Create archive directories for processed files.
-
-    Creates the following directories if they don't exist:
-    - data/processed/ (for successfully processed files)
-    - data/failed/ (for failed files, kept for review)
-
-    Args:
-        config: Configuration dictionary with paths
-
-    Returns:
-        True if all directories created successfully, False otherwise
-    """
-    from pathlib import Path
-
-    paths_config = config.get("paths", {})
-
-    # Define archive directories
-    archive_dirs = [
-        paths_config.get("processed_dir", "data/processed"),
-        paths_config.get("failed_dir", "data/failed"),
-    ]
-
-    created_count = 0
-    for dir_path in archive_dirs:
-        try:
-            Path(dir_path).mkdir(parents=True, exist_ok=True)
-            created_count += 1
-        except Exception as e:
-            logging.error(f"Failed to create archive directory {dir_path}: {e}")
-
-    return created_count == len(archive_dirs)
