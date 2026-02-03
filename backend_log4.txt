@@ -1,0 +1,41 @@
+INFO:     Started server process [12400]
+INFO:     Waiting for application startup.
+2026-02-03 14:13:57,570 - ALP - INFO - Logging system initialized
+2026-02-03 14:13:57,571 - ALP - INFO - ALP Web API starting...
+2026-02-03 14:13:57,571 - ALP - INFO - Model: meta-llama/Meta-Llama-3-8B-Instruct
+2026-02-03 14:13:57,571 - ALP - INFO - Device: cpu
+2026-02-03 14:13:57,572 - ALP - INFO - API authentication: ENABLED
+2026-02-03 14:13:57,572 - ALP - INFO - System initialized successfully
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-02-03 14:13:57,687 - ALP - INFO - Received chat query: test message...
+2026-02-03 14:14:11.143525: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:14:15.635315: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:14:18,100 - ALP - INFO - Fallback manager initialized: {'has_gpu': False, 'gpu_memory_gb': 0, 'cpu_cores': 8, 'system_memory_gb': 15.78409194946289, 'recommend_clara': True, 'performance_class': 'medium'}
+2026-02-03 14:14:18,101 - ALP - INFO - CLARA fallback manager initialized in chat engine
+2026-02-03 14:14:18,101 - ALP - INFO - ChatEngine initialized
+2026-02-03 14:14:18,515 - ALP - ERROR - Error connecting to ChromaDB: Collection [alp_knowledge_base] does not exists
+2026-02-03 14:14:18,515 - ALP - INFO - Chat engine initialized
+2026-02-03 14:14:18,515 - ALP - ERROR - Error processing chat query: 'NoneType' object has no attribute 'retrieve_context'
+Migration routes loaded successfully
+
+============================================================
+ALP WEB API
+============================================================
+
+Starting server on http://0.0.0.0:8000
+API Documentation: http://0.0.0.0:8000/docs
+
+Authentication:
+  All endpoints except /health and /docs require API key
+  Set API key in config.yaml under 'api.api_key'
+  Or set environment variable: ALP_API_KEY
+
+Press Ctrl+C to stop
+
+Migration routes loaded successfully
+Starting ALP system initialization...
+System initialized successfully
+Application ready to serve requests
+[FAIL] Error connecting to ChromaDB: Collection [alp_knowledge_base] does not exists
+INFO:     127.0.0.1:61319 - "POST /chat HTTP/1.1" 500 Internal Server Error

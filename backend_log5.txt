@@ -1,0 +1,68 @@
+INFO:     Started server process [21912]
+INFO:     Waiting for application startup.
+2026-02-03 14:16:45,813 - ALP - INFO - Logging system initialized
+2026-02-03 14:16:45,813 - ALP - INFO - ALP Web API starting...
+2026-02-03 14:16:45,813 - ALP - INFO - Model: meta-llama/Meta-Llama-3-8B-Instruct
+2026-02-03 14:16:45,814 - ALP - INFO - Device: cpu
+2026-02-03 14:16:45,814 - ALP - INFO - API authentication: ENABLED
+2026-02-03 14:16:45,814 - ALP - INFO - System initialized successfully
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-02-03 14:16:52,804 - ALP - INFO - Received chat query: test message...
+2026-02-03 14:17:06.334095: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:17:11.159679: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:17:13,794 - ALP - INFO - Fallback manager initialized: {'has_gpu': False, 'gpu_memory_gb': 0, 'cpu_cores': 8, 'system_memory_gb': 15.78409194946289, 'recommend_clara': True, 'performance_class': 'medium'}
+2026-02-03 14:17:13,794 - ALP - INFO - CLARA fallback manager initialized in chat engine
+2026-02-03 14:17:13,794 - ALP - INFO - ChatEngine initialized
+2026-02-03 14:17:14,142 - ALP - INFO - Deep collection connected: 0 memory tokens available
+2026-02-03 14:17:14,142 - ALP - INFO - ChromaDB connected: 0 documents in collection
+2026-02-03 14:17:14,143 - ALP - INFO - CPU mode - Using TinyLlama/TinyLlama-1.1B-Chat-v1.0
+C:\Users\Admin\AppData\Roaming\Python\Python313\site-packages\huggingface_hub\file_download.py:945: FutureWarning: `resume_download` is deprecated and will be removed in version 1.0.0. Downloads always resume when possible. If you want to force a new download, use `force_download=True`.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+Device set to use cpu
+2026-02-03 14:18:14,308 - ALP - INFO - LLM initialized: TinyLlama/TinyLlama-1.1B-Chat-v1.0 on cpu
+2026-02-03 14:18:14,310 - ALP - INFO - ChatEngine fully initialized
+2026-02-03 14:18:14,311 - ALP - INFO - Chat engine initialized
+2026-02-03 14:18:17,194 - ALP - INFO - Retrieved 0 chunks for question
+2026-02-03 14:18:17,195 - ALP - WARNING - No relevant context found for query
+Migration routes loaded successfully
+
+============================================================
+ALP WEB API
+============================================================
+
+Starting server on http://0.0.0.0:8000
+API Documentation: http://0.0.0.0:8000/docs
+
+Authentication:
+  All endpoints except /health and /docs require API key
+  Set API key in config.yaml under 'api.api_key'
+  Or set environment variable: ALP_API_KEY
+
+Press Ctrl+C to stop
+
+Migration routes loaded successfully
+Starting ALP system initialization...
+System initialized successfully
+Application ready to serve requests
+[PASS] ChromaDB connected: 0 documents available
+[PASS] CPU Mode - Using Device: cpu
+[PASS] Model: TinyLlama/TinyLlama-1.1B-Chat-v1.0 (Laptop-Friendly Mode)
+[WARN] Note: CPU processing will be slower (30-60 seconds per answer)
+[WARN] Intel iGPU detected but using CPU for reliability
+
+[INFO] Loading LLM model: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+   This may take a few minutes on first run...
+[PASS] Tokenizer loaded
+   Downloading/loading model TinyLlama/TinyLlama-1.1B-Chat-v1.0...
+   This may take several minutes on first run...
+[PASS] Model loaded on cpu
+[PASS] LLM ready for questions
+
+INFO:     127.0.0.1:63968 - "POST /chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49380 - "OPTIONS /chat HTTP/1.1" 200 OK
+2026-02-03 14:20:16,846 - ALP - INFO - Received chat query: what is RAG?...
+2026-02-03 14:20:17,565 - ALP - INFO - Retrieved 0 chunks for question
+2026-02-03 14:20:17,565 - ALP - WARNING - No relevant context found for query
+INFO:     127.0.0.1:49380 - "POST /chat HTTP/1.1" 200 OK

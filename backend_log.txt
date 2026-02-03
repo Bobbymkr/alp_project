@@ -1,0 +1,158 @@
+INFO:     Started server process [3228]
+INFO:     Waiting for application startup.
+2026-02-03 14:10:07,435 - ALP - INFO - Logging system initialized
+2026-02-03 14:10:07,435 - ALP - INFO - ALP Web API starting...
+2026-02-03 14:10:07,436 - ALP - INFO - Model: meta-llama/Meta-Llama-3-8B-Instruct
+2026-02-03 14:10:07,436 - ALP - INFO - Device: cpu
+2026-02-03 14:10:07,436 - ALP - INFO - API authentication: ENABLED
+2026-02-03 14:10:07,437 - ALP - INFO - System initialized successfully
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-02-03 14:10:15,439 - ALP - INFO - Received chat query: test message...
+2026-02-03 14:10:32.058247: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:10:37.454040: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-02-03 14:10:40,021 - ALP - INFO - Fallback manager initialized: {'has_gpu': False, 'gpu_memory_gb': 0, 'cpu_cores': 8, 'system_memory_gb': 15.78409194946289, 'recommend_clara': True, 'performance_class': 'medium'}
+2026-02-03 14:10:40,021 - ALP - INFO - CLARA fallback manager initialized in chat engine
+2026-02-03 14:10:40,021 - ALP - INFO - ChatEngine initialized
+
+thread '<unnamed>' panicked at rust\sqlite\src\db.rs:157:42:
+range start index 10 out of range for slice of length 9
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\uvicorn\protocols\http\httptools_impl.py", line 409, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1139, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 107, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\trustedhost.py", line 51, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 716, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 736, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 290, in handle
+    await self.app(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 119, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 105, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 385, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 284, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\onedrive\Desktop\alp_project\api\app.py", line 556, in chat_endpoint
+    engine = get_chat_engine()
+  File "C:\Users\Admin\onedrive\Desktop\alp_project\api\app.py", line 317, in get_chat_engine
+    app_state.chat_engine = create_chat_engine(  # type: ignore[arg-type]
+                            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        app_state.config, app_state.logger
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Admin\onedrive\Desktop\alp_project\src\chat.py", line 967, in create_chat_engine
+    if engine.initialize():
+       ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Admin\onedrive\Desktop\alp_project\src\chat.py", line 176, in initialize
+    if not self._initialize_chromadb():
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Admin\onedrive\Desktop\alp_project\src\chat.py", line 225, in _initialize_chromadb
+    self.chroma_client = chromadb.PersistentClient(
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~^
+        path=self.persist_directory,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        settings=Settings(anonymized_telemetry=False, allow_reset=True),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\__init__.py", line 185, in PersistentClient
+    return ClientCreator(tenant=tenant, database=database, settings=settings)
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\api\client.py", line 65, in __init__
+    super().__init__(settings=settings)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\api\shared_system_client.py", line 19, in __init__
+    SharedSystemClient._create_system_if_not_exists(self._identifier, settings)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\api\shared_system_client.py", line 32, in _create_system_if_not_exists
+    new_system.start()
+    ~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\config.py", line 471, in start
+    component.start()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Users\Admin\AppData\Local\Programs\Python\Python313\Lib\site-packages\chromadb\api\rust.py", line 114, in start
+    self.bindings = chromadb_rust_bindings.Bindings(
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        allow_reset=self._system.settings.require("allow_reset"),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        hnsw_cache_size=self.hnsw_cache_size,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+pyo3_runtime.PanicException: range start index 10 out of range for slice of length 9
+Migration routes loaded successfully
+
+============================================================
+ALP WEB API
+============================================================
+
+Starting server on http://0.0.0.0:8000
+API Documentation: http://0.0.0.0:8000/docs
+
+Authentication:
+  All endpoints except /health and /docs require API key
+  Set API key in config.yaml under 'api.api_key'
+  Or set environment variable: ALP_API_KEY
+
+Press Ctrl+C to stop
+
+Migration routes loaded successfully
+Starting ALP system initialization...
+System initialized successfully
+Application ready to serve requests
+INFO:     127.0.0.1:51286 - "POST /chat HTTP/1.1" 500 Internal Server Error
+2026-02-03 14:12:11,114 - ALP - INFO - Received chat query: test message...
+2026-02-03 14:12:11,115 - ALP - INFO - Fallback manager initialized: {'has_gpu': False, 'gpu_memory_gb': 0, 'cpu_cores': 8, 'system_memory_gb': 15.78409194946289, 'recommend_clara': True, 'performance_class': 'medium'}
+2026-02-03 14:12:11,115 - ALP - INFO - CLARA fallback manager initialized in chat engine
+2026-02-03 14:12:11,115 - ALP - INFO - ChatEngine initialized
+2026-02-03 14:12:11,118 - ALP - ERROR - Error connecting to ChromaDB: Could not connect to tenant default_tenant. Are you sure it exists?
+2026-02-03 14:12:11,118 - ALP - INFO - Chat engine initialized
+2026-02-03 14:12:11,119 - ALP - ERROR - Error processing chat query: 'NoneType' object has no attribute 'retrieve_context'
+[FAIL] Error connecting to ChromaDB: Could not connect to tenant default_tenant. Are you sure it exists?
+INFO:     127.0.0.1:58667 - "POST /chat HTTP/1.1" 500 Internal Server Error
+2026-02-03 14:12:51,449 - ALP - INFO - Received chat query: test message...
+2026-02-03 14:12:51,449 - ALP - INFO - Fallback manager initialized: {'has_gpu': False, 'gpu_memory_gb': 0, 'cpu_cores': 8, 'system_memory_gb': 15.78409194946289, 'recommend_clara': True, 'performance_class': 'medium'}
+2026-02-03 14:12:51,450 - ALP - INFO - CLARA fallback manager initialized in chat engine
+2026-02-03 14:12:51,450 - ALP - INFO - ChatEngine initialized
+2026-02-03 14:12:51,452 - ALP - ERROR - Error connecting to ChromaDB: Could not connect to tenant default_tenant. Are you sure it exists?
+2026-02-03 14:12:51,452 - ALP - INFO - Chat engine initialized
+2026-02-03 14:12:51,452 - ALP - ERROR - Error processing chat query: 'NoneType' object has no attribute 'retrieve_context'
+[FAIL] Error connecting to ChromaDB: Could not connect to tenant default_tenant. Are you sure it exists?
+INFO:     127.0.0.1:62795 - "POST /chat HTTP/1.1" 500 Internal Server Error
