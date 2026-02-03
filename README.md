@@ -39,6 +39,14 @@
 - **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
 - **Batch Processing** - Efficient handling of large document collections
 
+### 🔥 **Phoenix Migration System (NEW)**
+- **Zero-Downtime Model Upgrades** - Automatic database migration when changing embedding models
+- **Enterprise-Grade Safety** - Atomic swaps, 7-day backup retention, automatic rollback
+- **Background Processing** - Non-blocking migration with real-time progress tracking
+- **Smart Validation** - Document count verification + semantic similarity spot checks
+- **Emergency Rollback** - One-click restore to pre-migration state
+- **Read-Only Protection** - System prevents writes during migration to ensure consistency
+
 ---
 
 ## 🚀 Quick Start
@@ -174,6 +182,35 @@ uvicorn api.app:app --host 0.0.0.0 --port 8000
 - `GET /status` - System health
 - `POST /ingest` - Process documents
 - `GET /docs` - Interactive API documentation
+
+### Web Interface
+
+ALP includes a modern web interface with enhanced features:
+
+```bash
+# Start the development server
+cd frontend
+python serve.py
+
+# Or use Python's built-in server
+python -m http.server 3000
+```
+
+**Access the interface:**
+- **Enhanced Dashboard**: `http://localhost:3000/index_enhanced.html`
+  - Document Manager with drag-and-drop upload
+  - Real-time processing status with quality metrics
+  - Archive management with tabbed interface
+  - Enhanced chat with conversation history
+  - Fully responsive design
+- **Original Interface**: `http://localhost:3000/index.html` (legacy)
+
+**Features:**
+- 📁 **Document Manager** - Visual statistics, drag-and-drop upload, one-click processing
+- ⚡ **Processing Monitor** - Real-time progress bar, quality scores, table extraction stats
+- 🗂️ **Archive Management** - View processed/failed documents, restore functionality
+- 💬 **Enhanced Chat** - Full conversation history, source citations, timestamps
+- 📱 **Responsive Design** - Works on desktop, tablet, and mobile devices
 
 ### Python Integration
 
