@@ -357,6 +357,99 @@ If you prefer the original behavior only, your developer can set `clara.enabled:
 
 ---
 
+## Web Interface (Enhanced Frontend)
+
+ALP includes a modern web interface that makes document management and chatting easier.
+
+### Starting the Web Interface
+
+```bash
+cd frontend
+python serve.py
+```
+
+This will:
+- Start a development server on port 3000
+- Automatically open your browser
+- Enable hot reload (refreshes when files change)
+
+### Accessing the Interface
+
+**Enhanced Dashboard** (Recommended):
+- URL: `http://localhost:3000/index_enhanced.html`
+- Features: Document manager, upload, chat, archive view
+
+**Original Interface** (Legacy):
+- URL: `http://localhost:3000/index.html`
+- Features: Basic chat only
+
+### Using the Enhanced Dashboard
+
+**1. Document Manager:**
+- See counts of new, processed, and failed documents
+- Drag and drop PDF files to upload
+- Click "Process Documents" to start ingestion
+- Watch real-time progress and quality metrics
+
+**2. Chat Interface:**
+- Type questions in the chat box
+- Press Ctrl+Enter or click "Ask"
+- View answers with source citations
+- See full conversation history
+
+**3. Archive Management:**
+- Switch between "Processed" and "Failed" tabs
+- View all archived documents
+- Restore failed documents if needed
+
+**4. API Configuration:**
+- Change the backend URL if needed
+- Settings are saved automatically
+- Connection status shows if API is online
+
+### Connecting to Remote Server
+
+If the backend is running on a different computer:
+
+1. Find the server IP address:
+   - Linux/Mac: `ip addr show` or `ifconfig`
+   - Windows: `ipconfig`
+
+2. In the web interface, scroll to "API Configuration"
+
+3. Enter the server URL:
+   ```
+   http://SERVER_IP:8000
+   ```
+   (Example: `http://192.168.1.100:8000`)
+
+4. Click "Update Connection"
+
+### Troubleshooting Web Interface
+
+**"API Offline" Status:**
+- Check backend is running: `python -m src.main --api`
+- Verify the API URL is correct
+- Check firewall settings
+- Try `http://127.0.0.1:8000` instead of `localhost`
+
+**"Loading..." Never Stops:**
+- Check server logs for errors
+- Large documents take 30-60 seconds on CPU
+- Verify ChromaDB has documents
+
+**Upload Fails:**
+- Only PDF files are supported
+- Maximum file size typically 100MB
+- Ensure `data/new_books/` directory exists
+
+**Browser Compatibility:**
+- Chrome 80+, Firefox 75+, Safari 13+, Edge 80+
+- JavaScript must be enabled
+- localStorage must be enabled for settings
+
+---
+
 ## Understanding Error Messages
 
 ### "PDF file is corrupted"
