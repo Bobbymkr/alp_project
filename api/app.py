@@ -39,15 +39,6 @@ except ImportError as e:
     chat_available = False
     print(f"Warning: Could not import utils module: {e}")
 
-# Import migration routes
-try:
-    from api.migration_routes import router as migration_router
-
-    MIGRATION_ROUTES_AVAILABLE = True
-except ImportError as e:
-    MIGRATION_ROUTES_AVAILABLE = False
-    print(f"Warning: Could not import migration routes: {e}")
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -370,14 +361,8 @@ async def root() -> Dict[str, Any]:
             "docs": "/docs",
             "ingest": "/ingest",
             "metrics": "/metrics",
-            "migration": "/migration",
         },
         "authentication": "All endpoints except /health and /docs require API key via X-API-Key header",
-        "features": {
-            "phoenix_migration": "Enterprise-grade database migration when changing embedding models",
-            "rag_system": "Advanced retrieval-augmented generation with source citations",
-            "privacy_first": "100% offline operation with encrypted backups",
-        },
     }
 
 
@@ -554,24 +539,6 @@ async def chat_endpoint(
     try:
         # Get chat engine
         engine = get_chat_engine()
-
-        # Check if chat engine initialized properly (database exists)
-        if engine is None:
-            if app_state.logger:
-                app_state.logger.warning(
-                    "Chat engine not initialized - no documents in database"
-                )
-            return ChatResponse(
-                question=request.query,
-                answer="Welcome to ALP! I don't have any documents in my knowledge base yet. "
-                "Please upload some PDF files first using the document upload feature, "
-                "then I'll be able to answer your questions.",
-                sources=None,
-                metadata={
-                    "status": "no_documents",
-                    "message": "Please ingest documents first",
-                },
-            )
 
         # Retrieve context
         chunks = engine.retrieve_context(request.query)  # type: ignore
@@ -1485,12 +1452,6 @@ async def create_backup_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         if app_state.logger:
             app_state.logger.error(f"Error creating backup: {e}")
         raise HTTPException(status_code=500, detail=f"Backup failed: {str(e)}") from e
-
-
-# Include migration router if available
-if MIGRATION_ROUTES_AVAILABLE:
-    app.include_router(migration_router)
-    print("Migration routes loaded successfully")
 
 
 if __name__ == "__main__":
