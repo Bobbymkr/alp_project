@@ -219,33 +219,3 @@ clara:
   compression_quality: 0.85
   auto_switch_threshold: 8192
   use_hybrid_mode: true
-
-# Phoenix Migration System Configuration
-# Automatic database migration when embedding models change
-migration:
-  enabled: true
-  auto_migrate: false  # Semi-automatic: detection only, manual trigger required
-  backup_before_migrate: true
-  backup_retention_hours: 168  # 7 days retention
-  batch_size: 50
-  temp_collection_prefix: "temp_migration_"
-  state_file: data/migration_state.json
-  lock_file: data/migration.lock
-  failed_files_log: logs/migration_failed_files.log
-  
-  # Validation Configuration
-  validation_queries:
-    - "What is this document about?"
-    - "List the main topics covered"
-  validation_similarity_threshold: 0.85  # 85% similarity required
-  rollback_on_validation_fail: true  # Auto-rollback if validation fails
-  
-  # Progress Tracking
-  progress_update_interval_files: 5  # Update every 5 files
-  progress_update_interval_seconds: 30  # Or every 30 seconds (whichever comes first)
-  
-  # Memory Management
-  memory_cleanup_interval_files: 50  # Force GC every 50 files
-  
-  # Rollback Window (hours)
-  rollback_window_hours: 24  # Keep temp collections for 24 hours
