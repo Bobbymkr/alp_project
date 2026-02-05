@@ -1,8 +1,18 @@
 """
 PDF Ingestion Module for ALP
-Version: 1.0 (Week 3 - Day 1 Skeleton)
+Version: 1.0 (Refactored)
 Description: Handles PDF processing, text chunking, embedding generation, and vector storage
 Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
+
+ARCHITECTURE NOTE (Phase 1 Refactoring):
+This module now serves as a compatibility wrapper. The core logic has been extracted
+into separate modules under src/ingestion/:
+- src.ingestion.pdf_processor: PDF text extraction
+- src.ingestion.text_chunker: Text splitting
+- src.ingestion.embedding_generator: Vector generation
+- src.ingestion.chromadb_manager: Vector storage
+
+This module re-exports these classes for backward compatibility.
 """
 
 import logging
@@ -11,94 +21,47 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-# PyMuPDF for PDF processing
+# Re-export availability flags from extracted modules
 try:
-    import fitz  # PyMuPDF
-
-    PYMUPDF_AVAILABLE = True
+    from src.ingestion.pdf_processor import PYMUPDF_AVAILABLE
 except ImportError:
     PYMUPDF_AVAILABLE = False
-    logging.warning("PyMuPDF (fitz) not available. PDF processing will not work.")
 
-# LangChain for text chunking
 try:
-    # Try LangChain 1.x import path first
-    try:
-        from langchain_text_splitters import RecursiveCharacterTextSplitter
-    except (ImportError, ValueError):
-        # Fallback to older import path
-        try:
-            from langchain.text_splitter import RecursiveCharacterTextSplitter
-        except (ImportError, ValueError) as e:
-            raise ImportError("LangChain text splitter not available") from e
-
-    # Try LangChain 1.x Document import
-    try:
-        from langchain_core.documents import Document
-    except (ImportError, ValueError):
-        # Fallback to older import path
-        try:
-            from langchain.schema import Document
-        except (ImportError, ValueError) as e:
-            raise ImportError("LangChain Document not available") from e
-
-    LANGCHAIN_AVAILABLE = True
-except (ImportError, ValueError):
+    from src.ingestion.text_chunker import LANGCHAIN_AVAILABLE, Document
+except ImportError:
     LANGCHAIN_AVAILABLE = False
 
-    # Don't log warning at import time (may be due to dependency issues)
-    # Create a minimal Document class for type hints
     class Document:
         def __init__(self, page_content: str, metadata: Dict[str, Any] = None):
             self.page_content = page_content
             self.metadata = metadata or {}
 
 
-# sentence-transformers for embeddings
 try:
-    from sentence_transformers import SentenceTransformer
-
-    SENTENCE_TRANSFORMERS_AVAILABLE = True
-except ImportError as e:
-    # ValueError can occur with Keras compatibility issues
-    SENTENCE_TRANSFORMERS_AVAILABLE = False
-    logging.warning(
-        f"sentence-transformers not available: {e}. Embedding generation will not work."
+    from src.ingestion.embedding_generator import (
+        SENTENCE_TRANSFORMERS_AVAILABLE,
+        TQDM_AVAILABLE,
     )
-
-# Transformers for CLARA compression
-try:
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    TRANSFORMERS_AVAILABLE = True
 except ImportError:
-    TRANSFORMERS_AVAILABLE = False
-    logging.warning("Transformers not available. CLARA compression will not work.")
-
-# tqdm for progress tracking
-try:
-    from tqdm import tqdm
-
-    TQDM_AVAILABLE = True
-except ImportError:
+    SENTENCE_TRANSFORMERS_AVAILABLE = False
     TQDM_AVAILABLE = False
-    logging.warning("tqdm not available. Progress bars will not be shown.")
 
-    # Create a minimal tqdm replacement
-    def tqdm(iterable=None, **kwargs) -> Any:
-        return iterable if iterable else range(0)
-
-
-# ChromaDB for vector storage
 try:
-    import chromadb
-    from chromadb.config import Settings
-
-    CHROMADB_AVAILABLE = True
+    from src.ingestion.chromadb_manager import CHROMADB_AVAILABLE
 except ImportError:
     CHROMADB_AVAILABLE = False
-    logging.warning("ChromaDB not available. Vector storage will not work.")
+
+# Import extracted modules
+from src.ingestion.pdf_processor import PDFProcessor, create_pdf_processor
+from src.ingestion.text_chunker import TextChunker, create_text_chunker
+from src.ingestion.text_chunker import RecursiveCharacterTextSplitter
+from src.ingestion.embedding_generator import (
+    EmbeddingGenerator,
+    create_embedding_generator,
+    SentenceTransformer,
+)
+from src.ingestion.chromadb_manager import ChromaDBManager, create_chromadb_manager
 
 # Import existing utilities (following plan V2)
 from src.utils import (
@@ -128,6 +91,16 @@ try:
 except ImportError:
     AUDIT_AVAILABLE = False
     logging.warning("Audit module not available. Consistency checks will be skipped.")
+
+# Transformers for CLARA compression
+try:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    TRANSFORMERS_AVAILABLE = True
+except ImportError:
+    TRANSFORMERS_AVAILABLE = False
+    logging.warning("Transformers not available. CLARA compression will not work.")
 
 # Vision and Audio loaders - "The Eyes and Ears" Upgrade
 try:
@@ -1517,12 +1490,104 @@ class ChromaDBManager:
 
         return context_length > threshold_chars
 
+    def _create_parent_summary(self, chunks: List[Any], max_length: int = 1000) -> str:
+        """
+        Create a parent summary using "Smart Truncation" strategy.
+
+        Instead of using an LLM (which requires API calls), we use:
+        - First 100 chars (usually title/intro)
+        - Last 100 chars (usually conclusion)
+
+        This preserves context while staying local/offline (Sovereign AI principle).
+
+        Args:
+            chunks: List of document chunks for this parent
+            max_length: Maximum length of summary (default: 1000)
+
+        Returns:
+            Parent summary text
+        """
+        if not chunks:
+            return ""
+
+        # Combine all chunk texts
+        full_text = " ".join(
+            [
+                chunk.page_content if hasattr(chunk, "page_content") else str(chunk)
+                for chunk in chunks
+            ]
+        )
+
+        # If text is short enough, use the whole thing
+        if len(full_text) <= max_length:
+            return full_text
+
+        # Smart truncation: take beginning and end
+        prefix_length = min(100, max_length // 2)
+        suffix_length = min(100, max_length // 2)
+
+        prefix = full_text[:prefix_length]
+        suffix = full_text[-suffix_length:]
+
+        summary = f"{prefix} ... {suffix}"
+
+        # Ensure we don't exceed max_length
+        if len(summary) > max_length:
+            summary = summary[:max_length]
+
+        return summary
+
+    def _generate_parent_id(
+        self, metadata: Dict[str, Any], page_number: Optional[int] = None
+    ) -> str:
+        """
+        Generate a unique parent ID based on source type.
+
+        Parent ID formats:
+        - PDF: {filename}_page_{page_num}
+        - YouTube: {video_id}_segment_{start_minute}
+        - Code: {filepath}
+
+        Args:
+            metadata: File metadata containing source_file
+            page_number: Page number for PDFs
+
+        Returns:
+            Unique parent identifier string
+        """
+        import re
+
+        source_file = metadata.get("source_file", "unknown")
+        filename = os.path.basename(source_file)
+
+        # Sanitize filename (remove extension for cleaner IDs)
+        base_name = os.path.splitext(filename)[0]
+        # Replace spaces and special chars with underscores
+        safe_name = re.sub(r"[^\w\-]", "_", base_name)
+
+        if page_number is not None:
+            # PDF page
+            return f"{safe_name}_page_{page_number}"
+        elif "video_id" in metadata:
+            # YouTube segment
+            segment_start = metadata.get("segment_start_minute", 0)
+            video_id = metadata.get("video_id", "unknown")
+            return f"{video_id}_segment_{segment_start}"
+        elif "code_file" in metadata:
+            # Code file
+            code_file = metadata.get("code_file", "unknown")
+            return code_file.replace(os.sep, "_")
+        else:
+            # Generic fallback
+            return f"{safe_name}_doc"
+
     def add_documents(
         self,
         chunks: List[Any],
         embeddings: List[List[float]],
         file_hash: str,
         metadata: Dict[str, Any],
+        parent_id: Optional[str] = None,
     ) -> bool:
         """
         Add documents to collection with metadata.
@@ -1590,11 +1655,11 @@ class ChromaDBManager:
 
             if use_deep and self.clara_enabled:
                 return self._add_documents_to_deep_collection(
-                    chunks, embeddings, file_hash, metadata
+                    chunks, embeddings, file_hash, metadata, parent_id
                 )
             else:
                 return self._add_documents_to_standard_collection(
-                    chunks, embeddings, file_hash, metadata
+                    chunks, embeddings, file_hash, metadata, parent_id
                 )
 
         except Exception as e:
@@ -1608,15 +1673,21 @@ class ChromaDBManager:
         embeddings: List[List[float]],
         file_hash: str,
         metadata: Dict[str, Any],
+        parent_id: Optional[str] = None,
     ) -> bool:
         """
-        Add documents to the standard ChromaDB collection.
+        Add documents to the standard ChromaDB collection with parent-child support.
+
+        Implements hierarchical indexing:
+        1. Creates a parent document (page/segment summary)
+        2. Stores child chunks with parent_id reference
 
         Args:
             chunks: List of document chunks
             embeddings: List of embedding vectors
             file_hash: SHA256 hash of source file
             metadata: Additional metadata
+            parent_id: Unique identifier for the parent container
 
         Returns:
             True if successful, False otherwise
@@ -1628,7 +1699,48 @@ class ChromaDBManager:
                 for chunk in chunks
             ]
 
-            # Prepare metadata for each chunk
+            # Generate parent_id if not provided
+            if parent_id is None:
+                page_number = metadata.get("page_number")
+                parent_id = self._generate_parent_id(metadata, page_number)
+
+            # Step 1: Create and store parent document
+            parent_summary = self._create_parent_summary(chunks)
+
+            if parent_summary:
+                # Generate embedding for parent summary
+                parent_embedding = self._generate_parent_embedding(parent_summary)
+
+                if parent_embedding:
+                    parent_metadata = {
+                        **metadata,
+                        "type": "parent",
+                        "parent_id": parent_id,
+                        "child_count": len(chunks),
+                        "file_hash": file_hash,
+                        "processed_at": format_timestamp(),
+                    }
+
+                    # Convert to strings for ChromaDB
+                    parent_metadata_str = {
+                        k: str(v) if v is not None else ""
+                        for k, v in parent_metadata.items()
+                    }
+
+                    # Add parent to collection
+                    parent_doc_id = f"{file_hash}_parent_{parent_id}"
+                    self.collection.add(
+                        embeddings=[parent_embedding],
+                        documents=[parent_summary],
+                        metadatas=[parent_metadata_str],
+                        ids=[parent_doc_id],
+                    )
+
+                    self.logger.debug(
+                        f"Added parent document: {parent_id} ({len(chunks)} children)"
+                    )
+
+            # Step 2: Store child chunks with parent reference
             metadatas = []
             ids = []
 
@@ -1640,9 +1752,11 @@ class ChromaDBManager:
                 elif isinstance(chunk, dict) and "metadata" in chunk:
                     chunk_metadata = chunk["metadata"].copy()
 
-                # Merge with provided metadata
+                # Merge with provided metadata and add parent-child fields
                 combined_metadata = metadata.copy()
                 combined_metadata.update(chunk_metadata)
+                combined_metadata["type"] = "child"
+                combined_metadata["parent_id"] = parent_id
                 combined_metadata["collection_type"] = "standard"
 
                 # Ensure file_hash is in metadata
@@ -1665,17 +1779,18 @@ class ChromaDBManager:
                 metadatas.append(string_metadata)
 
                 # Generate unique ID for each chunk
-                # Format: file_hash_chunk_index
-                chunk_id = f"{file_hash}_{idx}"
+                # Format: file_hash_parent_id_chunk_index
+                chunk_id = f"{file_hash}_{parent_id}_chunk_{idx}"
                 ids.append(chunk_id)
 
-            # Add to standard collection
+            # Add children to standard collection
             self.collection.add(
                 embeddings=embeddings, documents=texts, metadatas=metadatas, ids=ids
             )
 
             self.logger.info(
-                f"Added {len(chunks)} documents to standard ChromaDB collection (file_hash: {file_hash[:16]}...)"
+                f"Added {len(chunks)} documents to standard ChromaDB collection "
+                f"(file_hash: {file_hash[:16]}..., parent: {parent_id})"
             )
             return True
 
@@ -1684,12 +1799,50 @@ class ChromaDBManager:
             self.logger.error(error_msg)
             return False
 
+    def _generate_parent_embedding(self, text: str) -> Optional[List[float]]:
+        """
+        Generate embedding for parent summary.
+
+        Uses the same embedding model as chunks for consistency.
+
+        Args:
+            text: Parent summary text
+
+        Returns:
+            Embedding vector or None if generation fails
+        """
+        try:
+            # Import sentence transformers if available
+            try:
+                from sentence_transformers import SentenceTransformer
+            except ImportError:
+                self.logger.warning(
+                    "sentence-transformers not available for parent embedding"
+                )
+                return None
+
+            # Use a simple embedding approach (we could cache the model)
+            # For now, use a lightweight model or existing embedding generator
+            model_name = self.config.get("model", {}).get(
+                "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
+            )
+
+            model = SentenceTransformer(model_name)
+            embedding = model.encode(text, normalize_embeddings=True)
+
+            return embedding.tolist()
+
+        except Exception as e:
+            self.logger.warning(f"Failed to generate parent embedding: {e}")
+            return None
+
     def _add_documents_to_deep_collection(
         self,
         chunks: List[Any],
         embeddings: List[List[float]],
         file_hash: str,
         metadata: Dict[str, Any],
+        parent_id: Optional[str] = None,
     ) -> bool:
         """
         Add documents to the deep CLARA ChromaDB collection using memory tokens.
@@ -1740,6 +1893,12 @@ class ChromaDBManager:
 
                 # Prepare metadata for this memory token
                 token_metadata = metadata.copy()
+
+                # Generate parent_id if not provided
+                if parent_id is None:
+                    page_number = metadata.get("page_number")
+                    parent_id = self._generate_parent_id(metadata, page_number)
+
                 token_metadata.update(
                     {
                         "collection_type": "deep",
@@ -1749,6 +1908,8 @@ class ChromaDBManager:
                         "compressed_context_length": len(full_context),
                         "processed_at": format_timestamp(),
                         "compression_model": clara_compressor.compression_model_name,
+                        "type": "child",
+                        "parent_id": parent_id,
                     }
                 )
 
@@ -2667,10 +2828,15 @@ class IngestionOrchestrator:
                         )
                         continue
 
-                    # Store chunks in ChromaDB
+                    # Generate parent ID for this page
+                    parent_id = self.chromadb_manager._generate_parent_id(
+                        page_metadata, page_number
+                    )
+
+                    # Store chunks in ChromaDB with parent-child relationship
                     try:
                         success = self.chromadb_manager.add_documents(
-                            chunks, embeddings, file_hash, page_metadata
+                            chunks, embeddings, file_hash, page_metadata, parent_id
                         )
                         if not success:
                             self.logger.warning(
