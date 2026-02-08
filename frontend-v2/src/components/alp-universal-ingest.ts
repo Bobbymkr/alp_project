@@ -135,7 +135,8 @@ export class AlpUniversalIngest extends AlpComponent {
           left: 0;
           right: 0;
           bottom: 0;
-          z-index: var(--z-index-modal, 1400);
+          z-index: var(--z-index-modal, 9999);
+          pointer-events: ${isOpen ? 'auto' : 'none'};
         }
 
         .ingest__backdrop {
@@ -147,6 +148,7 @@ export class AlpUniversalIngest extends AlpComponent {
           background: rgba(0, 0, 0, 0.5);
           backdrop-filter: blur(4px);
           animation: fadeIn var(--motion-duration-fast, 100ms) ease;
+          pointer-events: auto;
         }
 
         @keyframes fadeIn {
@@ -180,6 +182,8 @@ export class AlpUniversalIngest extends AlpComponent {
           flex-direction: column;
           overflow: hidden;
           animation: slideUp var(--motion-duration-normal, 150ms) ease;
+          pointer-events: auto;
+          z-index: 10000;
         }
 
         .ingest__header {
@@ -242,15 +246,18 @@ export class AlpUniversalIngest extends AlpComponent {
           cursor: pointer;
           transition: color var(--motion-duration-fast, 100ms) ease,
                       border-color var(--motion-duration-fast, 100ms) ease;
+          pointer-events: auto;
         }
 
         .ingest__tab:hover {
           color: var(--color-text-primary, #0f172a);
+          pointer-events: auto;
         }
 
         .ingest__tab--active {
           color: var(--color-primary, #2563eb);
           border-bottom-color: var(--color-primary, #2563eb);
+          pointer-events: auto;
         }
 
         .ingest__content {
@@ -557,36 +564,106 @@ export class AlpUniversalIngest extends AlpComponent {
   }
 
   protected attachEventListeners(): void {
+    console.log('[UniversalIngest] attachEventListeners called');
+    
+    // Store references
+    this.backdrop = this.shadow.getElementById('backdrop');
+    this.closeButton = this.shadow.getElementById('close-button') as HTMLButtonElement;
+    this.tabYoutube = this.shadow.getElementById('tab-youtube');
+    this.tabUpload = this.shadow.getElementById('tab-upload');
+    this.youtubePanel = this.shadow.getElementById('panel-youtube');
+    this.uploadPanel = this.shadow.getElementById('panel-upload');
+    this.dropZone = this.shadow.getElementById('drop-zone');
+    this.fileInput = this.shadow.getElementById('file-input') as HTMLInputElement;
+    this.youtubeInput = this.shadow.getElementById('youtube-input');
+    this.progressBar = this.shadow.getElementById('progress-bar');
+    this.progressText = this.shadow.getElementById('progress-text');
+    this.fileList = this.shadow.getElementById('file-list');
+    
+    // DEBUG: Track all clicks in shadow DOM at root level
+    this.shadow.addEventListener('click', (e: Event) => {
+      const target = e.target as HTMLElement;
+      console.log('[UniversalIngest] Shadow DOM click on:', target.outerHTML.slice(0, 100));
+      
+      // Check what was clicked and dispatch to appropriate handler
+      if (target.id === 'close-button' || target.closest('#close-button')) {
+        console.log('[UniversalIngest] Close button CLICKED (via shadow root)');
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        return;
+      }
+      
+      if (target.id === 'tab-upload' || target.closest('#tab-upload')) {
+        console.log('[UniversalIngest] Upload tab CLICKED (via shadow root)');
+        e.preventDefault();
+        e.stopPropagation();
+        this.switchTab('upload');
+        return;
+      }
+      
+      if (target.id === 'tab-youtube' || target.closest('#tab-youtube')) {
+        console.log('[UniversalIngest] YouTube tab CLICKED (via shadow root)');
+        e.preventDefault();
+        e.stopPropagation();
+        this.switchTab('youtube');
+        return;
+      }
+      
+      if (target.id === 'backdrop' || target.closest('#backdrop')) {
+        console.log('[UniversalIngest] Backdrop CLICKED (via shadow root)');
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        return;
+      }
+    });
+    
+    console.log('[UniversalIngest] Shadow root click listener attached');
+    
     // Close button
-    this.closeButton?.addEventListener('click', () => this.close());
+    if (this.closeButton) {
+      console.log('[UniversalIngest] Close button element found');
+    }
     
     // Backdrop click to close
-    this.backdrop?.addEventListener('click', () => this.close());
+    if (this.backdrop) {
+      console.log('[UniversalIngest] Backdrop element found');
+    }
 
     // Tab switching
-    this.tabYoutube?.addEventListener('click', () => this.switchTab('youtube'));
-    this.tabUpload?.addEventListener('click', () => this.switchTab('upload'));
+    if (this.tabYoutube) {
+      console.log('[UniversalIngest] YouTube tab element found');
+    }
+    
+    if (this.tabUpload) {
+      console.log('[UniversalIngest] Upload tab element found');
+    }
 
     // YouTube input processing
-    this.youtubeInput?.addEventListener('process', (e: Event) => {
-      const customEvent = e as CustomEvent<{ videoId: string; url: string }>;
-      this.processYouTube(customEvent.detail.videoId, customEvent.detail.url);
-    });
+    if (this.youtubeInput) {
+      this.youtubeInput.addEventListener('process', (e: Event) => {
+        console.log('[UniversalIngest] Process event received', e);
+        const customEvent = e as CustomEvent<{ videoId: string; url: string }>;
+        this.processYouTube(customEvent.detail.videoId, customEvent.detail.url);
+      });
+      console.log('[UniversalIngest] YouTube process listener attached');
+    } else {
+      console.log('[UniversalIngest] WARNING: YouTube input element NOT FOUND');
+    }
 
     // File drop zone
     this.setupDragAndDrop();
 
     // File input change
-    this.fileInput?.addEventListener('change', (e) => {
-      const files = (e.target as HTMLInputElement).files;
-      if (files) {
-        this.handleFiles(Array.from(files));
-      }
-    });
+    if (this.fileInput) {
+      console.log('[UniversalIngest] File input element found');
+    }
 
     // Keyboard shortcut: Escape to close
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.isOpen) {
+        console.log('[UniversalIngest] Escape key pressed');
         this.close();
       }
     });
@@ -653,7 +730,28 @@ export class AlpUniversalIngest extends AlpComponent {
    */
   private switchTab(tab: IngestTab): void {
     this.currentTab = tab;
-    this.render();
+    
+    // Update tab button styles without full re-render
+    if (this.tabYoutube && this.tabUpload) {
+      if (tab === 'youtube') {
+        this.tabYoutube.classList.add('ingest__tab--active');
+        this.tabUpload.classList.remove('ingest__tab--active');
+      } else {
+        this.tabYoutube.classList.remove('ingest__tab--active');
+        this.tabUpload.classList.add('ingest__tab--active');
+      }
+    }
+    
+    // Update panel visibility without full re-render
+    if (this.youtubePanel && this.uploadPanel) {
+      if (tab === 'youtube') {
+        this.youtubePanel.classList.add('ingest__panel--active');
+        this.uploadPanel.classList.remove('ingest__panel--active');
+      } else {
+        this.youtubePanel.classList.remove('ingest__panel--active');
+        this.uploadPanel.classList.add('ingest__panel--active');
+      }
+    }
   }
 
   /**
@@ -679,18 +777,34 @@ export class AlpUniversalIngest extends AlpComponent {
    * Open the modal
    */
   open(): void {
+    console.log('[UniversalIngest] Opening modal');
     this.isOpen = true;
     this.currentTab = 'youtube';
     this.files = [];
     this.progress = 0;
     this.isProcessing = false;
+    
+    // Force focus to modal for keyboard events
+    setTimeout(() => {
+      const input = this.shadow.querySelector('#youtube-url-input') as HTMLInputElement;
+      if (input && this.currentTab === 'youtube') {
+        input?.focus();
+      }
+    }, 100);
+    
+    console.log('[UniversalIngest] Modal opened, isOpen:', this.isOpen);
   }
 
   /**
    * Process YouTube video
    */
-  private async processYouTube(_videoId: string, url: string): Promise<void> {
-    if (this.isProcessing) return;
+  private async processYouTube(videoId: string, url: string): Promise<void> {
+    console.log('[UniversalIngest] Processing YouTube video:', { videoId, url });
+    
+    if (this.isProcessing) {
+      console.log('[UniversalIngest] Already processing, skipping');
+      return;
+    }
 
     this.isProcessing = true;
     this.progress = 0;
@@ -704,12 +818,15 @@ export class AlpUniversalIngest extends AlpComponent {
     }, 500);
 
     try {
+      console.log('[UniversalIngest] Calling API ingestMedia...');
       const apiClient = getAPIClient();
       const result = await apiClient.ingestMedia({
         source: url,
         useVision: false,
         topic: 'YouTube Video'
       });
+      
+      console.log('[UniversalIngest] API response:', result);
 
       clearInterval(progressInterval);
       this.progress = 100;
@@ -782,8 +899,19 @@ export class AlpUniversalIngest extends AlpComponent {
    * Render file list
    */
   private renderFileList(): void {
-    if (!this.fileList || this.files.length === 0) return;
-
+    console.log('[UniversalIngest] renderFileList called', {
+      fileList: !!this.fileList,
+      files: this.files,
+      hasFiles: this.files && this.files.length > 0
+    });
+    
+    if (!this.fileList || !this.files || this.files.length === 0) {
+      console.log('[UniversalIngest] Skipping file list render - no files or container');
+      return;
+    }
+    
+    console.log('[UniversalIngest] Rendering file list with', this.files.length, 'files');
+    
     this.fileList.innerHTML = this.files.map(fileInfo => `
       <div class="ingest__file-item">
         <div class="ingest__file-icon">${this.getFileIcon(fileInfo.file.name)}</div>

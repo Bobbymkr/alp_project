@@ -272,7 +272,7 @@ export class AlpInput extends AlpComponent {
 
         .input__hint kbd {
           display: inline-block;
-          padding: var(--spacing-0\.5, 2px) var(--spacing-1, 4px);
+          padding: var(--spacing-0.5, 2px) var(--spacing-1, 4px);
           background: var(--color-elevated, #f1f5f9);
           border: 1px solid var(--color-border, #e2e8f0);
           border-radius: var(--radius-sm, 2px);
@@ -375,9 +375,11 @@ export class AlpInput extends AlpComponent {
    * Open universal ingest modal
    */
   private openUniversalIngest(): void {
+    console.log('[AlpInput] Universal ingest button clicked');
     const eventData: InputUniversalIngestEvent = {
       timestamp: new Date().toISOString()
     };
+    console.log('[AlpInput] Emitting universal-ingest event:', eventData);
     this.emit('universal-ingest', eventData);
   }
 

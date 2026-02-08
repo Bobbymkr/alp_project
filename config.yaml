@@ -199,7 +199,7 @@ api:
   # WARNING: API key must be set via environment variable in production!
   # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
   # Environment variable: export ALP_API_KEY=your-secure-key
-  api_key: ${ALP_API_KEY:REQUIRED}
+  api_key: sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000

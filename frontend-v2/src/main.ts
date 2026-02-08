@@ -4,7 +4,7 @@
  */
 
 // Core imports
-import { createAPIClient } from './core/api/client';
+import { createAPIClient, getAPIClient } from './core/api/client';
 import { store } from './core/state/store';
 import { eventBus } from './core/events/bus';
 import { getCurrentTheme, morningTheme } from './design-system/tokens/colors';
@@ -31,7 +31,7 @@ const APP_CONFIG = {
   name: 'ALP - Autonomous Learning Partner',
   version: '2.0.0',
   apiUrl: 'http://localhost:8000',
-  apiKey: 'sk-alp-prod-secure-default',
+  apiKey: 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
 };
 
 // Chat state
@@ -116,6 +116,12 @@ function createChatLayout(): void {
   // Wire up events
   setupChatEvents();
   setupUniversalIngestEvents();
+  
+  console.log('[Main] Components created:', {
+    chat: !!chatComponent,
+    input: !!inputComponent,
+    universalIngest: !!universalIngestComponent
+  });
 
   // Assemble layout
   chatWrapper.appendChild(chatComponent);
@@ -147,12 +153,10 @@ function setupChatEvents(): void {
     };
     chatComponent!.addMessage(userMessage);
 
-    // Show loading state
     inputComponent!.isLoading = true;
     chatComponent!.isLoading = true;
 
-    // Simulate assistant response (replace with actual API call)
-    simulateAssistantResponse();
+    handleUserMessage(text);
   });
 
   // Handle chat events
@@ -170,11 +174,28 @@ function setupChatEvents(): void {
  * Setup universal ingest component event listeners
  */
 function setupUniversalIngestEvents(): void {
-  if (!inputComponent || !universalIngestComponent) return;
+  if (!inputComponent || !universalIngestComponent) {
+    console.error('[Main] setupUniversalIngestEvents: Missing components', {
+      inputComponent: !!inputComponent,
+      universalIngestComponent: !!universalIngestComponent
+    });
+    return;
+  }
 
+  console.log('[Main] Setting up universal ingest events');
+  
   // Handle universal ingest button click
-  inputComponent.addEventListener('universal-ingest', () => {
-    universalIngestComponent?.open();
+  inputComponent.addEventListener('universal-ingest', (e: Event) => {
+    console.log('[Main] Received universal-ingest event, type:', e.type);
+    console.log('[Main] universalIngestComponent:', universalIngestComponent);
+    console.log('[Main] typeof open:', typeof universalIngestComponent?.open);
+    
+    if (universalIngestComponent && typeof universalIngestComponent.open === 'function') {
+      console.log('[Main] Calling universalIngestComponent.open()');
+      universalIngestComponent.open();
+    } else {
+      console.error('[Main] Cannot open modal - component or method not available');
+    }
   });
 
   // Handle ingest complete
@@ -283,25 +304,38 @@ async function refreshDocumentList(): Promise<void> {
 /**
  * Simulate an assistant response (placeholder for API integration)
  */
-function simulateAssistantResponse(): void {
-  setTimeout(() => {
-    if (!chatComponent || !inputComponent) return;
-
-    const response: ChatMessage = {
+async function handleUserMessage(text: string) {
+  try {
+    const apiClient = getAPIClient();
+    const response = await apiClient.sendMessage(text);
+    
+    const assistantMessage: ChatMessage = {
       id: generateMessageId(),
-      content: 'I received your message! This is a placeholder response. In the full implementation, this would come from the ALP backend API.',
+      content: response.answer,
       type: 'assistant',
       timestamp: new Date().toISOString(),
-      sources: [
-        { id: '1', title: 'Documentation', relevance: 0.95 },
-        { id: '2', title: 'Knowledge Base', relevance: 0.87 }
-      ]
+      sources: response.sources.map(src => ({
+        id: `${src.file}-${src.page}`,
+        title: src.file,
+        relevance: src.relevance
+      }))
     };
 
-    chatComponent.addMessage(response);
-    inputComponent.isLoading = false;
-    chatComponent.isLoading = false;
-  }, 1500);
+    chatComponent?.addMessage(assistantMessage);
+  } catch (error) {
+    console.error('Failed to get assistant response:', error);
+    
+    const errorMessage: ChatMessage = {
+      id: generateMessageId(),
+      content: `Sorry, I encountered an error: ${(error as Error).message}. Please try again.`,
+      type: 'assistant',
+      timestamp: new Date().toISOString()
+    };
+    chatComponent?.addMessage(errorMessage);
+  } finally {
+    inputComponent!.isLoading = false;
+    chatComponent!.isLoading = false;
+  }
 }
 
 /**
