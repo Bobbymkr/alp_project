@@ -196,10 +196,10 @@ audit:
     max_context_length: 4000
     warning_threshold: 1
 api:
-  # WARNING: REPLACE THIS KEY IN PRODUCTION!
+  # WARNING: API key must be set via environment variable in production!
   # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
-  # Or use environment variable: export ALP_API_KEY=your-secure-key
-  api_key: ${ALP_API_KEY:sk-alp-prod-secure-default}
+  # Environment variable: export ALP_API_KEY=your-secure-key
+  api_key: ${ALP_API_KEY:REQUIRED}
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000
@@ -219,3 +219,34 @@ clara:
   compression_quality: 0.85
   auto_switch_threshold: 8192
   use_hybrid_mode: true
+
+# PageIndex Configuration - Hierarchical Retrieval System
+# Reduces noise by searching parents (pages/segments) first, then children (chunks)
+pageindex:
+  enabled: true
+  top_k_parents: 5         # How many pages/files to search in Step 1
+  top_k_children: 10       # How many chunks to extract from those pages in Step 2
+  fallback_to_flat: true   # Fall back to standard search if no parent data found
+  summarization_strategy: "smart_truncate"  # Options: smart_truncate, full_text
+  summary_max_length: 1000  # Maximum chars for parent summary
+
+# Code Loader Configuration - "Universal Input" for Code Repositories
+code_loader:
+  enabled: true
+  include_code_body: false  # If true, reads all code lines. If false, only docstrings/comments.
+  ignored_directories:
+    - ".git"
+    - "__pycache__"
+    - "venv"
+    - ".venv"
+    - "node_modules"
+    - ".idea"
+    - ".vscode"
+    - "dist"
+    - "build"
+  supported_extensions:
+    - ".py"
+    - ".js"
+    - ".ts"
+    - ".java"
+    - ".md"
