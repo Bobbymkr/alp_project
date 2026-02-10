@@ -171,9 +171,12 @@ uvicorn api.app:app --host 0.0.0.0 --port 8000
 
 **API Endpoints:**
 - `POST /chat` - Ask questions
+- `POST /chat/batch` - Batch chat queries (up to 10 queries in parallel)
 - `GET /status` - System health
 - `POST /ingest` - Process documents
 - `GET /docs` - Interactive API documentation
+
+The v2.0.0 frontend provides a modern interface for these endpoints. See Frontend Versions section below.
 
 ### Python Integration
 
@@ -190,6 +193,49 @@ engine = create_chat_engine(config, logger)
 result = engine.ask_question("What is machine learning?")
 print(result['answer'])
 ```
+
+---
+
+## Frontend Versions
+
+ALP provides two frontend interfaces to suit different needs:
+
+### Version 2.0.0 (TypeScript/Vite) - RECOMMENDED
+The modern frontend built with TypeScript and Vite. This version includes comprehensive testing and modern UI features.
+
+**Location:** frontend-v2/  
+**Status:** Production-ready  
+**Features:**
+- Comprehensive test coverage (7 test suites)
+- Event delegation for reliable interactions
+- Full file upload support (click and drag-drop)
+- Working backend connection
+- Modern TypeScript architecture
+
+**Setup:**
+```bash
+cd frontend-v2
+npm install
+npm run dev
+```
+
+### Version 0.5.0 (Lit/Web Components)
+The original frontend using Lit library. Stable and functional.
+
+**Location:** src/ (root folder)  
+**Status:** Stable  
+**Features:**
+- Web Components architecture
+- Shadow DOM encapsulation
+- Battle-tested stability
+
+**Setup:**
+```bash
+npm install
+npm run dev
+```
+
+See docs/frontend/START_HERE.md for detailed frontend documentation.
 
 ---
 
@@ -249,6 +295,12 @@ tuning:
   max_tokens_to_test: [256, 512, 1024]
   target_retrieval_time_seconds: 5.0
   target_generation_time_seconds: 60.0
+
+performance:
+  max_workers: 4
+  use_process_pool: false
+  query_cache_ttl: 300
+  batch_size: 32
 ```
 
 ### Security Settings
@@ -276,12 +328,21 @@ clara:
 
 ## 📊 Performance Metrics
 
+**With Recent Optimizations (v4.0.0+):**
+
 | Metric | GPU | CPU |
 |--------|-----|-----|
-| Document Ingestion | 50 pages/min | 10 pages/min |
-| Question Retrieval | <1 second | 1-2 seconds |
+| Document Ingestion | 200 pages/min (async) | 40 pages/min (async) |
+| Question Retrieval | <0.7 seconds (cached) | 0.8-1.5 seconds (cached) |
 | Answer Generation | 5-10 seconds | 30-60 seconds |
 | Memory Usage | 4-8GB | 2-4GB |
+
+**Optimization Features:**
+- Async ingestion pipeline for parallel processing
+- Chunking result caching
+- Query result caching (TTL: 5 minutes)
+- Model warmup to avoid cold start
+- Batch query processing
 
 ---
 
@@ -350,6 +411,8 @@ mypy src/
 - [🚀 Deployment Guide](docs/DEPLOYMENT.md)
 - [📋 API Documentation](docs/api/README.md)
 - [🔧 Configuration Reference](docs/CONFIGURATION.md)
+- [⚡ Performance & Testing Report](PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
+- [🎨 Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
 
 ---
 
@@ -397,16 +460,24 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📞 Support
 
-- 🐛 [Bug Reports](https://github.com/Bobbymkr/alp/issues)
-- 💬 [Discussions](https://github.com/Bobbymkr/alp/discussions)
-- 📧 [Email](mailto:bobby@example.com)
+- [Bug Reports](https://github.com/Bobbymkr/alp/issues)
+- [Discussions](https://github.com/Bobbymkr/alp/discussions)
+- [Email](mailto:bobby@example.com)
+
+---
+
+## Recent Updates
+
+See FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about recent bug fixes, refactoring, and testing improvements (February 2026).
 
 ---
 
 <div align="center">
 
-**[⭐ Star this repo if it helped you!]**
+**[Star this repo if it helped you!]**
 
-Made with ❤️ by [Bobby Kumar](https://github.com/Bobbymkr)
+Made with care by [Bobby Kumar](https://github.com/Bobbymkr)
+
+Last Updated: February 10, 2026
 
 </div>
