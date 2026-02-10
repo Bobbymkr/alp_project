@@ -98,6 +98,13 @@ frontend/.vite/
 frontend/.env
 frontend/.env.local
 
+# Frontend v2
+frontend-v2/node_modules/
+frontend-v2/dist/
+frontend-v2/.vite/
+frontend-v2/.env
+frontend-v2/.env.local
+
 # GitHub Actions workflow artifacts
 .github/workflows/*.log
 .github/workflows/*.txt
