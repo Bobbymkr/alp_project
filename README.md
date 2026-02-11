@@ -59,22 +59,22 @@
 
 #### Option 1: Clone and Install
 ```bash
-git clone https://github.com/Bobbymkr/alp.git
-cd alp
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
 pip install -e .
 ```
 
 #### Option 2: Docker (Recommended)
 ```bash
-git clone https://github.com/Bobbymkr/alp.git
-cd alp
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
 docker-compose up -d
 ```
 
 #### Option 3: Development Setup
 ```bash
-git clone https://github.com/Bobbymkr/alp.git
-cd alp
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
 pip install -e ".[dev]"
 ```
 
@@ -460,8 +460,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📞 Support
 
-- [Bug Reports](https://github.com/Bobbymkr/alp/issues)
-- [Discussions](https://github.com/Bobbymkr/alp/discussions)
+- [Bug Reports](https://github.com/Bobbymkr/Learning_Partner/issues)
+- [Discussions](https://github.com/Bobbymkr/Learning_Partner/discussions)
 - [Email](mailto:bobby@example.com)
 
 ---
