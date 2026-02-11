@@ -44,6 +44,18 @@ except ImportError:
     FALLBACK_AVAILABLE = False
     logging.warning("CLARA fallback manager not available in chat module")
 
+# Import Hierarchical Retriever for PageIndex
+try:
+    from src.retriever.hierarchical_retriever import (
+        HierarchicalPageRetriever,
+        create_hierarchical_retriever,
+    )
+
+    HIERARCHICAL_AVAILABLE = True
+except ImportError:
+    HIERARCHICAL_AVAILABLE = False
+    logging.warning("Hierarchical retriever not available in chat module")
+
 
 class ChatEngine:
     """
@@ -128,6 +140,18 @@ class ChatEngine:
             self.logger.info("CLARA fallback manager initialized in chat engine")
         else:
             self.fallback_manager = None
+
+        # PageIndex (Hierarchical Retrieval) settings
+        pageindex_config = config.get("pageindex", {})
+        self.pageindex_enabled = pageindex_config.get("enabled", False)
+        self.hierarchical_retriever = None
+
+        if self.pageindex_enabled and HIERARCHICAL_AVAILABLE:
+            self.logger.info("PageIndex (hierarchical retrieval) enabled")
+        elif self.pageindex_enabled:
+            self.logger.warning(
+                "PageIndex enabled but hierarchical retriever not available"
+            )
 
         self.logger.info("ChatEngine initialized")
 
@@ -238,6 +262,21 @@ class ChatEngine:
             # Initialize deep collection if CLARA is enabled
             if self.clara_enabled:
                 self._initialize_deep_collection()
+
+            # Initialize hierarchical retriever if PageIndex is enabled
+            if self.pageindex_enabled and HIERARCHICAL_AVAILABLE and self.collection:
+                try:
+                    self.hierarchical_retriever = create_hierarchical_retriever(
+                        vectorstore=self.collection,
+                        config=self.config,
+                        logger=self.logger,
+                    )
+                    self.logger.info("Hierarchical retriever initialized for PageIndex")
+                except Exception as e:
+                    self.logger.warning(
+                        f"Failed to initialize hierarchical retriever: {e}"
+                    )
+                    self.hierarchical_retriever = None
 
             self.logger.info(f"ChromaDB connected: {doc_count} documents in collection")
             print(f"[PASS] ChromaDB connected: {doc_count} documents available")
@@ -408,6 +447,70 @@ class ChatEngine:
             self.logger.error(error_msg)
             return []
 
+    def retrieve_hierarchical(self, question: str) -> List[Dict[str, Any]]:
+        """
+        Retrieve context using hierarchical PageIndex retrieval.
+
+        Uses two-step retrieval for better precision:
+        1. Find most relevant parent documents (pages/segments)
+        2. Search for specific chunks within those parents
+
+        This reduces noise by focusing on high-signal document areas.
+
+        Args:
+            question: The user's question
+
+        Returns:
+            List of relevant chunks with metadata
+        """
+        if self.hierarchical_retriever is None:
+            self.logger.warning(
+                "Hierarchical retriever not initialized, using standard retrieval"
+            )
+            return self.retrieve_context(question)
+
+        try:
+            # Use hierarchical retriever
+            documents = self.hierarchical_retriever.invoke(question)
+
+            # Convert Document objects to dict format expected by rest of pipeline
+            chunks = []
+            for doc in documents:
+                # Extract metadata
+                metadata = doc.metadata if hasattr(doc, "metadata") else {}
+
+                # Get similarity score if available (default to 0.5 if not)
+                similarity = metadata.get("similarity", 0.5)
+
+                chunks.append(
+                    {
+                        "content": doc.page_content
+                        if hasattr(doc, "page_content")
+                        else str(doc),
+                        "metadata": metadata,
+                        "similarity": similarity,
+                    }
+                )
+
+            self.logger.info(
+                f"Hierarchical retrieval: {len(chunks)} chunks from {len(documents)} parent docs"
+            )
+
+            # If no chunks found, fall back to standard retrieval
+            if not chunks and self.hierarchical_retriever.fallback_enabled:
+                self.logger.info(
+                    "No hierarchical results, falling back to standard retrieval"
+                )
+                return self.retrieve_context(question)
+
+            return chunks
+
+        except Exception as e:
+            error_msg = f"Error in hierarchical retrieval: {e}"
+            self.logger.error(error_msg)
+            # Fail-soft: fall back to standard retrieval
+            return self.retrieve_context(question)
+
     def retrieve_deep(
         self, question: str, use_deep: bool = False
     ) -> List[Dict[str, Any]]:
@@ -437,33 +540,39 @@ class ChatEngine:
             # Auto-detect if deep mode should be used
             if not use_deep and self.clara_enabled:
                 use_deep = self._should_use_deep_mode(question)
-            
+
             # Check fallback manager recommendations
             if self.fallback_manager:
                 context_size = len(question) * 4  # Rough token estimation
                 query_complexity = "complex" if use_deep else "simple"
-                use_deep = self.fallback_manager.should_use_clara(context_size, query_complexity)
-            
+                use_deep = self.fallback_manager.should_use_clara(
+                    context_size, query_complexity
+                )
+
             if use_deep and self.clara_enabled:
                 result = self._retrieve_from_deep_collection(question)
             else:
                 # Use standard retrieval
                 result = self.retrieve_context(question)
-            
+
             # Monitor performance
             if self.fallback_manager:
                 retrieval_time = time.time() - start_time
-                self.fallback_manager.monitor_performance("retrieval", retrieval_time, len(result) > 0)
-            
+                self.fallback_manager.monitor_performance(
+                    "retrieval", retrieval_time, len(result) > 0
+                )
+
             return result
-                
+
         except Exception as e:
             retrieval_time = time.time() - start_time
-            
+
             # Monitor performance failure
             if self.fallback_manager:
-                self.fallback_manager.monitor_performance("retrieval", retrieval_time, False)
-            
+                self.fallback_manager.monitor_performance(
+                    "retrieval", retrieval_time, False
+                )
+
             self.logger.error(f"Error in retrieve_deep: {e}")
             # Fallback to standard retrieval
             return self.retrieve_context(question)
@@ -810,10 +919,14 @@ ANSWER:"""
             [{'file': 'biology.pdf', 'page': 42, 'similarity': 0.95}]
         """
         try:
-            # Step 1: Retrieve context using smart retriever
-            retrieved_chunks = self.retrieve_deep(
-                question, use_deep=False
-            )  # Auto-detect
+            # Step 1: Retrieve context (use hierarchical if enabled, otherwise standard)
+            if self.pageindex_enabled and self.hierarchical_retriever:
+                retrieved_chunks = self.retrieve_hierarchical(question)
+                self.logger.debug("Using hierarchical retrieval (PageIndex)")
+            else:
+                retrieved_chunks = self.retrieve_deep(
+                    question, use_deep=False
+                )  # Auto-detect
 
             if not retrieved_chunks:
                 return {
