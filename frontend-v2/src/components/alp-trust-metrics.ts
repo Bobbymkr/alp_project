@@ -192,7 +192,7 @@ export class AlpTrustMetrics extends AlpComponent {
         .trust-badge {
           display: inline-flex;
           align-items: center;
-          padding: var(--spacing-0\.5, 2px) var(--spacing-2, 8px);
+          padding: var(--spacing-0.5, 2px) var(--spacing-2, 8px);
           background: ${overallColor}20;
           border: 1px solid ${overallColor}40;
           border-radius: var(--radius-full, 9999px);
