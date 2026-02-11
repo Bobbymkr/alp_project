@@ -276,7 +276,7 @@ export class AlpSourceVerification extends AlpComponent {
           display: flex;
           align-items: center;
           gap: var(--spacing-2, 8px);
-          margin-top: var(--spacing-0\.5, 2px);
+          margin-top: var(--spacing-0.5, 2px);
         }
 
         .source-type {
