@@ -74,6 +74,7 @@ class TextChunker:
     - Preserve meaning (don't split mid-sentence)
     - Attach metadata (source file, page number) to each chunk
     - Validate chunk quality
+    - Cache chunking results to avoid redundant processing
 
     Example:
         >>> chunker = TextChunker(config, logger)
@@ -91,6 +92,7 @@ class TextChunker:
         """
         self.config = config
         self.logger = logger
+        self._chunk_cache = {}  # Cache for chunking results
 
         # Load from existing config structure
         text_config = config.get("text_processing", {})
@@ -135,6 +137,28 @@ class TextChunker:
             return []
 
         try:
+            # Generate cache key from text content and chunking parameters
+            cache_key = (
+                text,
+                self.chunk_size,
+                self.chunk_overlap,
+                tuple(self.separators),
+            )
+
+            # Check if results are in cache
+            if cache_key in self._chunk_cache:
+                self.logger.debug("Cache hit for text chunking")
+                cached_chunks = self._chunk_cache[cache_key]
+                # Copy chunks to avoid metadata contamination
+                result_chunks = []
+                for chunk in cached_chunks:
+                    new_chunk = Document(
+                        page_content=chunk.page_content, metadata=metadata.copy()
+                    )
+                    new_chunk.metadata.update(chunk.metadata)
+                    result_chunks.append(new_chunk)
+                return result_chunks
+
             # Create initial document
             initial_doc = Document(page_content=text, metadata=metadata.copy())
 
@@ -152,6 +176,20 @@ class TextChunker:
                 for key, value in metadata.items():
                     if key not in chunk.metadata:
                         chunk.metadata[key] = value
+
+            # Cache the results (without metadata to allow reuse)
+            cache_chunks = []
+            for chunk in chunks:
+                cache_chunk = Document(
+                    page_content=chunk.page_content,
+                    metadata={
+                        "chunk_index": chunk.metadata["chunk_index"],
+                        "total_chunks": chunk.metadata["total_chunks"],
+                        "chunk_size": chunk.metadata["chunk_size"],
+                    },
+                )
+                cache_chunks.append(cache_chunk)
+            self._chunk_cache[cache_key] = cache_chunks
 
             self.logger.info(
                 f"Text chunked into {len(chunks)} chunks (chunk_size: {self.chunk_size} chars)"
