@@ -101,7 +101,7 @@ class EmbeddingGenerator:
         perf_config = config.get("performance", {})
         self.batch_size = perf_config.get("batch_size", 32)
 
-    def initialize_model(self) -> None:
+    def initialize_model(self, warmup: bool = True) -> None:
         """
         Lazy load the embedding model.
 
@@ -109,6 +109,9 @@ class EmbeddingGenerator:
         Only loads when first needed.
 
         Implements fail-soft: logs errors but doesn't crash.
+
+        Args:
+            warmup: If True, warm up model with test encoding
         """
         if self.model is not None:
             # Model already loaded
@@ -143,6 +146,14 @@ class EmbeddingGenerator:
             )
             self.model = SentenceTransformer(self.model_name, device=target_device)
 
+            # Warm up model to avoid cold start
+            if warmup:
+                self.logger.debug("Warming up embedding model")
+                try:
+                    self.model.encode(["test"], show_progress_bar=False)
+                except Exception as warmup_error:
+                    self.logger.warning(f"Model warmup failed: {warmup_error}")
+
             # Update device if it was changed
             if target_device != self.device:
                 self.device = target_device
@@ -161,6 +172,11 @@ class EmbeddingGenerator:
                 try:
                     self.device = "cpu"
                     self.model = SentenceTransformer(self.model_name, device="cpu")
+                    if warmup:
+                        try:
+                            self.model.encode(["test"], show_progress_bar=False)
+                        except Exception as warmup_error:
+                            self.logger.warning(f"Model warmup failed: {warmup_error}")
                     self.logger.info("Model loaded successfully on CPU (fallback)")
                 except Exception as cpu_error:
                     error_msg = f"Failed to load model on both GPU and CPU: {cpu_error}"
