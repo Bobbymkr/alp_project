@@ -205,7 +205,7 @@ export class AlpMessage extends AlpComponent {
         .message__source-badge {
           display: inline-flex;
           align-items: center;
-          padding: var(--spacing-0\.5, 2px) var(--spacing-2, 8px);
+          padding: var(--spacing-0.5, 2px) var(--spacing-2, 8px);
           background: var(--color-hover, rgba(37, 99, 235, 0.08));
           border: 1px solid var(--color-border, #e2e8f0);
           border-radius: var(--radius-full, 9999px);
