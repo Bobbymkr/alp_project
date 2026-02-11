@@ -261,14 +261,17 @@ class AudioVideoLoader:
 
     def _transcribe(self, audio_file: str, source: str) -> Dict[str, Any]:
         """
-        Transcribe audio file using Whisper.
+        Transcribe audio file using Whisper with 5-minute segmentation.
+
+        Segments transcript into 5-minute blocks for PageIndex hierarchical retrieval.
+        Each 5-minute block becomes a "parent" document in the hierarchical index.
 
         Args:
             audio_file: Path to audio file
             source: Original source identifier (for metadata)
 
         Returns:
-            Dictionary with transcription results
+            Dictionary with transcription results and segmented blocks
         """
         if not self._load_whisper_model():
             raise RuntimeError("Failed to load Whisper model")
@@ -286,8 +289,6 @@ class AudioVideoLoader:
 
             # Extract segments with timestamps
             segments = []
-            full_text_parts = []
-
             for segment in result.get("segments", []):
                 seg_info = {
                     "start": segment.get("start", 0),
@@ -295,7 +296,9 @@ class AudioVideoLoader:
                     "text": segment.get("text", "").strip(),
                 }
                 segments.append(seg_info)
-                full_text_parts.append(seg_info["text"])
+
+            # Segment into 5-minute blocks for PageIndex
+            segment_blocks = self._create_segment_blocks(segments, source)
 
             # Create formatted full text with timestamps
             formatted_parts = ["# Audio Transcription\n\n"]
@@ -307,6 +310,9 @@ class AudioVideoLoader:
             )
             formatted_parts.append(
                 f"**Duration:** {result.get('duration', 0):.1f} seconds\n"
+            )
+            formatted_parts.append(
+                f"**Segments:** {len(segment_blocks)} 5-minute blocks\n"
             )
             formatted_parts.append("---\n\n")
 
@@ -320,12 +326,13 @@ class AudioVideoLoader:
 
             logger.info(
                 f"Transcription complete: {len(segments)} segments, "
-                f"{len(full_text)} chars"
+                f"{len(segment_blocks)} 5-minute blocks, {len(full_text)} chars"
             )
 
             return {
                 "text": full_text,
                 "segments": segments,
+                "segment_blocks": segment_blocks,
                 "language": result.get("language"),
                 "duration": result.get("duration"),
             }
@@ -333,6 +340,113 @@ class AudioVideoLoader:
         except Exception as e:
             logger.error(f"Transcription failed: {e}")
             raise RuntimeError(f"Failed to transcribe audio: {e}") from e
+
+    def _create_segment_blocks(
+        self, segments: list, source: str, block_duration: int = 300
+    ) -> list:
+        """
+        Group transcript segments into fixed-duration blocks for PageIndex.
+
+        Creates 5-minute (300 second) segments that serve as "parents" in the
+        hierarchical retrieval system. Each block represents a semantic unit
+        (typically one topic or sub-topic in a video).
+
+        Args:
+            segments: List of transcript segments with timestamps
+            source: Source identifier for metadata
+            block_duration: Duration of each block in seconds (default: 300 = 5 minutes)
+
+        Returns:
+            List of segment blocks with:
+            - block_id: Unique identifier (e.g., "video_123_segment_0")
+            - start_time: Block start time in seconds
+            - end_time: Block end time in seconds
+            - text: Combined text of all segments in block
+            - segments: Original segments in this block
+        """
+        import re
+
+        if not segments:
+            return []
+
+        # Extract video ID from source for naming
+        video_id = "unknown"
+        if "youtube" in source.lower():
+            # Extract video ID from YouTube URL
+            patterns = [
+                r"(?:v=|/)([0-9A-Za-z_-]{11}).*",
+                r"youtu\.be/([0-9A-Za-z_-]{11})",
+            ]
+            for pattern in patterns:
+                match = re.search(pattern, source)
+                if match:
+                    video_id = match.group(1)
+                    break
+        else:
+            # Use hash of source for non-YouTube sources
+            video_id = hashlib.md5(source.encode()).hexdigest()[:8]
+
+        blocks = []
+        current_block_segments = []
+        current_block_start = 0
+        block_index = 0
+
+        for segment in segments:
+            segment_start = segment.get("start", 0)
+
+            # Check if we should start a new block
+            if (
+                segment_start >= current_block_start + block_duration
+                and current_block_segments
+            ):
+                # Finalize current block
+                block_text = " ".join([s["text"] for s in current_block_segments])
+                block_end = current_block_segments[-1].get(
+                    "end", current_block_start + block_duration
+                )
+
+                blocks.append(
+                    {
+                        "block_id": f"{video_id}_segment_{block_index}",
+                        "video_id": video_id,
+                        "segment_start_minute": block_index * 5,  # 5-minute intervals
+                        "start_time": current_block_start,
+                        "end_time": block_end,
+                        "text": block_text,
+                        "segments": current_block_segments.copy(),
+                    }
+                )
+
+                # Start new block
+                block_index += 1
+                current_block_start = segment_start
+                current_block_segments = []
+
+            current_block_segments.append(segment)
+
+        # Don't forget the last block
+        if current_block_segments:
+            block_text = " ".join([s["text"] for s in current_block_segments])
+            block_end = current_block_segments[-1].get(
+                "end", current_block_start + block_duration
+            )
+
+            blocks.append(
+                {
+                    "block_id": f"{video_id}_segment_{block_index}",
+                    "video_id": video_id,
+                    "segment_start_minute": block_index * 5,
+                    "start_time": current_block_start,
+                    "end_time": block_end,
+                    "text": block_text,
+                    "segments": current_block_segments.copy(),
+                }
+            )
+
+        logger.info(
+            f"Created {len(blocks)} segment blocks from {len(segments)} segments"
+        )
+        return blocks
 
     def _format_timestamp(self, seconds: float) -> str:
         """
