@@ -3,6 +3,7 @@ Core Utilities Package for ALP
 
 Modular utilities organized by responsibility:
 - config_handler: Configuration loading and saving
+- secure_config: Secure configuration with secret detection
 - logging_utils: Logging setup and utilities
 - file_utils: File operations and validation
 - history: Processing history tracking
@@ -12,6 +13,7 @@ Modular utilities organized by responsibility:
 """
 
 from .config_handler import _substitute_env_vars, load_config, save_config
+from .secure_config import load_secure_config, load_config as secure_load_config
 from .logging_utils import setup_logging, setup_logging_advanced, log_failed_file
 from .file_utils import (
     sanitize_filename,
@@ -35,6 +37,8 @@ __all__ = [
     # Config
     "load_config",
     "save_config",
+    # Secure Config
+    "load_secure_config",
     # Logging
     "setup_logging",
     "setup_logging_advanced",
