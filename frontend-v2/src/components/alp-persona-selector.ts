@@ -10,9 +10,10 @@
  * - Accessible keyboard navigation
  */
 
-import { LitElement, html, css, unsafeCSS } from 'lit';
+import { LitElement, html, css } from 'lit';
 import { customElement, state, property } from 'lit/decorators.js';
-import { PersonaId, getAllPersonas, personas, type PersonaConfig } from '../personas/config.js';
+import { getAllPersonas, personas } from '../personas/config.js';
+import type { PersonaId } from '../personas/config.js';
 import { personaService } from '../core/services/persona.js';
 
 /**
@@ -33,13 +34,28 @@ export class AlpPersonaSelector extends LitElement {
   
   /** Position of the dropdown relative to the button */
   @property({ type: String })
-  position: 'bottom' | 'top' | 'left' | 'right' = 'bottom';
+  position = 'bottom';
   
   /** All available personas */
   private allPersonas = getAllPersonas();
   
   /** Unsubscribe function for persona service */
   private unsubscribe?: () => void;
+  
+  private getDropdownPositionStyles(): string {
+    const pos = this.position as 'bottom' | 'top' | 'left' | 'right';
+    switch (pos) {
+      case 'top':
+        return 'bottom: 100%; margin-bottom: 8px;';
+      case 'left':
+        return 'right: 100%; margin-right: 8px; top: 0;';
+      case 'right':
+        return 'left: 100%; margin-left: 8px; top: 0;';
+      case 'bottom':
+      default:
+        return 'top: 100%; margin-top: 8px;';
+    }
+  }
   
   static styles = css`
     :host {
@@ -90,7 +106,6 @@ export class AlpPersonaSelector extends LitElement {
     
     .dropdown {
       position: absolute;
-      ${unsafeCSS(this.getDropdownPositionStyles())}
       background: white;
       border: 1px solid #e0e0e0;
       border-radius: 12px;
@@ -199,20 +214,6 @@ export class AlpPersonaSelector extends LitElement {
     }
   `;
   
-  private getDropdownPositionStyles(): string {
-    switch (this.position) {
-      case 'top':
-        return 'bottom: 100%; margin-bottom: 8px;';
-      case 'left':
-        return 'right: 100%; margin-right: 8px; top: 0;';
-      case 'right':
-        return 'left: 100%; margin-left: 8px; top: 0;';
-      case 'bottom':
-      default:
-        return 'top: 100%; margin-top: 8px;';
-    }
-  }
-  
   connectedCallback(): void {
     super.connectedCallback();
     
@@ -298,6 +299,7 @@ export class AlpPersonaSelector extends LitElement {
         class="dropdown ${this.isOpen ? 'open' : ''}"
         role="listbox"
         aria-label="Available personas"
+        style="${this.getDropdownPositionStyles()}"
       >
         <div class="dropdown-header">Choose Persona</div>
         
