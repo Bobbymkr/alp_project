@@ -9,7 +9,7 @@
 const CONFIG = {
     // API Server URL
     // Change this to match your backend server
-    apiUrl: 'http://localhost:8001',
+    apiUrl: 'http://localhost:8000',
 
     // API Key (optional)
     // WARNING: For production, use environment variables or secure key management!
