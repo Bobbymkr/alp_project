@@ -56,6 +56,7 @@ class ChromaDBManager:
     - Track metadata (source file, page numbers)
     - Provide statistics (how many documents stored)
     - Support backup operations
+    - Cache query results for faster repeated searches
 
     Example:
         >>> manager = ChromaDBManager(config, logger)
@@ -78,6 +79,7 @@ class ChromaDBManager:
         self.client = None
         self.collection = None
         self.deep_collection = None  # CLARA deep collection
+        self._query_cache = {}  # Cache for query results
 
         # Load from existing config structure
         chroma_config = config.get("chromadb", {})
@@ -88,6 +90,7 @@ class ChromaDBManager:
             "persist_directory", "data/chroma_db"
         )
         self.distance_metric = chroma_config.get("distance_metric", "cosine")
+        self.query_cache_ttl = config.get("performance", {}).get("query_cache_ttl", 300)
 
         # Load CLARA configuration for deep collection
         clara_config = config.get("clara", {})
