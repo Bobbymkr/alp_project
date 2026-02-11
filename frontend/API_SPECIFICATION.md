@@ -459,6 +459,263 @@ curl -X POST \
 
 ---
 
+## Migration API (Phoenix Migration System)
+
+The Migration API provides enterprise-grade database migration capabilities when changing embedding models. This ensures zero data loss and transparent model upgrades.
+
+### 8. Migration Status
+
+Get current migration status and whether migration is required.
+
+**Endpoint:** `GET /migration/status`
+
+**Headers:**
+- `X-API-Key`: API key (if authentication enabled)
+
+**Response:**
+```json
+{
+    "migration_needed": true,
+    "read_only_mode": true,
+    "current_model": "BAAI/bge-large-en-v1.5",
+    "stored_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "last_migration": null,
+    "last_status": "never_run",
+    "is_migrating": false,
+    "message": "Migration required: 'sentence-transformers/all-MiniLM-L6-v2' -> 'BAAI/bge-large-en-v1.5'. Call POST /migration/start to begin."
+}
+```
+
+**Fields:**
+- `migration_needed`: Whether database migration is required
+- `read_only_mode`: System is in read-only mode until migration completes
+- `current_model`: Model currently configured in config.yaml
+- `stored_model`: Model used to build existing database
+- `is_migrating`: Whether a migration is currently running
+- `message`: Human-readable status message
+
+---
+
+### 9. Migration Progress
+
+Get detailed progress of an ongoing migration.
+
+**Endpoint:** `GET /migration/progress`
+
+**Response:**
+```json
+{
+    "status": "migrating",
+    "current_file": "document_42.pdf",
+    "files_processed": 42,
+    "total_files": 92,
+    "progress_percent": 45.5,
+    "eta_seconds": 180,
+    "start_time": "2026-02-03T10:30:00",
+    "failed_files_count": 0
+}
+```
+
+**Fields:**
+- `status`: Current phase (idle, checking, backing_up, migrating, validating, completed, failed)
+- `progress_percent`: Overall progress (0-100)
+- `eta_seconds`: Estimated time remaining
+
+---
+
+### 10. Check Migration
+
+Check if migration is needed and return comparison details.
+
+**Endpoint:** `POST /migration/check`
+
+**Response:**
+```json
+{
+    "migration_needed": true,
+    "current_model": "BAAI/bge-large-en-v1.5",
+    "stored_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "document_count": 156,
+    "message": "Migration required: Model changed from 'sentence-transformers/all-MiniLM-L6-v2' to 'BAAI/bge-large-en-v1.5'"
+}
+```
+
+---
+
+### 11. Start Migration
+
+Trigger the automatic migration process.
+
+**Endpoint:** `POST /migration/start`
+
+**Request Body:**
+```json
+{
+    "background": true,
+    "skip_backup": false
+}
+```
+
+**Parameters:**
+- `background`: Run in background thread (recommended: true)
+- `skip_backup`: Skip safety backup (dangerous, default: false)
+
+**Response (Background Mode):**
+```json
+{
+    "success": true,
+    "message": "Migration started in background. Monitor progress via /migration/status",
+    "old_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "new_model": "BAAI/bge-large-en-v1.5",
+    "progress": {
+        "status": "backing_up",
+        "current_file": "Creating safety backup...",
+        "files_processed": 0,
+        "total_files": 92,
+        "progress_percent": 5.0
+    }
+}
+```
+
+**Response (Synchronous Mode):**
+```json
+{
+    "success": true,
+    "message": "Migration completed successfully!",
+    "documents_processed": 92,
+    "time_elapsed_seconds": 420.5,
+    "old_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "new_model": "BAAI/bge-large-en-v1.5",
+    "backup_location": "data/backups/migration_backup_20260203_103000",
+    "failed_files": [],
+    "validation_passed": true
+}
+```
+
+---
+
+### 12. Stop Migration
+
+Request to stop an ongoing migration (graceful shutdown).
+
+**Endpoint:** `POST /migration/stop`
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "Migration stop requested. The process will halt at the next checkpoint."
+}
+```
+
+---
+
+### 13. Rollback Migration
+
+Rollback to pre-migration state using the most recent backup.
+
+**Endpoint:** `POST /migration/rollback`
+
+**Response (Success):**
+```json
+{
+    "success": true,
+    "message": "Rollback completed successfully",
+    "backup_used": "data/backups/migration_backup_20260203_103000"
+}
+```
+
+**Response (No Backup):**
+```json
+{
+    "success": false,
+    "message": "No migration backups found. Cannot rollback."
+}
+```
+
+---
+
+### 14. Cleanup Backups
+
+Remove migration backups older than the retention period (7 days).
+
+**Endpoint:** `DELETE /migration/cleanup`
+
+**Response:**
+```json
+{
+    "success": true,
+    "backups_removed": 3,
+    "message": "Removed 3 old migration backups"
+}
+```
+
+---
+
+### Migration cURL Examples
+
+**Check Migration Status:**
+```bash
+curl http://localhost:8000/migration/status \
+  -H "X-API-Key: sk-alp-your-key"
+```
+
+**Check if Migration Needed:**
+```bash
+curl -X POST http://localhost:8000/migration/check \
+  -H "X-API-Key: sk-alp-your-key"
+```
+
+**Start Migration (Background):**
+```bash
+curl -X POST http://localhost:8000/migration/start \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-alp-your-key" \
+  -d '{"background": true}'
+```
+
+**Monitor Progress:**
+```bash
+# Run this repeatedly to watch progress
+curl http://localhost:8000/migration/progress \
+  -H "X-API-Key: sk-alp-your-key"
+```
+
+**Rollback (Emergency):**
+```bash
+curl -X POST http://localhost:8000/migration/rollback \
+  -H "X-API-Key: sk-alp-your-key"
+```
+
+---
+
+### Migration Configuration
+
+Migration settings in `config.yaml`:
+
+```yaml
+migration:
+  enabled: true                          # Enable migration system
+  auto_migrate: false                      # Semi-automatic mode (manual trigger)
+  backup_before_migrate: true             # Create safety backup
+  backup_retention_hours: 168             # 7 days retention
+  batch_size: 50                          # Files per batch
+  validation_similarity_threshold: 0.85   # 85% similarity required
+  rollback_on_validation_fail: true         # Auto-rollback if validation fails
+  progress_update_interval_files: 5       # Update every 5 files
+  progress_update_interval_seconds: 30      # Or every 30 seconds
+  memory_cleanup_interval_files: 50         # GC every 50 files
+```
+
+**Important Notes:**
+1. Migration runs in the background by default (non-blocking)
+2. System enters read-only mode when migration is needed
+3. Always test migration in development first
+4. Backups are kept for 7 days by default
+5. Failed files are logged to `logs/migration_failed_files.log`
+
+---
+
 ## Frontend Integration
 
 The enhanced frontend (`index_enhanced.html`) expects these endpoints:
