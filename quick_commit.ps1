@@ -1,5 +1,5 @@
-# Quick Batch Commit Script - 12 commits per run
-param([int]$BatchSize = 200, [int]$CommitsPerRun = 12)
+# Quick Batch Commit Script - Maximum commits per run
+param([int]$BatchSize = 200, [int]$CommitsPerRun = 999999)
 
 $allFiles = git ls-files --others --exclude-standard
 $totalFiles = ($allFiles | Measure-Object).Count
