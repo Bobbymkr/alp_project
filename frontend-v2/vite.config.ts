@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import { visualizer } from 'rollup-plugin-visualizer';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -34,8 +35,18 @@ export default defineConfig({
         manualChunks: {
           'design-system': ['./src/design-system/tokens/colors.ts'],
           'core': ['./src/core/api/client.ts', './src/core/state/store.ts'],
+          'marked': ['marked'],
+          'prismjs': ['prismjs'],
         },
       },
+      plugins: [
+        visualizer({
+          open: false,
+          filename: 'bundle-analysis.html',
+          gzipSize: true,
+          brotliSize: true,
+        }),
+      ],
     },
     
     // Performance budgets
