@@ -44,6 +44,17 @@
         .card-icon.health { background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(14, 165, 233, 0.3) 100%); color: var(--ocean-500); }
         .card-icon.failed { background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.3) 100%); color: var(--error); }
         .card-icon.restore { background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(139, 92, 246, 0.3) 100%); color: #8b5cf6; }
+        .card-icon.migration { background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(234, 88, 12, 0.3) 100%); color: #ea580c; }
+        .btn-migration { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); color: var(--white); }
+        .btn-migration:disabled { background: var(--gray-300); cursor: not-allowed; transform: none; }
+        .migration-status { font-size: 0.85rem; padding: var(--space-3); border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
+        .migration-status.success { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .migration-status.warning { background: rgba(245, 158, 11, 0.1); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2); }
+        .migration-status.error { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .migration-status.info { background: rgba(14, 165, 233, 0.1); color: var(--ocean-600); border: 1px solid rgba(14, 165, 233, 0.2); }
+        .progress-bar { width: 100%; height: 8px; background: var(--gray-200); border-radius: 4px; overflow: hidden; margin: var(--space-3) 0; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--ocean-500), var(--teal-500)); border-radius: 4px; transition: width 0.3s ease; }
+        .progress-text { font-size: 0.8rem; color: var(--gray-600); text-align: center; }
         .card-title { font-size: 1.125rem; font-weight: 700; color: var(--gray-900); }
         .card-subtitle { font-size: 0.75rem; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.05em; margin-top: var(--space-1); }
         .card-description { color: var(--gray-600); margin-bottom: var(--space-5); line-height: 1.6; font-size: 0.95rem; }
@@ -136,6 +147,16 @@
                 <div class="card-description">Restore processed documents from archive back to processing queue. Useful for re-processing with updated settings.</div>
                 <button class="btn btn-restore" onclick="restoreFromArchive()"><span>📂</span> Restore Files</button>
             </div>
+            <div class="maintenance-card">
+                <div class="card-header">
+                    <div class="card-icon migration">🔥</div>
+                    <div><div class="card-title">Phoenix Migration</div><div class="card-subtitle">Database Migration</div></div>
+                </div>
+                <div class="card-description">Upgrade embedding models with zero data loss. Automatic migration with safety backups, validation, and rollback capabilities.</div>
+                <div id="migrationStatus" class="migration-status info" style="display: none;"></div>
+                <button class="btn btn-migration" onclick="checkMigrationStatus()"><span>🔥</span> Check Status</button>
+                <button class="btn btn-migration" onclick="startMigration()" disabled style="margin-top: 8px; background: var(--gray-300);"><span>🔄</span> Start Migration</button>
+            </div>
         </div>
         <div id="resultsPanel" class="results-panel">
             <h3 class="results-title" id="resultsTitle">Results</h3>
@@ -220,11 +241,245 @@
             showLoading();
             setTimeout(() => {
                 hideLoading();
-                const result = `📂 Restore from Archive\n\nAvailable files in processed archive:\n• document_2024_01.pdf\n• document_2024_02.pdf\n• document_2024_03.pdf\n\n⚠️ Warning: Restoring will re-process these files.\n\nReady to restore 3 files to processing queue.`;
+                const result = `📂 Restore from Archive
+
+Available files in processed archive:
+• document_2024_01.pdf
+• document_2024_02.pdf
+• document_2024_03.pdf
+
+⚠️ Warning: Restoring will re-process these files.
+
+Ready to restore 3 files to processing queue.`;
                 showResults('📂 Restore from Archive', result, 'success');
                 showNotification('Restore operation ready', 'success');
             }, 1000);
         }
+
+        // Phoenix Migration System Functions
+        let migrationCheckInterval = null;
+        let currentMigrationStatus = null;
+
+        async function checkMigrationStatus() {
+            showLoading();
+            try {
+                const headers = {};
+                if (API_KEY) headers['X-API-Key'] = API_KEY;
+                
+                const response = await fetch(`${API_URL}/migration/status`, { headers });
+                const data = await response.json();
+                currentMigrationStatus = data;
+                
+                hideLoading();
+                
+                const statusDiv = document.getElementById('migrationStatus');
+                statusDiv.style.display = 'block';
+                
+                if (data.migration_needed) {
+                    statusDiv.className = 'migration-status warning';
+                    statusDiv.innerHTML = `
+                        <strong>⚠️ Migration Required</strong><br>
+                        Current Model: ${data.current_model}<br>
+                        Stored Model: ${data.stored_model}<br>
+                        Status: ${data.read_only_mode ? 'Read-Only Mode' : 'Normal'}
+                    `;
+                    
+                    // Enable start migration button
+                    const startBtn = document.querySelector('button[onclick="startMigration()"]');
+                    if (startBtn) {
+                        startBtn.disabled = false;
+                        startBtn.style.background = '';
+                    }
+                    
+                    showResults('🔥 Migration Status', 
+                        `Migration Required
+
+Current Model: ${data.current_model}
+Stored Model: ${data.stored_model}
+Read-Only Mode: ${data.read_only_mode ? 'Yes' : 'No'}
+
+⚠️ System is operating in read-only mode until migration completes.
+
+💡 Click "Start Migration" to begin the automatic upgrade process.`,
+                        'success');
+                } else {
+                    statusDiv.className = 'migration-status success';
+                    statusDiv.innerHTML = `
+                        <strong>✓ System Up to Date</strong><br>
+                        Model: ${data.current_model}<br>
+                        Last Migration: ${data.last_migration || 'Never'}
+                    `;
+                    
+                    showResults('🔥 Migration Status',
+                        `System is Up to Date
+
+Current Model: ${data.current_model}
+Migration Status: No migration needed
+Last Migration: ${data.last_migration || 'Never'}
+
+✅ Your system is running the latest configuration.`,
+                        'success');
+                }
+            } catch (error) {
+                hideLoading();
+                showNotification('Error checking migration status: ' + error.message, 'error');
+                
+                const statusDiv = document.getElementById('migrationStatus');
+                statusDiv.style.display = 'block';
+                statusDiv.className = 'migration-status error';
+                statusDiv.innerHTML = '<strong>✗ Error</strong><br>Could not connect to migration API';
+            }
+        }
+
+        async function startMigration() {
+            if (!confirm('⚠️ WARNING: This will migrate your entire database to a new embedding model.\n\n• A safety backup will be created automatically\n• The system will enter read-only mode during migration\n• This process may take several minutes depending on database size\n\nAre you sure you want to proceed?')) {
+                return;
+            }
+            
+            showLoading();
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (API_KEY) headers['X-API-Key'] = API_KEY;
+                
+                const response = await fetch(`${API_URL}/migration/start`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ background: true })
+                });
+                
+                const data = await response.json();
+                hideLoading();
+                
+                if (data.success) {
+                    showNotification('Migration started successfully! Monitoring progress...', 'success');
+                    
+                    // Start monitoring progress
+                    migrationCheckInterval = setInterval(monitorMigrationProgress, 5000);
+                    
+                    showResults('🔥 Migration Started',
+                        `Migration Started Successfully
+
+Old Model: ${data.old_model}
+New Model: ${data.new_model}
+
+⏳ Migration is running in the background.
+Progress updates will appear every 5 seconds.
+
+⚠️ Do not close this window until migration completes.`,
+                        'success');
+                } else {
+                    showNotification(data.message, 'error');
+                    showResults('🔥 Migration Status', data.message, 'error');
+                }
+            } catch (error) {
+                hideLoading();
+                showNotification('Error starting migration: ' + error.message, 'error');
+            }
+        }
+
+        async function monitorMigrationProgress() {
+            try {
+                const headers = {};
+                if (API_KEY) headers['X-API-Key'] = API_KEY;
+                
+                const response = await fetch(`${API_URL}/migration/progress`, { headers });
+                const data = await response.json();
+                
+                if (data) {
+                    const statusDiv = document.getElementById('migrationStatus');
+                    statusDiv.style.display = 'block';
+                    
+                    if (data.status === 'completed') {
+                        statusDiv.className = 'migration-status success';
+                        statusDiv.innerHTML = `
+                            <strong>✓ Migration Complete</strong><br>
+                            Files: ${data.files_processed}/${data.total_files}<br>
+                            Time: ${Math.round(data.time_elapsed_seconds || 0)}s
+                        `;
+                        clearInterval(migrationCheckInterval);
+                        showNotification('Migration completed successfully!', 'success');
+                    } else if (data.status === 'failed') {
+                        statusDiv.className = 'migration-status error';
+                        statusDiv.innerHTML = `<strong>✗ Migration Failed</strong><br>${data.error_message || 'Unknown error'}`;
+                        clearInterval(migrationCheckInterval);
+                        showNotification('Migration failed. Check logs for details.', 'error');
+                    } else {
+                        // Migration in progress
+                        const percent = data.progress_percent || 0;
+                        const eta = data.eta_seconds ? `ETA: ${Math.round(data.eta_seconds / 60)}m` : '';
+                        
+                        statusDiv.className = 'migration-status info';
+                        statusDiv.innerHTML = `
+                            <div style="font-weight: 600; margin-bottom: 8px;">${data.status}</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${percent}%"></div>
+                            </div>
+                            <div class="progress-text">${percent}% - ${data.files_processed}/${data.total_files} files ${eta}</div>
+                        `;
+                    }
+                }
+            } catch (error) {
+                console.error('Error monitoring migration:', error);
+            }
+        }
+
+        async function rollbackMigration() {
+            if (!confirm('⚠️ EMERGENCY ROLLBACK\n\nThis will restore the database to the state before the last migration attempt.\n\n• Any progress since the migration started will be lost\n• The system will return to the previous embedding model\n• This operation cannot be undone\n\nOnly proceed if the migration has failed or caused issues.\n\nAre you sure you want to rollback?')) {
+                return;
+            }
+            
+            showLoading();
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (API_KEY) headers['X-API-Key'] = API_KEY;
+                
+                const response = await fetch(`${API_URL}/migration/rollback`, {
+                    method: 'POST',
+                    headers: headers
+                });
+                
+                const data = await response.json();
+                hideLoading();
+                
+                if (data.success) {
+                    showNotification('Rollback completed successfully!', 'success');
+                    showResults('🔥 Rollback Complete',
+                        `Rollback Successful
+
+${data.message}
+
+✓ Database restored to pre-migration state
+✓ System is now operational
+
+Please check that everything is working correctly.`,
+                        'success');
+                    
+                    // Clear migration status
+                    const statusDiv = document.getElementById('migrationStatus');
+                    statusDiv.style.display = 'none';
+                    
+                    // Disable start button
+                    const startBtn = document.querySelector('button[onclick="startMigration()"]');
+                    if (startBtn) {
+                        startBtn.disabled = true;
+                        startBtn.style.background = 'var(--gray-300)';
+                    }
+                } else {
+                    showNotification(data.message, 'error');
+                    showResults('🔥 Rollback Failed', data.message, 'error');
+                }
+            } catch (error) {
+                hideLoading();
+                showNotification('Error during rollback: ' + error.message, 'error');
+            }
+        }
+
+        // Check migration status on page load
+        window.addEventListener('load', () => {
+            // Optional: Auto-check migration status on page load
+            // Uncomment the following line to enable auto-check:
+            // checkMigrationStatus();
+        });
     </script>
 </body>
 </html>
