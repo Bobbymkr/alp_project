@@ -14,7 +14,7 @@ if PROJECT_ROOT not in sys.path:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Start ALP API Server")
-    parser.add_argument("--port", type=int, default=8001, help="Port to run the server on")
+    parser.add_argument("--port", type=int, default=8000, help="Port to run the server on")
     args = parser.parse_args()
 
     import uvicorn
