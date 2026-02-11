@@ -288,7 +288,7 @@ export class AlpReasoning extends AlpComponent {
           gap: var(--spacing-1, 4px);
           font-size: var(--font-size-xs, 0.75rem);
           font-weight: var(--font-weight-medium, 500);
-          padding: var(--spacing-0\.5, 2px) var(--spacing-2, 8px);
+          padding: var(--spacing-0.5, 2px) var(--spacing-2, 8px);
           border-radius: var(--radius-full, 9999px);
         }
 
