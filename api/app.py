@@ -113,11 +113,17 @@ app = FastAPI(
 
 # Rate Limiting Configuration
 try:
-    from slowapi import Limiter
+    from slowapi import Limiter, _rate_limit_exceeded_handler
     from slowapi.util import get_remote_address
+    from slowapi.errors import RateLimitExceeded
 
-    limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+    limiter = Limiter(
+        key_func=get_remote_address, default_limits=["100/minute"], headers_enabled=True
+    )
     RATE_LIMITING_AVAILABLE = True
+    # Add rate limit exceeded handler
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 except ImportError:
     # Fallback rate limiting (basic implementation)
     class SimpleLimiter:
@@ -127,8 +133,16 @@ except ImportError:
         def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
             return func  # No actual limiting for now
 
+        def limit(self, rate: str):
+            """Fallback decorator for rate limiting (no-op)"""
+
+            def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+                return func
+
+            return decorator
+
     limiter = SimpleLimiter()
-    rate_limiting_available = False
+    RATE_LIMITING_AVAILABLE = False
 
 # HTTPS Enforcement Middleware
 app.add_middleware(
@@ -985,6 +999,23 @@ async def get_config_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
     return safe_config
 
 
+class BatchChatRequest(BaseModel):
+    """Request model for batch chat endpoint."""
+
+    queries: List[str]
+    max_chunks: int = 3
+    temperature: float = 0.7
+
+
+class BatchChatResponse(BaseModel):
+    """Response model for batch chat endpoint."""
+
+    results: List[ChatResponse]
+    total_queries: int
+    successful_queries: int
+    processing_time: float
+
+
 class UploadResponse(BaseModel):
     """Response model for upload endpoint."""
 
@@ -992,6 +1023,184 @@ class UploadResponse(BaseModel):
     filename: str
     size_bytes: int
     message: str
+
+
+@app.post(
+    "/chat/batch",
+    response_model=BatchChatResponse,
+    summary="Batch Chat Queries",
+    description="Process multiple chat queries in a single request. "
+    "Returns results for all queries in parallel for improved performance.",
+    tags=["Chat"],
+    responses={
+        200: {
+            "description": "Batch query processed successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "results": [
+                            {
+                                "question": "What is machine learning?",
+                                "answer": "Machine learning is a subfield of artificial intelligence...",
+                                "sources": [],
+                                "metadata": {},
+                            }
+                        ],
+                        "total_queries": 1,
+                        "successful_queries": 1,
+                        "processing_time": 2.5,
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+        503: {"description": "Chat module not available"},
+        500: {"description": "Processing error"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+@limiter.limit("20/minute")
+async def batch_chat_endpoint(
+    request: BatchChatRequest, api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Process multiple chat queries in parallel.
+
+    **Authentication**: Requires valid API key in `X-API-Key` header
+
+    **Features**:
+    - Parallel processing of up to 10 queries
+    - Batch query optimization
+    - Aggregated results with success/failure counts
+    - Processing time metrics
+
+    **Parameters**:
+    - `queries`: List of user queries to process
+    - `max_chunks`: Maximum number of context chunks per query (default: 3)
+    - `temperature`: Generation temperature for LLM (default: 0.7)
+
+    **Example Request**:
+    ```json
+    {
+        "queries": [
+            "What are the main benefits of machine learning?",
+            "How does deep learning work?"
+        ],
+        "max_chunks": 3,
+        "temperature": 0.7
+    }
+    ```
+    """
+    if not chat_available:
+        raise HTTPException(status_code=503, detail="Chat module not available")
+
+    start_time = time.time()
+    results = []
+    successful_queries = 0
+
+    # Limit parallelism to avoid overwhelming the system
+    max_parallel = min(10, len(request.queries))
+    semaphore = asyncio.Semaphore(max_parallel)
+
+    async def process_query(query):
+        async with semaphore:
+            try:
+                if app_state.logger:
+                    app_state.logger.debug(f"Processing query: {query[:50]}...")
+
+                # Get chat engine
+                engine = get_chat_engine()
+
+                # Retrieve context
+                chunks = engine.retrieve_context(query)  # type: ignore
+
+                if not chunks:
+                    if app_state.logger:
+                        app_state.logger.warning("No relevant context found for query")
+                    return ChatResponse(
+                        question=query,
+                        answer="I don't have enough information in my knowledge base to answer this question. "
+                        "Please try a different question or add more documents.",
+                        sources=None,
+                        metadata={"chunks_found": 0},
+                    )
+
+                # Build prompt
+                context = engine.format_context(chunks)  # type: ignore
+                prompt = engine.build_prompt(query, context)  # type: ignore
+
+                # Generate answer (use async method directly to avoid event loop conflict)
+                if hasattr(engine, "generate_answer_async"):
+                    answer = await engine.generate_answer_async(prompt)  # type: ignore
+                else:
+                    answer = engine.generate_answer(prompt)  # type: ignore
+
+                # Extract sources
+                sources = []
+                for chunk in chunks:
+                    metadata = chunk.get("metadata", {})
+                    sources.append(  # type: ignore
+                        {
+                            "file": metadata.get("filename", "Unknown"),
+                            "page": metadata.get("page_number", 0),
+                            "relevance": chunk.get("distance", 0.0),
+                        }
+                    )
+
+                return ChatResponse(
+                    question=query,
+                    answer=answer,
+                    sources=sources,  # type: ignore
+                    metadata={
+                        "chunks_used": len(chunks),
+                        "retrieval_time": (
+                            engine.last_retrieval_time  # type: ignore
+                            if hasattr(engine, "last_retrieval_time")
+                            else None
+                        ),
+                        "generation_time": (
+                            engine.last_generation_time  # type: ignore
+                            if hasattr(engine, "last_generation_time")
+                            else None
+                        ),
+                    },
+                )
+
+            except Exception as e:
+                if app_state.logger:
+                    app_state.logger.error(
+                        f"Error processing query '{query[:50]}...': {e}"
+                    )
+                return ChatResponse(
+                    question=query,
+                    answer=f"Error processing query: {str(e)}",
+                    sources=None,
+                    metadata={"error": str(e)},
+                )
+
+    # Process all queries in parallel
+    tasks = [process_query(query) for query in request.queries]
+    results = await asyncio.gather(*tasks)
+
+    # Count successful queries
+    successful_queries = sum(
+        1 for result in results if "error" not in (result.metadata or {})
+    )
+
+    processing_time = time.time() - start_time
+
+    if app_state.logger:
+        app_state.logger.info(
+            f"Batch chat completed: {successful_queries}/{len(request.queries)} "
+            f"queries successful in {processing_time:.2f}s"
+        )
+
+    return BatchChatResponse(
+        results=results,
+        total_queries=len(request.queries),
+        successful_queries=successful_queries,
+        processing_time=processing_time,
+    )
 
 
 @app.post(
