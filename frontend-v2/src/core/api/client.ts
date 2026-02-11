@@ -22,7 +22,7 @@ export interface APIClientConfig {
 
 // Default configuration
 const DEFAULT_CONFIG: Required<APIClientConfig> = {
-  baseUrl: 'http://localhost:8000',
+  baseUrl: 'http://localhost:8001',
   apiKey: '',
   timeout: 300000, // 5 minutes for CPU processing
   retries: 3,
