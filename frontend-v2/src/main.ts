@@ -30,8 +30,8 @@ export type { ChatMessage, MessageSource };
 const APP_CONFIG = {
   name: 'ALP - Autonomous Learning Partner',
   version: '2.0.0',
-  apiUrl: 'http://localhost:8000',
-  apiKey: 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
+  apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000',
+  apiKey: import.meta.env.VITE_API_KEY || '',
 };
 
 // Chat state
@@ -287,17 +287,18 @@ async function refreshDocumentList(): Promise<void> {
   try {
     eventBus.emit('LOADING_STARTED');
     
-    // TODO: Implement actual document list refresh
-    // const apiClient = getAPIClient();
-    // const documents = await apiClient.listDocuments();
-    // store.setDocuments(documents.documents);
+    const apiClient = getAPIClient();
+    const response = await apiClient.listDocuments();
+    store.set('documents', response.documents);
     
-    console.log('Document list refresh triggered');
+    console.log(`Document list refreshed: ${response.total_count} documents`);
     
     eventBus.emit('LOADING_COMPLETE');
+    eventBus.emit('DOCUMENTS_UPDATED', response.documents);
   } catch (error) {
     console.error('Failed to refresh document list:', error);
     eventBus.emit('ERROR_OCCURRED', `Failed to refresh documents: ${(error as Error).message}`);
+    eventBus.emit('LOADING_COMPLETE');
   }
 }
 
