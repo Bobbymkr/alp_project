@@ -44,14 +44,11 @@ const SUPPORTED_FILE_TYPES = [
 ];
 
 export class AlpUniversalIngest extends AlpComponent {
-  private backdrop: HTMLElement | null = null;
   private tabYoutube: HTMLElement | null = null;
   private tabUpload: HTMLElement | null = null;
   private youtubePanel: HTMLElement | null = null;
   private uploadPanel: HTMLElement | null = null;
   private dropZone: HTMLElement | null = null;
-  private fileInput: HTMLInputElement | null = null;
-  private closeButton: HTMLButtonElement | null = null;
   private youtubeInput: HTMLElement | null = null;
   private progressBar: HTMLElement | null = null;
   private progressText: HTMLElement | null = null;
@@ -546,14 +543,11 @@ export class AlpUniversalIngest extends AlpComponent {
     `;
 
     // Store references
-    this.backdrop = this.shadow.getElementById('backdrop');
-    this.closeButton = this.shadow.getElementById('close-button') as HTMLButtonElement;
     this.tabYoutube = this.shadow.getElementById('tab-youtube');
     this.tabUpload = this.shadow.getElementById('tab-upload');
     this.youtubePanel = this.shadow.getElementById('panel-youtube');
     this.uploadPanel = this.shadow.getElementById('panel-upload');
     this.dropZone = this.shadow.getElementById('drop-zone');
-    this.fileInput = this.shadow.getElementById('file-input') as HTMLInputElement;
     this.youtubeInput = this.shadow.getElementById('youtube-input');
     this.progressBar = this.shadow.getElementById('progress-bar');
     this.progressText = this.shadow.getElementById('progress-text');
@@ -564,106 +558,91 @@ export class AlpUniversalIngest extends AlpComponent {
   }
 
   protected attachEventListeners(): void {
-    console.log('[UniversalIngest] attachEventListeners called');
-    
     // Store references
-    this.backdrop = this.shadow.getElementById('backdrop');
-    this.closeButton = this.shadow.getElementById('close-button') as HTMLButtonElement;
     this.tabYoutube = this.shadow.getElementById('tab-youtube');
     this.tabUpload = this.shadow.getElementById('tab-upload');
     this.youtubePanel = this.shadow.getElementById('panel-youtube');
     this.uploadPanel = this.shadow.getElementById('panel-upload');
     this.dropZone = this.shadow.getElementById('drop-zone');
-    this.fileInput = this.shadow.getElementById('file-input') as HTMLInputElement;
     this.youtubeInput = this.shadow.getElementById('youtube-input');
     this.progressBar = this.shadow.getElementById('progress-bar');
     this.progressText = this.shadow.getElementById('progress-text');
     this.fileList = this.shadow.getElementById('file-list');
-    
-    // DEBUG: Track all clicks in shadow DOM at root level
+
+    // Handle all clicks in shadow DOM using event delegation
     this.shadow.addEventListener('click', (e: Event) => {
       const target = e.target as HTMLElement;
-      console.log('[UniversalIngest] Shadow DOM click on:', target.outerHTML.slice(0, 100));
       
-      // Check what was clicked and dispatch to appropriate handler
+      // Check for close button
       if (target.id === 'close-button' || target.closest('#close-button')) {
-        console.log('[UniversalIngest] Close button CLICKED (via shadow root)');
         e.preventDefault();
         e.stopPropagation();
         this.close();
         return;
       }
       
+      // Check for upload tab
       if (target.id === 'tab-upload' || target.closest('#tab-upload')) {
-        console.log('[UniversalIngest] Upload tab CLICKED (via shadow root)');
         e.preventDefault();
         e.stopPropagation();
         this.switchTab('upload');
         return;
       }
       
+      // Check for YouTube tab
       if (target.id === 'tab-youtube' || target.closest('#tab-youtube')) {
-        console.log('[UniversalIngest] YouTube tab CLICKED (via shadow root)');
         e.preventDefault();
         e.stopPropagation();
         this.switchTab('youtube');
         return;
       }
       
+      // Check for backdrop
       if (target.id === 'backdrop' || target.closest('#backdrop')) {
-        console.log('[UniversalIngest] Backdrop CLICKED (via shadow root)');
         e.preventDefault();
         e.stopPropagation();
         this.close();
         return;
       }
+      
+      // Check for drop zone click - trigger file input
+      if (target.id === 'drop-zone' || target.closest('#drop-zone')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const fileInput = this.shadow.getElementById('file-input') as HTMLInputElement;
+        if (fileInput) {
+          fileInput.click();
+        }
+        return;
+      }
     });
     
-    console.log('[UniversalIngest] Shadow root click listener attached');
-    
-    // Close button
-    if (this.closeButton) {
-      console.log('[UniversalIngest] Close button element found');
-    }
-    
-    // Backdrop click to close
-    if (this.backdrop) {
-      console.log('[UniversalIngest] Backdrop element found');
-    }
-
-    // Tab switching
-    if (this.tabYoutube) {
-      console.log('[UniversalIngest] YouTube tab element found');
-    }
-    
-    if (this.tabUpload) {
-      console.log('[UniversalIngest] Upload tab element found');
-    }
+    // Handle file input change using event delegation
+    this.shadow.addEventListener('change', (e: Event) => {
+      const target = e.target as HTMLElement;
+      if (target.id === 'file-input') {
+        const fileInput = target as HTMLInputElement;
+        const files = fileInput.files;
+        if (files && files.length > 0) {
+          this.handleFiles(Array.from(files));
+        }
+      }
+    });
 
     // YouTube input processing
     if (this.youtubeInput) {
       this.youtubeInput.addEventListener('process', (e: Event) => {
-        console.log('[UniversalIngest] Process event received', e);
         const customEvent = e as CustomEvent<{ videoId: string; url: string }>;
         this.processYouTube(customEvent.detail.videoId, customEvent.detail.url);
       });
-      console.log('[UniversalIngest] YouTube process listener attached');
-    } else {
-      console.log('[UniversalIngest] WARNING: YouTube input element NOT FOUND');
     }
 
-    // File drop zone
+    // File drop zone (drag & drop only - click is handled by event delegation)
     this.setupDragAndDrop();
-
-    // File input change
-    if (this.fileInput) {
-      console.log('[UniversalIngest] File input element found');
-    }
 
     // Keyboard shortcut: Escape to close
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.isOpen) {
-        console.log('[UniversalIngest] Escape key pressed');
         this.close();
       }
     });
@@ -685,38 +664,41 @@ export class AlpUniversalIngest extends AlpComponent {
       });
     });
 
-    // Drop zone events
-    this.dropZone.addEventListener('click', () => this.fileInput?.click());
+    // Drop zone events - use fresh element references
+    const dropZone = this.shadow.getElementById('drop-zone');
+    if (!dropZone) return;
     
-    this.dropZone.addEventListener('keydown', (e) => {
+    // Keyboard accessibility for drop zone
+    dropZone.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        this.fileInput?.click();
+        const fileInput = this.shadow.getElementById('file-input') as HTMLInputElement;
+        fileInput?.click();
       }
     });
 
-    this.dropZone.addEventListener('dragenter', (e) => {
+    dropZone.addEventListener('dragenter', (e) => {
       e.preventDefault();
       this.dragCounter++;
-      this.dropZone?.classList.add('ingest__dropzone--dragover');
+      dropZone.classList.add('ingest__dropzone--dragover');
     });
 
-    this.dropZone.addEventListener('dragleave', (e) => {
+    dropZone.addEventListener('dragleave', (e) => {
       e.preventDefault();
       this.dragCounter--;
       if (this.dragCounter === 0) {
-        this.dropZone?.classList.remove('ingest__dropzone--dragover');
+        dropZone.classList.remove('ingest__dropzone--dragover');
       }
     });
 
-    this.dropZone.addEventListener('dragover', (e) => {
+    dropZone.addEventListener('dragover', (e) => {
       e.preventDefault();
     });
 
-    this.dropZone.addEventListener('drop', (e) => {
+    dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       this.dragCounter = 0;
-      this.dropZone?.classList.remove('ingest__dropzone--dragover');
+      dropZone.classList.remove('ingest__dropzone--dragover');
       
       const files = e.dataTransfer?.files;
       if (files) {
