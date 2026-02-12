@@ -118,21 +118,40 @@ features:
   universal_ingestion: true
 
 # Universal Ingestion - "The Eyes and Ears" Upgrade
-# Configures the vision (marker) and audio (whisper) loaders
+# Configures the vision (marker/deepseek) and audio (whisper) loaders
 universal_ingestion:
   # Vision Settings - "The Eyes" - Layout-preserving PDF conversion
   vision:
-    enabled: true
-    # Model configuration for marker
-    batch_multiplier: 2
-    max_pages: null  # null = all pages, or set to limit (e.g., 100)
-    start_page: null  # null = start from beginning
-    lang: null  # null = auto-detect language
-    # Processing options
-    extract_images: false  # Extract images separately (not recommended for RAG)
-    force_vision_mode: false  # If true, always use vision; if false, fall back on error
-    # Performance tuning
-    use_gpu: true  # Use GPU for marker if available
+     enabled: true
+     # Primary loader selection: "auto", "mineru", "deepseek", or "marker"
+     primary_loader: "mineru"
+     # Individual loader configurations
+     loaders:
+       mineru:
+         enabled: true
+         batch_multiplier: 2
+         max_pages: null
+         start_page: null
+         lang: null
+         use_gpu: true
+       deepseek:
+         enabled: true
+         model_name: "deepseek-ai/DeepSeek-OCR-2"
+         device: "auto"  # "cuda", "cpu", or "auto"
+         max_new_tokens: 4096
+         batch_size: 1
+         force_deepseek_cpu: false  # Allow DeepSeek on CPU if true
+         torch_dtype: "float16"
+         cpu_num_workers: 4
+       marker:
+         enabled: false
+         batch_multiplier: 2
+         max_pages: null  # null = all pages, or set to limit (e.g., 100)
+         start_page: null  # null = start from beginning
+         lang: null  # null = auto-detect language
+         extract_images: false
+         force_vision_mode: false
+         use_gpu: true
 
   # Audio Settings - "The Ears" - Audio/video transcription
   audio:
