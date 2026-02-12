@@ -16,7 +16,7 @@ langchain-community>=0.0.10
 sentence-transformers>=2.3.0
 transformers>=4.36.0
 torch>=2.1.0
-tokenizers>=0.21.0,<0.22.0
+tokenizers>=0.20.3
 
 # Document Processing
 pymupdf>=1.23.0
@@ -50,9 +50,10 @@ accelerate>=0.21.0  # For better GPU utilization
 bitsandbytes>=0.39.0  # For memory optimization
 
 # Vision/OCR Support - "The Eyes" Upgrade
-marker-pdf>=0.2.0  # Layout-preserving PDF to Markdown conversion
+mineru>=0.1.0  # High-accuracy document parsing (primary)
 pdf2image>=1.16.3  # PDF to image conversion for OCR fallback
 Pillow>=10.0.0  # Image processing
+einops>=0.7.0  # Required for DeepSeek-OCR-2
 
 # Audio/Video Support - "The Ears" Upgrade
 yt-dlp>=2023.12.30  # YouTube video/audio downloading
