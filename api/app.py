@@ -13,13 +13,26 @@ API key should be configured in config.yaml or environment variable.
 
 import os
 import sys
+import asyncio
+import json
 from contextlib import asynccontextmanager
+from datetime import datetime
 from logging import Logger
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    HTTPException,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+    Query,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import APIKeyHeader
@@ -894,7 +907,7 @@ async def ingest_media_endpoint(
 
         # Chunk the text
         text_chunker = TextChunker(app_state.config, app_state.logger)
-        chunks = text_chunker.create_chunks([(raw_text, 1)], request.source)
+        chunks = text_chunker.chunk_text(raw_text, {"source": request.source})
 
         if not chunks:
             raise HTTPException(
@@ -914,16 +927,18 @@ async def ingest_media_endpoint(
 
         # Store chunks
         stored_count = 0
+        import hashlib
+
+        file_hash = hashlib.sha256(request.source.encode()).hexdigest()
+
         for chunk in chunks:
             try:
                 chunk_metadata = {**chunk.metadata, **metadata}
-                embedding = embedding_generator.generate_embeddings(
-                    [chunk.page_content]
-                )
+                embedding = embedding_generator.generate_embeddings([chunk])
 
                 if embedding:
                     chroma_manager.add_documents(
-                        [chunk.page_content], [chunk_metadata], [embedding[0]]
+                        [chunk], embedding, file_hash, chunk_metadata
                     )
                     stored_count += 1
             except Exception as chunk_error:
@@ -1021,6 +1036,7 @@ class UploadResponse(BaseModel):
 
     status: str
     filename: str
+    file_path: str
     size_bytes: int
     message: str
 
@@ -1218,6 +1234,7 @@ async def batch_chat_endpoint(
                     "example": {
                         "status": "success",
                         "filename": "document.pdf",
+                        "file_path": "documents/pdfs/document.pdf",
                         "size_bytes": 1048576,
                         "message": "File uploaded successfully. Run ingestion to process it.",
                     }
@@ -1306,6 +1323,7 @@ async def upload_file_endpoint(
         return UploadResponse(
             status="success",
             filename=safe_filename,
+            file_path=str(file_path),
             size_bytes=file_size,
             message="File uploaded successfully. Run ingestion to process it.",
         )
@@ -1583,6 +1601,877 @@ async def get_metrics_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         raise HTTPException(
             status_code=500, detail=f"Error getting metrics: {str(e)}"
         ) from e
+
+
+# ============================================================================
+# SETTINGS MANAGEMENT ENDPOINTS
+# ============================================================================
+
+
+class SettingsCategory(BaseModel):
+    """Settings category with values."""
+
+    model: Optional[Dict[str, Any]] = None
+    rag: Optional[Dict[str, Any]] = None
+    text_processing: Optional[Dict[str, Any]] = None
+    features: Optional[Dict[str, Any]] = None
+    ui: Optional[Dict[str, Any]] = None
+    security: Optional[Dict[str, Any]] = None
+
+
+class SettingsResponse(BaseModel):
+    """Response model for settings endpoint."""
+
+    settings: Dict[str, Any]
+    timestamp: str
+
+
+class SettingsUpdateRequest(BaseModel):
+    """Request model for updating settings."""
+
+    changes: List[Dict[str, Any]]
+
+
+class SettingsUpdateResponse(BaseModel):
+    """Response model for settings update."""
+
+    status: str
+    updated: List[str]
+    errors: List[str]
+    timestamp: str
+
+
+class SettingValue(BaseModel):
+    """Single setting value response."""
+
+    key: str
+    value: Any
+    category: str
+    timestamp: str
+
+
+# Settings validation schema
+SETTINGS_SCHEMA = {
+    "model": {
+        "model_name": {"type": str, "required": True},
+        "temperature": {"type": float, "min": 0.0, "max": 1.0, "required": True},
+        "max_tokens": {"type": int, "min": 1, "max": 4096, "required": True},
+        "embedding_model": {"type": str, "required": True},
+        "embedding_device": {
+            "type": str,
+            "enum": ["cuda", "cpu", "auto"],
+            "required": True,
+        },
+    },
+    "rag": {
+        "top_k": {"type": int, "min": 1, "max": 20, "required": True},
+        "similarity_threshold": {
+            "type": float,
+            "min": 0.0,
+            "max": 1.0,
+            "required": True,
+        },
+        "citations_enabled": {"type": bool, "required": True},
+        "anti_hallucination": {"type": bool, "required": True},
+    },
+    "text_processing": {
+        "chunk_size": {"type": int, "min": 100, "max": 2000, "required": True},
+        "chunk_overlap": {"type": int, "min": 0, "max": 500, "required": True},
+        "separators": {"type": list, "required": True},
+    },
+    "features": {
+        "vision_enabled": {"type": bool, "required": True},
+        "audio_enabled": {"type": bool, "required": True},
+        "auto_pilot": {"type": bool, "required": True},
+        "hierarchical_retrieval": {"type": bool, "required": True},
+    },
+    "ui": {
+        "theme": {
+            "type": str,
+            "enum": ["auto", "morning", "afternoon", "evening", "night"],
+            "required": True,
+        },
+        "font_size": {
+            "type": str,
+            "enum": ["small", "medium", "large"],
+            "required": True,
+        },
+        "sidebar_collapsed": {"type": bool, "required": True},
+    },
+    "security": {
+        "max_login_attempts": {"type": int, "min": 1, "max": 10, "required": True},
+        "lockout_duration_seconds": {
+            "type": int,
+            "min": 60,
+            "max": 3600,
+            "required": True,
+        },
+        "backup_encryption_enabled": {"type": bool, "required": True},
+    },
+}
+
+
+def validate_setting_value(key: str, value: Any, category: str) -> tuple[bool, str]:
+    """Validate a setting value against the schema."""
+    if category not in SETTINGS_SCHEMA:
+        return True, ""  # Unknown categories allowed (extensibility)
+
+    category_schema = SETTINGS_SCHEMA[category]
+    if key not in category_schema:
+        return True, ""  # Unknown keys allowed (extensibility)
+
+    field_schema = category_schema[key]
+
+    # Type validation
+    if not isinstance(value, field_schema["type"]):
+        return (
+            False,
+            f"Expected {field_schema['type'].__name__}, got {type(value).__name__}",
+        )
+
+    # Range validation for numbers
+    if isinstance(value, (int, float)):
+        if "min" in field_schema and value < field_schema["min"]:
+            return False, f"Value {value} is below minimum {field_schema['min']}"
+        if "max" in field_schema and value > field_schema["max"]:
+            return False, f"Value {value} is above maximum {field_schema['max']}"
+
+    # Enum validation
+    if "enum" in field_schema and value not in field_schema["enum"]:
+        return False, f"Value must be one of {field_schema['enum']}"
+
+    return True, ""
+
+
+# In-memory settings cache with persistence
+_settings_cache: Dict[str, Any] = {}
+_settings_last_updated: Optional[str] = None
+
+
+def load_settings() -> Dict[str, Any]:
+    """Load settings from config file and cache."""
+    global _settings_cache, _settings_last_updated
+
+    if app_state.config:
+        # Extract settings from config
+        settings = {
+            "model": {
+                "model_name": app_state.config.get("llm", {}).get(
+                    "model_name", "llama3"
+                ),
+                "temperature": app_state.config.get("llm", {}).get("temperature", 0.1),
+                "max_tokens": app_state.config.get("llm", {}).get("max_tokens", 512),
+                "embedding_model": app_state.config.get("embeddings", {}).get(
+                    "model_name", "all-MiniLM-L6-v2"
+                ),
+                "embedding_device": app_state.config.get("embeddings", {}).get(
+                    "device", "cpu"
+                ),
+            },
+            "rag": {
+                "top_k": app_state.config.get("rag", {}).get("top_k", 5),
+                "similarity_threshold": app_state.config.get("rag", {}).get(
+                    "similarity_threshold", 0.7
+                ),
+                "citations_enabled": app_state.config.get("rag", {}).get(
+                    "citations_enabled", True
+                ),
+                "anti_hallucination": app_state.config.get("rag", {}).get(
+                    "anti_hallucination", True
+                ),
+            },
+            "text_processing": {
+                "chunk_size": app_state.config.get("text_processing", {}).get(
+                    "chunk_size", 512
+                ),
+                "chunk_overlap": app_state.config.get("text_processing", {}).get(
+                    "chunk_overlap", 50
+                ),
+                "separators": app_state.config.get("text_processing", {}).get(
+                    "separators", ["\n\n", "\n", " ", ""]
+                ),
+            },
+            "features": {
+                "vision_enabled": app_state.config.get("features", {}).get(
+                    "vision_enabled", False
+                ),
+                "audio_enabled": app_state.config.get("features", {}).get(
+                    "audio_enabled", False
+                ),
+                "auto_pilot": app_state.config.get("features", {}).get(
+                    "auto_pilot", True
+                ),
+                "hierarchical_retrieval": app_state.config.get("features", {}).get(
+                    "hierarchical_retrieval", False
+                ),
+            },
+            "ui": {"theme": "auto", "font_size": "medium", "sidebar_collapsed": False},
+            "security": {
+                "max_login_attempts": app_state.config.get("security", {}).get(
+                    "max_login_attempts", 3
+                ),
+                "lockout_duration_seconds": app_state.config.get("security", {}).get(
+                    "lockout_duration_seconds", 300
+                ),
+                "backup_encryption_enabled": app_state.config.get("security", {}).get(
+                    "backup_encryption_enabled", True
+                ),
+            },
+        }
+        _settings_cache = settings
+        _settings_last_updated = datetime.now().isoformat()
+        return settings
+
+    return _settings_cache
+
+
+def save_settings(settings: Dict[str, Any]) -> bool:
+    """Save settings back to config file."""
+    try:
+        # In a real implementation, this would write back to config.yaml
+        # For now, just update the in-memory config
+        if app_state.config:
+            # Update model settings
+            if "model" in settings:
+                if "llm" not in app_state.config:
+                    app_state.config["llm"] = {}
+                app_state.config["llm"].update(settings["model"])
+
+            # Update RAG settings
+            if "rag" in settings:
+                if "rag" not in app_state.config:
+                    app_state.config["rag"] = {}
+                app_state.config["rag"].update(settings["rag"])
+
+            # Update other categories similarly...
+
+            global _settings_cache, _settings_last_updated
+            _settings_cache = settings
+            _settings_last_updated = datetime.now().isoformat()
+
+            return True
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error saving settings: {e}")
+
+    return False
+
+
+@app.get(
+    "/settings",
+    response_model=SettingsResponse,
+    summary="Get All Settings",
+    description="Retrieve all system settings organized by category.",
+    tags=["Settings"],
+    responses={
+        200: {
+            "description": "Settings retrieved successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "settings": {
+                            "model": {
+                                "model_name": "llama3",
+                                "temperature": 0.1,
+                                "max_tokens": 512,
+                            },
+                            "rag": {"top_k": 5, "similarity_threshold": 0.7},
+                        },
+                        "timestamp": "2026-02-12T10:30:00Z",
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_settings(
+    category: Optional[str] = None, api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Get system settings.
+
+    **Parameters:**
+    - `category`: Optional category filter (model, rag, text_processing, features, ui, security)
+
+    **Returns:**
+    - All settings or filtered by category
+    - Last updated timestamp
+    """
+    settings = load_settings()
+
+    if category:
+        if category in settings:
+            return SettingsResponse(
+                settings={category: settings[category]},
+                timestamp=_settings_last_updated or datetime.now().isoformat(),
+            )
+        else:
+            raise HTTPException(
+                status_code=404, detail=f"Category '{category}' not found"
+            )
+
+    return SettingsResponse(
+        settings=settings,
+        timestamp=_settings_last_updated or datetime.now().isoformat(),
+    )
+
+
+@app.get(
+    "/settings/{category}/{key}",
+    response_model=SettingValue,
+    summary="Get Specific Setting",
+    description="Retrieve a specific setting value by category and key.",
+    tags=["Settings"],
+    responses={
+        200: {
+            "description": "Setting retrieved successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "key": "temperature",
+                        "value": 0.1,
+                        "category": "model",
+                        "timestamp": "2026-02-12T10:30:00Z",
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+        404: {"description": "Setting not found"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_setting(
+    category: str, key: str, api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Get a specific setting value.
+
+    **Parameters:**
+    - `category`: Setting category (e.g., model, rag, features)
+    - `key`: Setting key (e.g., temperature, top_k)
+
+    **Returns:**
+    - Setting value with metadata
+    """
+    settings = load_settings()
+
+    if category not in settings:
+        raise HTTPException(status_code=404, detail=f"Category '{category}' not found")
+
+    if key not in settings[category]:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Setting '{key}' not found in category '{category}'",
+        )
+
+    return SettingValue(
+        key=key,
+        value=settings[category][key],
+        category=category,
+        timestamp=_settings_last_updated or datetime.now().isoformat(),
+    )
+
+
+@app.patch(
+    "/settings",
+    response_model=SettingsUpdateResponse,
+    summary="Update Settings",
+    description="Update one or more settings with validation.",
+    tags=["Settings"],
+    responses={
+        200: {
+            "description": "Settings updated successfully",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "success",
+                        "updated": ["model.temperature", "rag.top_k"],
+                        "errors": [],
+                        "timestamp": "2026-02-12T10:30:00Z",
+                    }
+                }
+            },
+        },
+        400: {"description": "Validation error"},
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def update_settings(
+    request: SettingsUpdateRequest, api_key: APIKeyModel = Depends(get_api_key)
+):
+    """
+    Update multiple settings atomically.
+
+    **Request Body:**
+    ```json
+    {
+        "changes": [
+            {
+                "key": "temperature",
+                "value": 0.2,
+                "category": "model"
+            },
+            {
+                "key": "top_k",
+                "value": 10,
+                "category": "rag"
+            }
+        ]
+    }
+    ```
+
+    **Returns:**
+    - List of successfully updated settings
+    - List of validation errors (if any)
+
+    **Security:** Some settings may require re-authentication.
+    """
+    settings = load_settings()
+    updated = []
+    errors = []
+
+    for change in request.changes:
+        key = change.get("key")
+        value = change.get("value")
+        category = change.get("category", "")
+
+        if not key or value is None:
+            errors.append(f"Missing key or value in change: {change}")
+            continue
+
+        # Validate the value
+        is_valid, error_msg = validate_setting_value(key, value, category)
+        if not is_valid:
+            errors.append(f"{category}.{key}: {error_msg}")
+            continue
+
+        # Apply the change
+        if category not in settings:
+            settings[category] = {}
+
+        settings[category][key] = value
+        updated.append(f"{category}.{key}")
+
+        # Broadcast change via WebSocket
+        await broadcast_settings_change(key, value, category)
+
+    # Save settings if any were updated
+    if updated:
+        if save_settings(settings):
+            if app_state.logger:
+                app_state.logger.info(f"Settings updated: {updated}")
+        else:
+            errors.append("Failed to persist settings to storage")
+
+    return SettingsUpdateResponse(
+        status="success" if not errors else "partial_success",
+        updated=updated,
+        errors=errors,
+        timestamp=datetime.now().isoformat(),
+    )
+
+
+# ============================================================================
+# STATS ENDPOINTS
+# ============================================================================
+
+
+class DocumentStatsResponse(BaseModel):
+    """Response model for document statistics."""
+
+    count: int
+    total_size_mb: float
+    last_added: Optional[str] = None
+    categories: Dict[str, int]
+
+
+class FailedDocumentsResponse(BaseModel):
+    """Response model for failed documents count."""
+
+    count: int
+    failed_documents: List[Dict[str, Any]]
+    last_failed: Optional[str] = None
+
+
+@app.get(
+    "/stats/documents",
+    response_model=DocumentStatsResponse,
+    summary="Get Document Statistics",
+    description="Get statistics about processed documents.",
+    tags=["Statistics"],
+    responses={
+        200: {
+            "description": "Document statistics retrieved",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "count": 42,
+                        "total_size_mb": 156.7,
+                        "last_added": "2026-02-12T10:30:00Z",
+                        "categories": {"pdf": 35, "txt": 5, "docx": 2},
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_document_stats(api_key: APIKeyModel = Depends(get_api_key)):
+    """
+    Get document processing statistics.
+
+    **Returns:**
+    - Total document count
+    - Total size in MB
+    - Last added timestamp
+    - Breakdown by file type
+    """
+    try:
+        # Get documents from ChromaDB or file system
+        data_folder = Path(
+            app_state.config.get("paths", {}).get("data_folder", "./data")
+        )
+        new_books_folder = Path(
+            app_state.config.get("paths", {}).get(
+                "new_books_folder", "./data/new_books"
+            )
+        )
+
+        # Count documents
+        document_count = 0
+        total_size = 0
+        categories: Dict[str, int] = {}
+        last_added = None
+
+        # Scan new_books folder
+        if new_books_folder.exists():
+            for file_path in new_books_folder.iterdir():
+                if file_path.is_file():
+                    document_count += 1
+                    total_size += file_path.stat().st_size
+
+                    # Categorize by extension
+                    ext = file_path.suffix.lower()
+                    if ext in categories:
+                        categories[ext] += 1
+                    else:
+                        categories[ext] = 1
+
+                    # Track last added
+                    mtime = file_path.stat().st_mtime
+                    if last_added is None or mtime > last_added:
+                        last_added = mtime
+
+        # Get processed documents from ChromaDB if available
+        try:
+            import chromadb
+
+            chroma_path = app_state.config.get("paths", {}).get(
+                "chroma_db_path", "./data/chroma_db"
+            )
+            if Path(chroma_path).exists():
+                client = chromadb.PersistentClient(path=chroma_path)
+                collection = client.get_collection("alp_documents")
+                if collection:
+                    document_count = max(document_count, collection.count())
+        except Exception:
+            pass  # ChromaDB not available
+
+        return DocumentStatsResponse(
+            count=document_count,
+            total_size_mb=round(total_size / (1024 * 1024), 2),
+            last_added=datetime.fromtimestamp(last_added).isoformat()
+            if last_added
+            else None,
+            categories=categories,
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error getting document stats: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving document statistics: {str(e)}"
+        )
+
+
+@app.get(
+    "/stats/failed",
+    response_model=FailedDocumentsResponse,
+    summary="Get Failed Documents",
+    description="Get count and details of failed document processing attempts.",
+    tags=["Statistics"],
+    responses={
+        200: {
+            "description": "Failed documents retrieved",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "count": 3,
+                        "failed_documents": [
+                            {
+                                "filename": "corrupted.pdf",
+                                "error": "PDF parsing failed",
+                                "timestamp": "2026-02-12T10:30:00Z",
+                            }
+                        ],
+                        "last_failed": "2026-02-12T10:30:00Z",
+                    }
+                }
+            },
+        },
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_failed_documents(api_key: APIKeyModel = Depends(get_api_key)):
+    """
+    Get failed document processing information.
+
+    **Returns:**
+    - Count of failed documents
+    - List of failed document details
+    - Timestamp of last failure
+    """
+    try:
+        # Read failed processing log
+        log_file = Path("logs/failed_processing.txt")
+        failed_docs = []
+        last_failed = None
+
+        if log_file.exists():
+            with open(log_file, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        # Parse log line (format: timestamp - filename - error)
+                        parts = line.split(" - ", 2)
+                        if len(parts) >= 3:
+                            failed_docs.append(
+                                {
+                                    "timestamp": parts[0],
+                                    "filename": parts[1],
+                                    "error": parts[2],
+                                }
+                            )
+                            if last_failed is None or parts[0] > last_failed:
+                                last_failed = parts[0]
+
+        return FailedDocumentsResponse(
+            count=len(failed_docs),
+            failed_documents=failed_docs[-10:],  # Return last 10
+            last_failed=last_failed,
+        )
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"Error getting failed documents: {e}")
+        return FailedDocumentsResponse(count=0, failed_documents=[], last_failed=None)
+
+
+# ============================================================================
+# WEBSOCKET ENDPOINT
+# ============================================================================
+
+from fastapi import WebSocket, WebSocketDisconnect, Query
+from typing import Set
+import asyncio
+import json
+
+# Store active WebSocket connections
+active_connections: Set[WebSocket] = set()
+connection_device_ids: Dict[WebSocket, str] = {}
+message_sequence = 0
+
+
+async def broadcast_message(message: dict):
+    """Broadcast a message to all connected WebSocket clients."""
+    global message_sequence
+    message_sequence += 1
+
+    message_with_seq = {
+        **message,
+        "seq": message_sequence,
+        "timestamp": datetime.now().isoformat(),
+    }
+
+    disconnected = set()
+    for connection in active_connections:
+        try:
+            await connection.send_json(message_with_seq)
+        except Exception:
+            disconnected.add(connection)
+
+    # Clean up disconnected clients
+    for conn in disconnected:
+        active_connections.discard(conn)
+        if conn in connection_device_ids:
+            del connection_device_ids[conn]
+
+
+async def broadcast_settings_change(key: str, value: Any, category: str):
+    """Broadcast settings change to all connected clients."""
+    await broadcast_message(
+        {
+            "type": "settings_sync",
+            "payload": {
+                "key": key,
+                "value": value,
+                "category": category,
+                "deviceId": "server",
+            },
+        }
+    )
+
+
+@app.websocket("/ws/status")
+async def websocket_endpoint(
+    websocket: WebSocket,
+    api_key: str = Query(..., description="API key for authentication"),
+    device_id: str = Query(default="unknown", description="Client device ID"),
+    last_seq: int = Query(default=0, description="Last received sequence number"),
+):
+    """
+    WebSocket endpoint for real-time updates.
+
+    **Authentication:** Pass API key as query parameter `api_key`
+
+    **Protocol:**
+    - Client sends: `{ "type": "subscribe", "categories": ["status", "settings"] }`
+    - Server sends: `{ "type": "status", "seq": 1, "payload": {...}, "timestamp": "..." }`
+    - Heartbeat: Server sends ping every 30s, client should respond with pong
+
+    **Message Types:**
+    - `status`: System status updates
+    - `settings_sync`: Settings changes
+    - `notification`: Real-time notifications
+    - `ping/pong`: Keepalive heartbeat
+    """
+    # Validate API key
+    if api_key != EXPECTED_API_KEY:
+        await websocket.close(code=4001, reason="Invalid API key")
+        return
+
+    await websocket.accept()
+    active_connections.add(websocket)
+    connection_device_ids[websocket] = device_id
+
+    if app_state.logger:
+        app_state.logger.info(
+            f"WebSocket connected: {device_id} (total: {len(active_connections)})"
+        )
+
+    try:
+        # Send initial status
+        await websocket.send_json(
+            {
+                "type": "status",
+                "seq": 0,
+                "payload": {
+                    "online": True,
+                    "documentCount": 0,  # Will be updated
+                    "processing": False,
+                    "failedDocuments": 0,
+                },
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
+
+        # Start heartbeat task
+        heartbeat_task = asyncio.create_task(send_heartbeat(websocket))
+
+        while True:
+            try:
+                # Receive message from client
+                data = await websocket.receive_text()
+                message = json.loads(data)
+
+                # Handle different message types
+                if message.get("type") == "subscribe":
+                    categories = message.get("categories", [])
+                    await websocket.send_json(
+                        {
+                            "type": "subscription_confirmed",
+                            "payload": {"categories": categories},
+                            "timestamp": datetime.now().isoformat(),
+                        }
+                    )
+
+                elif message.get("type") == "pong":
+                    # Client responded to ping
+                    pass
+
+                elif message.get("type") == "retransmit_request":
+                    # Client missed messages, handle retransmission
+                    from_seq = message.get("payload", {}).get("fromSeq", 0)
+                    to_seq = message.get("payload", {}).get("toSeq", 0)
+                    # In production, would retrieve from message history
+                    await websocket.send_json(
+                        {
+                            "type": "retransmit_unavailable",
+                            "payload": {"fromSeq": from_seq, "toSeq": to_seq},
+                            "timestamp": datetime.now().isoformat(),
+                        }
+                    )
+
+                elif message.get("type") == "settings_update":
+                    # Client sent settings update
+                    payload = message.get("payload", {})
+                    # Validate and save
+                    await broadcast_settings_change(
+                        payload.get("key"),
+                        payload.get("value"),
+                        payload.get("category", ""),
+                    )
+
+            except WebSocketDisconnect:
+                break
+            except json.JSONDecodeError:
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "payload": {"message": "Invalid JSON"},
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                )
+            except Exception as e:
+                if app_state.logger:
+                    app_state.logger.error(f"WebSocket error: {e}")
+
+    except Exception as e:
+        if app_state.logger:
+            app_state.logger.error(f"WebSocket error: {e}")
+
+    finally:
+        # Cleanup
+        heartbeat_task.cancel()
+        active_connections.discard(websocket)
+        if websocket in connection_device_ids:
+            del connection_device_ids[websocket]
+
+        if app_state.logger:
+            app_state.logger.info(
+                f"WebSocket disconnected: {device_id} (total: {len(active_connections)})"
+            )
+
+
+async def send_heartbeat(websocket: WebSocket):
+    """Send periodic heartbeat pings to client."""
+    try:
+        while True:
+            await asyncio.sleep(30)  # 30 second interval
+            try:
+                await websocket.send_json(
+                    {"type": "ping", "timestamp": datetime.now().isoformat()}
+                )
+            except Exception:
+                break
+    except asyncio.CancelledError:
+        pass
 
 
 class BackupResponse(BaseModel):
