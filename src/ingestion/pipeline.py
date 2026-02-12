@@ -101,6 +101,22 @@ class UniversalLoader:
 
         self.logger.info("UniversalLoader initialized")
 
+    def is_source_supported(self, source: str) -> bool:
+        """
+        Check if a source is supported by this loader.
+
+        Args:
+            source: URL or file path to check
+
+        Returns:
+            True if the source type is supported, False otherwise
+        """
+        try:
+            source_type = self._detect_source_type(source)
+            return source_type in ["youtube", "audio", "video", "pdf"]
+        except ValueError:
+            return False
+
     def load(self, source: str, use_vision: bool = False, **kwargs) -> Optional[str]:
         """
         Load content from any source (URL, file path).
