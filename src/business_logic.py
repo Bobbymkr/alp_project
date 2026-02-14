@@ -1,15 +1,15 @@
 """
 Business Logic Module for ALP
-Version: 1.1 (Week 11 - Multi-Perspective Integration)
+Version: 1.0
 Description: Core business operations separated from CLI interface
-Handles document ingestion, chat, audits, performance tuning, and multi-perspective features
+Handles document ingestion, chat, audits, and performance tuning
 """
 
 import json
 import logging
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 # Rich imports for dashboard
 try:
@@ -939,9 +939,9 @@ class ALPBusinessLogic:
         print()
 
         try:
-            from src.utils import load_ingestion_history
+            from src.utils import load_processing_history
 
-            history = load_ingestion_history()
+            history = load_processing_history()
 
             if not history.get("processed_files"):
                 cli_interface.display_error(
@@ -950,6 +950,7 @@ class ALPBusinessLogic:
                 cli_interface.prompt_continue()
                 return False
 
+            # Get the most recent successful ingestions
             recent_successes = []
             for record in history["processed_files"]:
                 if record.get("status") == "success":
@@ -969,15 +970,18 @@ class ALPBusinessLogic:
                 cli_interface.prompt_continue()
                 return False
 
-            test_docs = recent_successes[-10:]
+            # Take the most recent ones (limit to reasonable number)
+            test_docs = recent_successes[-10:]  # Last 10 successful ingestions
 
             cli_interface.display_info(
                 f"Found {len(test_docs)} recently ingested documents to test."
             )
             print()
 
+            # Run auto-pilot on these documents
             result = self.auto_pilot_ingestion(test_docs)
 
+            # Display results
             cli_interface.display_success("Manual auto-pilot test completed!")
             print(
                 f"Audited: {result.get('total_passed', 0)}/{result.get('total_audited', 0)} documents"
@@ -991,317 +995,3 @@ class ALPBusinessLogic:
 
         cli_interface.prompt_continue()
         return True
-
-    def perspective_chat(self, cli_interface: ALPCLI) -> bool:
-        """
-        Interactive multi-perspective chat with the knowledge base.
-
-        Args:
-            cli_interface: CLI interface for user interaction
-
-        Returns:
-            True if chat was successful, False otherwise
-        """
-        chroma_db_dir = self.config.get("paths", {}).get(
-            "chroma_db_dir", "data/chroma_db"
-        )
-
-        if not os.path.exists(chroma_db_dir):
-            cli_interface.display_error("No knowledge base found!")
-            cli_interface.display_info(
-                "Please ingest documents first (Option 1: Ingest New Books)"
-            )
-            cli_interface.prompt_continue()
-            return False
-
-        perspectives_enabled = self.config.get("features", {}).get(
-            "perspectives_enabled", False
-        )
-        if not perspectives_enabled:
-            cli_interface.display_error("Multi-perspective mode is disabled.")
-            cli_interface.display_info("Enable 'perspectives_enabled' in config.yaml")
-            cli_interface.prompt_continue()
-            return False
-
-        cli_interface.display_info("Initializing multi-perspective chat engine...")
-        print()
-
-        chat_engine = create_chat_engine(self.config, self.logger)
-
-        if not chat_engine:
-            cli_interface.display_error("Failed to initialize chat engine")
-            cli_interface.prompt_continue()
-            return False
-
-        if not hasattr(chat_engine, "ask_question_with_perspectives"):
-            cli_interface.display_error(
-                "Multi-perspective mode not available in chat engine."
-            )
-            cli_interface.prompt_continue()
-            return False
-
-        cli_interface.display_perspective_chat_welcome()
-
-        current_domain = None
-
-        while True:
-            try:
-                question, domain = cli_interface.get_perspective_chat_input()
-
-                if not question:
-                    continue
-
-                if question.lower() in ["exit", "quit", "q"]:
-                    cli_interface.display_success("Returning to main menu...")
-                    break
-
-                if domain:
-                    current_domain = domain
-
-                result = chat_engine.ask_question_with_perspectives(
-                    question, domain=current_domain
-                )
-
-                cli_interface.display_perspective_response(result)
-
-            except KeyboardInterrupt:
-                print("\n\n[PASS] Chat interrupted. Returning to main menu...")
-                break
-            except Exception as e:
-                print(f"\n[FAIL] Error: {e}")
-                self.logger.error(f"Error in perspective chat loop: {e}")
-
-        print()
-        cli_interface.prompt_continue()
-        return True
-
-    def manage_domains(self, cli_interface: ALPCLI) -> bool:
-        """
-        Domain management interface.
-
-        Args:
-            cli_interface: CLI interface for user interaction
-
-        Returns:
-            True if management was successful, False otherwise
-        """
-        try:
-            from src.perspective import DomainRegistry
-        except ImportError:
-            cli_interface.display_error("Domain management module not available.")
-            cli_interface.display_info("Ensure perspective module is installed.")
-            cli_interface.prompt_continue()
-            return False
-
-        registry = DomainRegistry(self.config, self.logger)
-
-        while True:
-            choice = cli_interface.display_domain_menu()
-
-            if choice == "0":
-                break
-            elif choice == "1":
-                domains = registry.list_domains()
-                cli_interface.display_domains_list(
-                    [
-                        {
-                            "domain_id": d.domain_id,
-                            "name": d.name,
-                            "status": d.status,
-                            "total_chunks": d.total_chunks,
-                            "sources_count": len(d.sources),
-                            "conflict_clusters": d.conflict_clusters,
-                        }
-                        for d in domains
-                    ]
-                )
-                cli_interface.prompt_continue()
-            elif choice == "2":
-                domain_data = cli_interface.get_domain_creation_input()
-                if domain_data:
-                    try:
-                        domain = registry.create_domain(
-                            domain_id=domain_data["domain_id"],
-                            name=domain_data["name"],
-                            description=domain_data.get("description", ""),
-                        )
-                        cli_interface.display_success(
-                            f"Domain '{domain.name}' created with status: {domain.status}"
-                        )
-                    except Exception as e:
-                        cli_interface.display_error(f"Failed to create domain: {e}")
-                cli_interface.prompt_continue()
-            elif choice == "3":
-                domain_id = input("Enter Domain ID: ").strip()
-                if domain_id:
-                    domain = registry.get_domain(domain_id)
-                    if domain:
-                        cli_interface.display_domain_status(
-                            {
-                                "domain_id": domain.domain_id,
-                                "name": domain.name,
-                                "status": domain.status,
-                                "total_chunks": domain.total_chunks,
-                                "sources_count": len(domain.sources),
-                                "perspectives_breakdown": domain.perspectives_count,
-                                "conflict_clusters": domain.conflict_clusters,
-                            }
-                        )
-                    else:
-                        cli_interface.display_error(f"Domain '{domain_id}' not found.")
-                cli_interface.prompt_continue()
-            elif choice == "4":
-                source_data = cli_interface.get_domain_source_input()
-                if source_data:
-                    try:
-                        from src.perspective.models import DomainSource
-
-                        domain = registry.get_domain(source_data["domain_id"])
-                        if domain:
-                            source = DomainSource(
-                                source_id=f"src_{len(domain.sources) + 1}",
-                                source_type=source_data["source_type"],
-                                url_or_path=source_data["url_or_path"],
-                                title=source_data["title"],
-                                author_or_channel=source_data.get(
-                                    "author_or_channel", "Unknown"
-                                ),
-                            )
-                            registry.add_source(source_data["domain_id"], source)
-                            cli_interface.display_success(
-                                f"Source '{source.title}' added to domain."
-                            )
-                        else:
-                            cli_interface.display_error(
-                                f"Domain '{source_data['domain_id']}' not found."
-                            )
-                    except Exception as e:
-                        cli_interface.display_error(f"Failed to add source: {e}")
-                cli_interface.prompt_continue()
-            elif choice == "5":
-                domain_id = input("Enter Domain ID: ").strip()
-                if domain_id:
-                    domain = registry.get_domain(domain_id)
-                    if domain:
-                        pending = [
-                            s for s in domain.sources if s.status == "pending_approval"
-                        ]
-                        if pending:
-                            print(f"\nPending sources for '{domain.name}':")
-                            for i, source in enumerate(pending, 1):
-                                print(f"  {i}. {source.title} ({source.source_type})")
-
-                            source_idx = input(
-                                "\nEnter source number to approve (or 'q' to cancel): "
-                            ).strip()
-                            if source_idx.isdigit():
-                                idx = int(source_idx) - 1
-                                if 0 <= idx < len(pending):
-                                    approved = registry.approve_source(
-                                        domain_id,
-                                        pending[idx].source_id,
-                                        "cli_user",
-                                    )
-                                    if approved:
-                                        cli_interface.display_success(
-                                            f"Source '{pending[idx].title}' approved."
-                                        )
-                                    else:
-                                        cli_interface.display_error(
-                                            "Failed to approve source."
-                                        )
-                        else:
-                            cli_interface.display_info("No pending sources to approve.")
-                    else:
-                        cli_interface.display_error(f"Domain '{domain_id}' not found.")
-                cli_interface.prompt_continue()
-
-        return True
-
-    def view_conflicts(self, cli_interface: ALPCLI) -> bool:
-        """
-        Conflict viewing interface.
-
-        Args:
-            cli_interface: CLI interface for user interaction
-
-        Returns:
-            True if viewing was successful, False otherwise
-        """
-        while True:
-            choice = cli_interface.display_conflicts_menu()
-
-            if choice == "0":
-                break
-            elif choice == "1":
-                conflicts = self._load_conflicts()
-                cli_interface.display_conflicts_list(conflicts)
-                cli_interface.prompt_continue()
-            elif choice == "2":
-                conflict_id = input("Enter Conflict ID: ").strip()
-                if conflict_id:
-                    conflict = self._load_conflict(conflict_id)
-                    if conflict:
-                        cli_interface.display_conflict_detail(conflict)
-                    else:
-                        cli_interface.display_error(
-                            f"Conflict '{conflict_id}' not found."
-                        )
-                cli_interface.prompt_continue()
-            elif choice == "3":
-                domain = input("Enter Domain: ").strip()
-                if domain:
-                    conflicts = self._load_conflicts(domain=domain)
-                    cli_interface.display_conflicts_list(conflicts)
-                cli_interface.prompt_continue()
-
-        return True
-
-    def _load_conflicts(self, domain: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Load conflicts from cache directory."""
-        conflicts = []
-
-        conflict_config = self.config.get("perspectives", {}).get(
-            "conflict_detection", {}
-        )
-        cache_dir = conflict_config.get("cache_dir", "data/conflict_cache")
-
-        if not os.path.exists(cache_dir):
-            return conflicts
-
-        for filename in os.listdir(cache_dir):
-            if filename.endswith(".json"):
-                try:
-                    with open(os.path.join(cache_dir, filename)) as f:
-                        data = json.load(f)
-                        if domain and data.get("domain") != domain:
-                            continue
-                        conflicts.append(
-                            {
-                                "cluster_id": filename.replace(".json", ""),
-                                "topic": data.get("topic", "Unknown"),
-                                "domain": data.get("domain", "general"),
-                                "consensus_score": data.get("consensus_score", 0.5),
-                            }
-                        )
-                except Exception:
-                    continue
-
-        return conflicts
-
-    def _load_conflict(self, conflict_id: str) -> Optional[Dict[str, Any]]:
-        """Load a specific conflict by ID."""
-        conflict_config = self.config.get("perspectives", {}).get(
-            "conflict_detection", {}
-        )
-        cache_dir = conflict_config.get("cache_dir", "data/conflict_cache")
-        conflict_file = os.path.join(cache_dir, f"{conflict_id}.json")
-
-        if not os.path.exists(conflict_file):
-            return None
-
-        try:
-            with open(conflict_file) as f:
-                return json.load(f)
-        except Exception:
-            return None

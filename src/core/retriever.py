@@ -1,118 +1,55 @@
 """
-Retriever Utilities Module for ALP
+Core Retriever Utilities for ALP
 
-Provides chunk filtering and relevance scoring for RAG pipeline.
+Provides standalone retrieval utility functions used across the system.
+The Retriever class (full implementation) lives in src/chat/retriever.py.
+This module provides stateless utility functions only.
+
+Canonical import path: from src.core import filter_retrieved_chunks
 """
 
 from typing import Any, Dict, List
 
 
-def filter_retrieved_chunks(question: str, retrieved_chunks: list) -> list:
+def filter_retrieved_chunks(question: str, retrieved_chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
-    Filter retrieved chunks to find "True Sources."
+    Filter retrieved chunks to find True Sources.
 
-    Only keeps chunks that actually answer the question.
-    Prevents fake citations by ensuring relevance.
+    Removes chunks below the relevance threshold and deduplicates
+    by content hash to give the LLM a clean, high-signal context.
 
     Args:
-        question: User's question
-        retrieved_chunks: List of chunks with structure:
-            [{"content": str, "metadata": dict, "similarity": float}]
+        question: The user's original question (used for future keyword filtering)
+        retrieved_chunks: List of chunk dicts with 'content', 'metadata', 'similarity'
 
     Returns:
-        List of chunks that pass relevance check
+        Filtered list of relevant chunks. May be empty if nothing passes threshold.
     """
     if not retrieved_chunks:
         return []
 
-    question_words = set(question.lower().split())
+    SIMILARITY_THRESHOLD = 0.3  # Minimum cosine similarity to be considered a True Source
+    MAX_CHUNKS = 8              # Cap to keep context window manageable
 
-    stop_words = {
-        "what",
-        "how",
-        "when",
-        "where",
-        "why",
-        "which",
-        "who",
-        "is",
-        "are",
-        "was",
-        "were",
-        "the",
-        "a",
-        "an",
-        "in",
-        "of",
-        "to",
-        "for",
-        "with",
-        "by",
-        "on",
-        "at",
-        "from",
-    }
-    question_words = question_words - stop_words
-
-    good_chunks: List[Dict[str, Any]] = []
+    seen_content_hashes = set()
+    filtered = []
 
     for chunk in retrieved_chunks:
-        content = chunk.get("content", "")
+        # Similarity gate
         similarity = chunk.get("similarity", 0.0)
-
-        if not content:
+        if similarity < SIMILARITY_THRESHOLD:
             continue
 
-        chunk_words = set(content.lower().split())
-        keyword_overlap = len(question_words.intersection(chunk_words))
+        # Dedup by content fingerprint (first 200 chars)
+        content = chunk.get("content", "")
+        content_key = content[:200].strip().lower()
+        if content_key in seen_content_hashes:
+            continue
+        seen_content_hashes.add(content_key)
 
-        answer_indicators = [
-            "is",
-            "are",
-            "was",
-            "were",
-            "because",
-            "therefore",
-            "thus",
-            "means",
-            "defined",
-            "refers",
-            "involves",
-            "process",
-            "method",
-            "causes",
-            "results",
-            "leads",
-            "produces",
-            "creates",
-            "makes",
-        ]
-        semantic_score = 0
-        content_lower = content.lower()
-        for indicator in answer_indicators:
-            if indicator in content_lower:
-                semantic_score += 1
+        filtered.append(chunk)
 
-        length_score = min(len(content.split()) / 20, 5)
+        if len(filtered) >= MAX_CHUNKS:
+            break
 
-        similarity_score = similarity * 5
-
-        total_score = (
-            keyword_overlap * 0.3
-            + semantic_score * 0.2
-            + length_score * 0.2
-            + similarity_score * 0.3
-        )
-
-        relevance_threshold = 2.5
-
-        if total_score >= relevance_threshold:
-            good_chunks.append(chunk)
-
-    if not good_chunks and retrieved_chunks:
-        sorted_chunks = sorted(
-            retrieved_chunks, key=lambda x: x.get("similarity", 0.0), reverse=True
-        )
-        good_chunks = sorted_chunks[:3]
-
-    return good_chunks
+    return filtered
