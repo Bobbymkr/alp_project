@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """
 Test script to verify the batch chat endpoint functionality.
-
-SECURITY: API key must be set via ALP_API_KEY environment variable.
-Run: export ALP_API_KEY=your-secure-key
 """
 
-import os
 import requests
 import sys
 
@@ -14,16 +10,7 @@ import sys
 def test_batch_chat():
     """Test the batch chat endpoint."""
     base_url = "http://localhost:8000"
-
-    # SECURITY: Get API key from environment variable
-    api_key = os.environ.get("ALP_API_KEY")
-    if not api_key:
-        print("ERROR: ALP_API_KEY environment variable not set.")
-        print("Set it with: export ALP_API_KEY=your-secure-key")
-        print(
-            "Generate a key: python -c \"import secrets; print('sk-alp-' + secrets.token_urlsafe(32))\""
-        )
-        return False
+    api_key = "test-key"  # Replace with your actual API key
 
     # Test queries
     queries = [
