@@ -1,17 +1,17 @@
 """
 CLI Interface Module for ALP
-Version: 1.0
+Version: 1.1 (Week 11 - Multi-Perspective Integration)
 Description: Command-line interface and menu system for ALP application
 Separated from main.py for better code organization
 """
 
 from getpass import getpass
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
-# Rich imports for dashboard
 try:
     from rich.console import Console
     from rich.table import Table
+    from rich.panel import Panel
 
     RICH_AVAILABLE = True
 except ImportError:
@@ -46,6 +46,9 @@ class ALPCLI:
         print("6. Settings")
         print("7. Manual Auto-Pilot Test")
         print("8. Performance Tuning (Week 10)")
+        print("9. Multi-Perspective Chat")
+        print("10. Domain Management")
+        print("11. View Conflicts")
         print("0. Exit")
         print()
 
@@ -53,9 +56,9 @@ class ALPCLI:
         """Get and validate user menu choice."""
         while True:
             choice = input("Enter your choice: ").strip()
-            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
+            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]:
                 return choice
-            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 8.")
+            print("\n[FAIL] Invalid choice. Please enter a number between 0 and 11.")
 
     def handle_first_run_setup(self) -> bool:
         """
@@ -352,3 +355,266 @@ class ALPCLI:
             f"\nPress Enter when ready to {test_name} (or 's' to skip): "
         ).strip()
         return ready.lower() != "s"
+
+    def display_perspective_chat_welcome(self) -> None:
+        """Display welcome message for perspective chat."""
+        print("\n" + "=" * 60)
+        print("MULTI-PERSPECTIVE CHAT")
+        print("=" * 60)
+        print("\nThis mode provides balanced analysis with:")
+        print("  - Multiple perspectives (pro/con/neutral)")
+        print("  - Detected conflicts between viewpoints")
+        print("  - Confidence scores per perspective")
+        print("\nCommands:")
+        print("  - Type your question and press Enter")
+        print("  - Type 'exit' or 'quit' to return to main menu")
+        print("  - Type 'domain <name>' to filter by domain")
+        print("=" * 60)
+
+    def get_perspective_chat_input(self) -> tuple:
+        """Get perspective chat input with optional domain filter."""
+        print()
+        user_input = input("You: ").strip()
+
+        if user_input.lower().startswith("domain "):
+            domain = user_input[7:].strip()
+            question = input(f"[Domain: {domain}] Question: ").strip()
+            return question, domain
+
+        return user_input, None
+
+    def display_perspective_response(self, result: Dict[str, Any]) -> None:
+        """Display multi-perspective response."""
+        print("\n" + "-" * 60)
+
+        synthesis = result.get("synthesis", "")
+        print("\nSYNTHESIS:")
+        print(synthesis)
+
+        perspectives = result.get("perspectives", {})
+        if perspectives:
+            print("\nPERSPECTIVES:")
+            for perspective_type, chunks in perspectives.items():
+                if chunks:
+                    count = len(chunks)
+                    print(f"  [{perspective_type.upper()}] {count} source(s)")
+
+        conflicts = result.get("conflicts", [])
+        if conflicts:
+            print(f"\n⚠️  CONFLICTS DETECTED: {len(conflicts)}")
+            for conflict in conflicts[:3]:
+                topic = conflict.get("topic", "Unknown")[:50]
+                consensus = conflict.get("consensus_score", 0.5)
+                print(f"  • {topic} (Consensus: {consensus:.0%})")
+
+        confidences = result.get("confidences", {})
+        if confidences:
+            print("\nCONFIDENCE:")
+            for perspective, confidence in sorted(
+                confidences.items(), key=lambda x: x[1], reverse=True
+            ):
+                bar = "█" * int(confidence * 10)
+                print(f"  {perspective:12} {bar} {confidence:.0%}")
+
+        print("\n" + "-" * 60)
+
+    def display_domain_menu(self) -> str:
+        """Display domain management menu."""
+        print("\n" + "=" * 60)
+        print("DOMAIN MANAGEMENT")
+        print("=" * 60)
+        print("\n1. List All Domains")
+        print("2. Create New Domain")
+        print("3. View Domain Status")
+        print("4. Add Source to Domain")
+        print("5. Approve Pending Sources")
+        print("0. Return to Main Menu")
+        print()
+
+        choice = input("Enter your choice: ").strip()
+        return choice
+
+    def display_domains_list(self, domains: List[Dict[str, Any]]) -> None:
+        """Display list of domains."""
+        if self.console and RICH_AVAILABLE:
+            table = Table(title="Knowledge Domains", show_header=True)
+            table.add_column("ID", style="cyan", width=15)
+            table.add_column("Name", style="magenta", width=25)
+            table.add_column("Status", style="green", width=12)
+            table.add_column("Chunks", justify="right", width=8)
+            table.add_column("Sources", justify="right", width=8)
+
+            for domain in domains:
+                table.add_row(
+                    domain.get("domain_id", ""),
+                    domain.get("name", ""),
+                    domain.get("status", ""),
+                    str(domain.get("total_chunks", 0)),
+                    str(domain.get("sources_count", 0)),
+                )
+
+            self.console.print(table)
+        else:
+            print("\nKNOWLEDGE DOMAINS:")
+            print("-" * 60)
+            for domain in domains:
+                print(
+                    f"  {domain.get('domain_id'):15} | {domain.get('name'):25} | "
+                    f"{domain.get('status'):12} | {domain.get('total_chunks', 0)} chunks"
+                )
+
+    def get_domain_creation_input(self) -> Optional[Dict[str, str]]:
+        """Get input for creating a new domain."""
+        print("\n" + "-" * 60)
+        print("CREATE NEW DOMAIN")
+        print("-" * 60)
+
+        domain_id = input("Domain ID (lowercase, no spaces): ").strip()
+        if not domain_id:
+            return None
+
+        name = input("Domain Name: ").strip()
+        if not name:
+            return None
+
+        description = input("Description (optional): ").strip()
+
+        return {
+            "domain_id": domain_id.lower().replace(" ", "_"),
+            "name": name,
+            "description": description,
+        }
+
+    def get_domain_source_input(self) -> Optional[Dict[str, str]]:
+        """Get input for adding a source to a domain."""
+        print("\n" + "-" * 60)
+        print("ADD SOURCE TO DOMAIN")
+        print("-" * 60)
+
+        domain_id = input("Domain ID: ").strip()
+        if not domain_id:
+            return None
+
+        print("\nSource Types: arxiv, youtube, pdf, web, audio, video")
+        source_type = input("Source Type: ").strip().lower()
+        if not source_type:
+            return None
+
+        url_or_path = input("URL or File Path: ").strip()
+        if not url_or_path:
+            return None
+
+        title = input("Title: ").strip()
+        author = input("Author/Channel (optional): ").strip()
+
+        return {
+            "domain_id": domain_id,
+            "source_type": source_type,
+            "url_or_path": url_or_path,
+            "title": title or "Untitled",
+            "author_or_channel": author or "Unknown",
+        }
+
+    def display_domain_status(self, domain: Dict[str, Any]) -> None:
+        """Display detailed domain status."""
+        if self.console and RICH_AVAILABLE:
+            self.console.print(
+                Panel(
+                    f"[bold]{domain.get('name', 'Unknown')}[/bold]\n"
+                    f"ID: {domain.get('domain_id', '')}\n"
+                    f"Status: {domain.get('status', '')}\n"
+                    f"Chunks: {domain.get('total_chunks', 0)}\n"
+                    f"Sources: {domain.get('sources_count', 0)}\n"
+                    f"Conflicts: {domain.get('conflict_clusters', 0)}",
+                    title="Domain Status",
+                )
+            )
+        else:
+            print("\n" + "-" * 60)
+            print(f"DOMAIN: {domain.get('name', 'Unknown')}")
+            print("-" * 60)
+            print(f"  ID: {domain.get('domain_id', '')}")
+            print(f"  Status: {domain.get('status', '')}")
+            print(f"  Total Chunks: {domain.get('total_chunks', 0)}")
+            print(f"  Sources: {domain.get('sources_count', 0)}")
+            print(f"  Conflict Clusters: {domain.get('conflict_clusters', 0)}")
+
+        perspectives = domain.get("perspectives_breakdown", {})
+        if perspectives:
+            print("\n  Perspective Breakdown:")
+            for perspective, count in perspectives.items():
+                print(f"    - {perspective}: {count}")
+
+    def display_conflicts_menu(self) -> str:
+        """Display conflicts viewing menu."""
+        print("\n" + "=" * 60)
+        print("CONFLICT VIEWER")
+        print("=" * 60)
+        print("\n1. List All Conflicts")
+        print("2. View Conflict Details")
+        print("3. Filter by Domain")
+        print("0. Return to Main Menu")
+        print()
+
+        choice = input("Enter your choice: ").strip()
+        return choice
+
+    def display_conflicts_list(self, conflicts: List[Dict[str, Any]]) -> None:
+        """Display list of conflicts."""
+        if not conflicts:
+            print("\n[INFO] No conflicts detected yet.")
+            return
+
+        if self.console and RICH_AVAILABLE:
+            table = Table(title="Detected Conflicts", show_header=True)
+            table.add_column("ID", style="cyan", width=20)
+            table.add_column("Topic", style="magenta", width=40)
+            table.add_column("Domain", width=12)
+            table.add_column("Consensus", justify="right", width=10)
+
+            for conflict in conflicts:
+                consensus = conflict.get("consensus_score", 0.5)
+                consensus_str = f"{consensus:.0%}"
+                table.add_row(
+                    conflict.get("cluster_id", "")[:20],
+                    conflict.get("topic", "")[:40],
+                    conflict.get("domain", ""),
+                    consensus_str,
+                )
+
+            self.console.print(table)
+        else:
+            print("\nDETECTED CONFLICTS:")
+            print("-" * 60)
+            for conflict in conflicts:
+                topic = conflict.get("topic", "Unknown")[:40]
+                consensus = conflict.get("consensus_score", 0.5)
+                print(f"  {topic:40} | Consensus: {consensus:.0%}")
+
+    def display_conflict_detail(self, conflict: Dict[str, Any]) -> None:
+        """Display detailed conflict information."""
+        print("\n" + "=" * 60)
+        print("CONFLICT DETAILS")
+        print("=" * 60)
+
+        print(f"\nTopic: {conflict.get('topic', 'Unknown')}")
+        print(f"Domain: {conflict.get('domain', 'General')}")
+        print(f"Created: {conflict.get('created_at', 'Unknown')}")
+
+        print("\nCONSENSUS ANALYSIS:")
+        consensus = conflict.get("consensus_score", 0.5)
+        bar_length = int(consensus * 20)
+        print(f"  [{'█' * bar_length}{'░' * (20 - bar_length)}] {consensus:.0%}")
+
+        pro_strength = conflict.get("pro_strength", 0)
+        con_strength = conflict.get("con_strength", 0)
+        print(f"\n  Pro Strength: {pro_strength:.2f}")
+        print(f"  Con Strength: {con_strength:.2f}")
+
+        pro_chunks = conflict.get("pro_chunks", [])
+        con_chunks = conflict.get("con_chunks", [])
+        print(f"\nCHUNKS:")
+        print(f"  Supporting (Pro): {len(pro_chunks)}")
+        print(f"  Opposing (Con): {len(con_chunks)}")
+
+        print("\n" + "-" * 60)

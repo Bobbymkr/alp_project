@@ -1,6 +1,6 @@
 """
 Chat Module for ALP - The Thinker (RAG Pipeline)
-Version: 1.0 (Week 6)
+Version: 1.1 (Week 11 - Multi-Perspective Integration)
 Description: Retrieval-Augmented Generation system for answering questions
 Follows PROJECT RULES: Fail-Soft Policy, Log Everything, Simple Code
 """
@@ -55,6 +55,22 @@ try:
 except ImportError:
     HIERARCHICAL_AVAILABLE = False
     logging.warning("Hierarchical retriever not available in chat module")
+
+try:
+    from src.perspective import (
+        ConflictDetector,
+        ConfidenceCalculator,
+        DomainRegistry,
+        MultiPerspectiveResponse,
+        PerspectiveExtractor,
+        PerspectiveType,
+    )
+    from src.perspective.models import ConflictCluster
+
+    PERSPECTIVE_AVAILABLE = True
+except ImportError:
+    PERSPECTIVE_AVAILABLE = False
+    logging.warning("Perspective module not available in chat module")
 
 
 class ChatEngine:
@@ -152,6 +168,20 @@ class ChatEngine:
             self.logger.warning(
                 "PageIndex enabled but hierarchical retriever not available"
             )
+
+        self.perspectives_enabled = (
+            config.get("features", {}).get("perspectives_enabled", False)
+            and PERSPECTIVE_AVAILABLE
+        )
+
+        self.perspective_extractor: Optional[Any] = None
+        self.conflict_detector: Optional[Any] = None
+        self.confidence_calculator: Optional[Any] = None
+        self.domain_registry: Optional[Any] = None
+
+        if self.perspectives_enabled:
+            self.logger.info("Multi-Perspective mode enabled")
+            self._init_perspective_components()
 
         self.logger.info("ChatEngine initialized")
 
@@ -1023,13 +1053,11 @@ ANSWER:"""
         """
         output = []
 
-        # Add answer
         output.append("ANSWER:")
         output.append("-" * 60)
         output.append(result["answer"])
         output.append("")
 
-        # Add sources if citations enabled
         if self.include_citations and result["sources"]:
             output.append("SOURCES:")
             output.append("-" * 60)
@@ -1040,8 +1068,472 @@ ANSWER:"""
                 )
             output.append("")
 
-        # Add metadata
         output.append(f"Chunks used: {result['chunks_used']}")
+
+        return "\n".join(output)
+
+    def _init_perspective_components(self) -> None:
+        """Initialize perspective-related components."""
+        try:
+            self.confidence_calculator = ConfidenceCalculator(self.config, self.logger)
+            self.logger.info("Confidence calculator initialized")
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize confidence calculator: {e}")
+
+        try:
+            self.domain_registry = DomainRegistry(self.config, self.logger)
+            self.logger.info("Domain registry initialized")
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize domain registry: {e}")
+
+    def _init_perspective_extractor(self) -> Optional[Any]:
+        """Initialize perspective extractor lazily."""
+        if self.perspective_extractor is not None:
+            return self.perspective_extractor
+
+        if not PERSPECTIVE_AVAILABLE or self.llm_pipeline is None:
+            return None
+
+        try:
+            self.perspective_extractor = PerspectiveExtractor(
+                self, self.config, self.logger
+            )
+            self.logger.info("Perspective extractor initialized")
+            return self.perspective_extractor
+        except Exception as e:
+            self.logger.error(f"Failed to initialize perspective extractor: {e}")
+            return None
+
+    def retrieve_with_perspectives(
+        self,
+        question: str,
+        domain: Optional[str] = None,
+        perspective_filter: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Retrieve chunks with perspective metadata filtering.
+
+        Args:
+            question: User question
+            domain: Optional domain filter
+            perspective_filter: Optional list of perspective types to include
+
+        Returns:
+            List of chunks with perspective metadata
+        """
+        if self.collection is None:
+            self.logger.error("ChromaDB collection not initialized")
+            return []
+
+        try:
+            where_filter = None
+            if domain or perspective_filter:
+                conditions = []
+                if domain:
+                    conditions.append({"domain_tags": {"$contains": domain}})
+                if perspective_filter:
+                    if len(perspective_filter) == 1:
+                        conditions.append({"perspective_type": perspective_filter[0]})
+                    else:
+                        conditions.append(
+                            {"perspective_type": {"$in": perspective_filter}}
+                        )
+                if len(conditions) == 1:
+                    where_filter = conditions[0]
+                elif conditions:
+                    where_filter = {"$and": conditions}
+
+            results = self.collection.query(
+                query_texts=[question],
+                n_results=self.retrieval_top_k * 2,
+                where=where_filter,
+                include=["documents", "metadatas", "distances"],
+            )
+
+            chunks = []
+            if results and results["documents"] and len(results["documents"]) > 0:
+                documents = results["documents"][0]
+                metadatas = results["metadatas"][0] if results["metadatas"] else []
+                distances = results["distances"][0] if results["distances"] else []
+
+                for idx, doc in enumerate(documents):
+                    metadata = metadatas[idx] if idx < len(metadatas) else {}
+                    distance = distances[idx] if idx < len(distances) else 1.0
+                    similarity = 1.0 - distance
+
+                    chunk = {
+                        "content": doc,
+                        "metadata": metadata,
+                        "similarity": similarity,
+                        "chunk_id": metadata.get("chunk_id", f"chunk_{idx}"),
+                    }
+
+                    if "perspective_type" not in metadata:
+                        chunk["perspective_type"] = "unclassified"
+                    else:
+                        chunk["perspective_type"] = metadata["perspective_type"]
+
+                    chunks.append(chunk)
+
+            self.logger.info(
+                f"Retrieved {len(chunks)} chunks with perspective filtering"
+            )
+            return chunks
+
+        except Exception as e:
+            self.logger.error(f"Error in retrieve_with_perspectives: {e}")
+            return self.retrieve_context(question)
+
+    def _group_by_perspective(
+        self, chunks: List[Dict[str, Any]]
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Group chunks by perspective type.
+
+        Args:
+            chunks: List of chunks with perspective metadata
+
+        Returns:
+            Dictionary mapping perspective type to list of chunks
+        """
+        grouped: Dict[str, List[Dict[str, Any]]] = {
+            PerspectiveType.PRO.value: [],
+            PerspectiveType.CON.value: [],
+            PerspectiveType.NEUTRAL.value: [],
+            PerspectiveType.VIEWPOINT_A.value: [],
+            PerspectiveType.VIEWPOINT_B.value: [],
+            "unclassified": [],
+        }
+
+        for chunk in chunks:
+            perspective = chunk.get(
+                "perspective_type",
+                chunk.get("metadata", {}).get("perspective_type", "unclassified"),
+            )
+            if perspective in grouped:
+                grouped[perspective].append(chunk)
+            else:
+                grouped["unclassified"].append(chunk)
+
+        return {k: v for k, v in grouped.items() if v}
+
+    def _build_synthesis_prompt(
+        self,
+        question: str,
+        grouped_perspectives: Dict[str, List[Dict[str, Any]]],
+        conflicts: List[Any],
+    ) -> str:
+        """
+        Build prompt for multi-perspective synthesis.
+
+        Args:
+            question: User question
+            grouped_perspectives: Chunks grouped by perspective
+            conflicts: Detected conflict clusters
+
+        Returns:
+            Formatted prompt string
+        """
+        context_parts = []
+
+        for perspective_type, chunks in grouped_perspectives.items():
+            if not chunks:
+                continue
+
+            context_parts.append(f"\n=== {perspective_type.upper()} PERSPECTIVE ===")
+            for idx, chunk in enumerate(chunks[:3], 1):
+                content = chunk.get("content", chunk.get("page_content", ""))
+                source = chunk.get("metadata", {}).get("source_file", "Unknown")
+                context_parts.append(f"[{perspective_type} {idx}, Source: {source}]")
+                context_parts.append(content[:500])
+
+        if conflicts:
+            context_parts.append("\n=== IDENTIFIED CONFLICTS ===")
+            for conflict in conflicts[:3]:
+                context_parts.append(
+                    f"- Topic: {conflict.topic} (Pro: {len(conflict.pro_chunks)}, Con: {len(conflict.con_chunks)})"
+                )
+
+        context = "\n".join(context_parts)
+
+        prompt = f"""You are a balanced AI assistant providing multi-perspective analysis.
+
+INSTRUCTIONS:
+1. Synthesize the different perspectives provided below
+2. Acknowledge conflicting viewpoints where they exist
+3. Present a balanced view without taking sides
+4. Cite sources for each perspective
+5. If perspectives conflict, explain both sides fairly
+
+CONTEXT WITH MULTIPLE PERSPECTIVES:
+{context}
+
+QUESTION: {question}
+
+Provide a balanced synthesis that acknowledges different viewpoints:
+
+SYNTHESIS:"""
+
+        return prompt
+
+    def ask_question_with_perspectives(
+        self,
+        question: str,
+        domain: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Answer a question with multi-perspective analysis.
+
+        This method provides a richer response that includes:
+        - Synthesis answer acknowledging different viewpoints
+        - Chunks grouped by perspective (pro/con/neutral)
+        - Detected conflicts between perspectives
+        - Confidence scores per perspective
+
+        Args:
+            question: User question
+            domain: Optional domain filter
+
+        Returns:
+            Dictionary with synthesis, perspectives, conflicts, and confidences
+        """
+        if not self.perspectives_enabled or not PERSPECTIVE_AVAILABLE:
+            result = self.ask_question(question)
+            return {
+                **result,
+                "perspectives": {},
+                "conflicts": [],
+                "confidences": {},
+                "dominant_perspective": "neutral",
+                "has_conflicts": False,
+            }
+
+        try:
+            start_time = time.time()
+
+            retrieved_chunks = self.retrieve_with_perspectives(question, domain)
+
+            if not retrieved_chunks:
+                return {
+                    "question": question,
+                    "synthesis": "I don't have enough information to provide a multi-perspective analysis.",
+                    "perspectives": {},
+                    "conflicts": [],
+                    "confidences": {},
+                    "sources": [],
+                    "chunks_used": 0,
+                    "success": True,
+                    "has_conflicts": False,
+                    "dominant_perspective": "neutral",
+                }
+
+            relevant_chunks = filter_retrieved_chunks(question, retrieved_chunks)
+
+            if not relevant_chunks:
+                relevant_chunks = retrieved_chunks[:5]
+
+            grouped_perspectives = self._group_by_perspective(relevant_chunks)
+
+            conflicts = []
+            if (
+                len(grouped_perspectives.get(PerspectiveType.PRO.value, [])) > 0
+                and len(grouped_perspectives.get(PerspectiveType.CON.value, [])) > 0
+            ):
+                conflicts = self._detect_conflicts_simple(
+                    grouped_perspectives, question
+                )
+
+            confidences = {}
+            for perspective_type, chunks in grouped_perspectives.items():
+                if chunks and self.confidence_calculator:
+                    avg_similarity = sum(
+                        c.get("similarity", 0.5) for c in chunks
+                    ) / len(chunks)
+                    source_type = (
+                        chunks[0].get("metadata", {}).get("source_type", "unknown")
+                    )
+                    confidences[perspective_type] = (
+                        self.confidence_calculator.calculate(
+                            vector_similarity=avg_similarity,
+                            source_type=source_type,
+                            extraction_quality=0.8,
+                            perspective_clarity=0.7,
+                        )
+                    )
+                elif chunks:
+                    avg_similarity = sum(
+                        c.get("similarity", 0.5) for c in chunks
+                    ) / len(chunks)
+                    confidences[perspective_type] = avg_similarity
+
+            synthesis_prompt = self._build_synthesis_prompt(
+                question, grouped_perspectives, conflicts
+            )
+            synthesis = self.generate_answer(synthesis_prompt)
+
+            sources = []
+            for chunk in relevant_chunks:
+                metadata = chunk.get("metadata", {})
+                source_info = {
+                    "file": metadata.get("source_file", "Unknown"),
+                    "page": metadata.get("page_number", "Unknown"),
+                    "similarity": chunk.get("similarity", 0.0),
+                    "perspective": chunk.get("perspective_type", "unclassified"),
+                }
+                if source_info not in sources:
+                    sources.append(source_info)
+
+            dominant_perspective = "neutral"
+            if confidences:
+                dominant_perspective = max(confidences.items(), key=lambda x: x[1])[0]
+
+            elapsed_time = time.time() - start_time
+
+            response = MultiPerspectiveResponse(
+                question=question,
+                synthesis=synthesis,
+                perspectives={
+                    k: [
+                        {
+                            "content": c.get("content", ""),
+                            "source": c.get("metadata", {}).get(
+                                "source_file", "Unknown"
+                            ),
+                            "confidence": c.get("similarity", 0.5),
+                        }
+                        for c in chunks
+                    ]
+                    for k, chunks in grouped_perspectives.items()
+                },
+                conflicts=conflicts,
+                confidences=confidences,
+                sources=sources,
+                metadata={
+                    "chunks_used": len(relevant_chunks),
+                    "processing_time": elapsed_time,
+                    "domain": domain,
+                },
+            )
+
+            return response.to_dict()
+
+        except Exception as e:
+            error_msg = f"Error in ask_question_with_perspectives: {e}"
+            self.logger.error(error_msg)
+            return {
+                "question": question,
+                "synthesis": f"Error: {error_msg}",
+                "perspectives": {},
+                "conflicts": [],
+                "confidences": {},
+                "sources": [],
+                "chunks_used": 0,
+                "success": False,
+                "has_conflicts": False,
+                "dominant_perspective": "neutral",
+            }
+
+    def _detect_conflicts_simple(
+        self,
+        grouped_perspectives: Dict[str, List[Dict[str, Any]]],
+        question: str,
+    ) -> List[Any]:
+        """
+        Simple conflict detection based on opposing perspectives.
+
+        Args:
+            grouped_perspectives: Chunks grouped by perspective
+            question: The original question
+
+        Returns:
+            List of ConflictCluster objects
+        """
+        conflicts = []
+
+        pro_chunks = grouped_perspectives.get(PerspectiveType.PRO.value, [])
+        con_chunks = grouped_perspectives.get(PerspectiveType.CON.value, [])
+
+        if not pro_chunks or not con_chunks:
+            return conflicts
+
+        try:
+            from src.perspective.models import ConflictCluster
+            import hashlib
+
+            pro_ids = [c.get("chunk_id", str(i)) for i, c in enumerate(pro_chunks)]
+            con_ids = [c.get("chunk_id", str(i)) for i, c in enumerate(con_chunks)]
+
+            cluster_id = hashlib.sha256(f"{question}_conflict".encode()).hexdigest()[
+                :12
+            ]
+
+            conflict = ConflictCluster(
+                cluster_id=f"conflict_{cluster_id}",
+                topic=question[:100],
+                domain="general",
+                pro_chunks=pro_ids,
+                con_chunks=con_ids,
+                pro_strength=len(pro_chunks) / (len(pro_chunks) + len(con_chunks)),
+                con_strength=len(con_chunks) / (len(pro_chunks) + len(con_chunks)),
+            )
+            conflict.calculate_consensus()
+            conflicts.append(conflict)
+
+        except Exception as e:
+            self.logger.warning(f"Failed to create conflict cluster: {e}")
+
+        return conflicts
+
+    def format_perspective_response(self, result: Dict[str, Any]) -> str:
+        """
+        Format multi-perspective response for display.
+
+        Args:
+            result: Result from ask_question_with_perspectives
+
+        Returns:
+            Formatted string for display
+        """
+        output = []
+
+        output.append("MULTI-PERSPECTIVE ANALYSIS")
+        output.append("=" * 60)
+        output.append(result.get("synthesis", "No synthesis available"))
+        output.append("")
+
+        perspectives = result.get("perspectives", {})
+        if perspectives:
+            output.append("PERSPECTIVES:")
+            output.append("-" * 60)
+            for perspective_type, chunks in perspectives.items():
+                if chunks:
+                    output.append(f"\n{perspective_type.upper()}:")
+                    for i, chunk in enumerate(chunks[:2], 1):
+                        output.append(f"  {i}. {chunk.get('source', 'Unknown')}")
+            output.append("")
+
+        conflicts = result.get("conflicts", [])
+        if conflicts:
+            output.append("⚠️  DETECTED CONFLICTS:")
+            output.append("-" * 60)
+            for conflict in conflicts:
+                topic = conflict.get("topic", "Unknown")
+                consensus = conflict.get("consensus_score", 0.5)
+                output.append(f"  • {topic} (Consensus: {consensus:.0%})")
+            output.append("")
+
+        confidences = result.get("confidences", {})
+        if confidences:
+            output.append("CONFIDENCE BY PERSPECTIVE:")
+            output.append("-" * 60)
+            for perspective, confidence in sorted(
+                confidences.items(), key=lambda x: x[1], reverse=True
+            ):
+                bar = "█" * int(confidence * 10)
+                output.append(f"  {perspective:12} {bar} {confidence:.0%}")
+            output.append("")
+
+        output.append(f"Chunks analyzed: {result.get('chunks_used', 0)}")
 
         return "\n".join(output)
 

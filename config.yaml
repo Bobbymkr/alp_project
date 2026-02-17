@@ -116,6 +116,7 @@ features:
   vision_enabled: true
   audio_enabled: true
   universal_ingestion: true
+  perspectives_enabled: true
 
 # Universal Ingestion - "The Eyes and Ears" Upgrade
 # Configures the vision (marker/deepseek) and audio (whisper) loaders
@@ -269,3 +270,48 @@ code_loader:
     - ".ts"
     - ".java"
     - ".md"
+
+# Multi-Perspective Intelligence System Configuration
+# Extracts pro/con/neutral perspectives and detects conflicts
+perspectives:
+  enabled: true
+  extraction_batch_size: 10
+  confidence_threshold: 0.6
+  max_retries: 3
+  retry_delay_seconds: 2
+  cache_enabled: true
+  
+  # Confidence calculation weights (must sum to 1.0)
+  confidence:
+    weight_vector_similarity: 0.25
+    weight_source_authority: 0.30
+    weight_extraction_quality: 0.25
+    weight_perspective_clarity: 0.20
+  
+  # Source authority scoring rubric
+  source_authority:
+    arxiv: 0.90
+    youtube_verified: 0.75
+    youtube_general: 0.60
+    pdf_academic: 0.80
+    pdf_general: 0.70
+    web: 0.50
+    audio: 0.55
+    video: 0.55
+    code: 0.65
+  
+  # Conflict detection settings
+  conflict_detection:
+    similarity_threshold: 0.85
+    min_confidence: 0.7
+    min_chunks_per_cluster: 2
+    max_clusters_per_domain: 100
+    cache_enabled: true
+  
+  # Domain learning settings
+  domains:
+    domains_dir: data/domains
+    auto_fetch_enabled: true
+    approval_required: true
+    youtube_channels: []
+

@@ -157,6 +157,15 @@ class ALPApplication:
                 elif choice == "8":
                     # Performance tuning
                     self.performance_tuner.handle_performance_tuning_menu(self.cli)
+                elif choice == "9":
+                    # Multi-perspective chat
+                    self.business_logic.perspective_chat(self.cli)
+                elif choice == "10":
+                    # Domain management
+                    self.business_logic.manage_domains(self.cli)
+                elif choice == "11":
+                    # View conflicts
+                    self.business_logic.view_conflicts(self.cli)
 
             except KeyboardInterrupt:
                 self.cli.display_success("\nExiting ALP...")
