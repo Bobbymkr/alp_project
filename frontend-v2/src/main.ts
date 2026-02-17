@@ -22,16 +22,33 @@ import type { ChatMessage, MessageSource } from './components/alp-chat';
 import { AlpYouTubeInput } from './components/alp-youtube-input';
 import { AlpUniversalIngest } from './components/alp-universal-ingest';
 
+// Import multi-perspective components (registers custom elements)
+import { AlpConfidenceBar } from './components/alp-confidence-bar';
+import { AlpConflictCard } from './components/alp-conflict-card';
+import { AlpPerspectivesPanel } from './components/alp-perspectives-panel';
+import { AlpDomainManager } from './components/alp-domain-manager';
+
 // Re-export components for external use
-export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest };
+export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest, AlpConfidenceBar, AlpConflictCard, AlpPerspectivesPanel, AlpDomainManager };
 export type { ChatMessage, MessageSource };
+
+// Re-export perspective types
+export type {
+  PerspectiveChatResponse,
+  PerspectiveChunk,
+  ConflictData,
+  DomainConfig,
+  PerspectiveType,
+  DomainSource,
+  DomainRequest,
+} from './core/types/perspective';
 
 // Application configuration
 const APP_CONFIG = {
   name: 'ALP - Autonomous Learning Partner',
   version: '2.0.0',
   apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-  apiKey: import.meta.env.VITE_API_KEY || '',
+  apiKey: import.meta.env.VITE_API_KEY || 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
 };
 
 // Chat state

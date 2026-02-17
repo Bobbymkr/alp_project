@@ -10,6 +10,15 @@ import type {
   UniversalIngestRequest,
   UniversalIngestResult
 } from '../types';
+import type {
+  PerspectiveChatResponse,
+  PerspectiveChatRequest,
+  ConflictData,
+  DomainListResponse,
+  DomainRequest,
+  DomainStatusResponse,
+  SourceApprovalRequest,
+} from '../types/perspective';
 
 // Configuration interface
 export interface APIClientConfig {
@@ -22,8 +31,8 @@ export interface APIClientConfig {
 
 // Default configuration
 const DEFAULT_CONFIG: Required<APIClientConfig> = {
-  baseUrl: 'http://localhost:8001',
-  apiKey: '',
+  baseUrl: 'http://localhost:8000',
+  apiKey: 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
   timeout: 300000, // 5 minutes for CPU processing
   retries: 3,
   retryDelay: 1000
@@ -361,6 +370,43 @@ export class APIClient {
   // Create backup
   async createBackup(): Promise<{ backup_path: string }> {
     return this.post('/backup', {});
+  }
+
+  // ============================================================
+  // MULTI-PERSPECTIVE ENDPOINTS
+  // ============================================================
+
+  async sendPerspectiveChat(query: string, domain?: string): Promise<PerspectiveChatResponse> {
+    const body: PerspectiveChatRequest = domain ? { query, domain } : { query };
+    return this.post<PerspectiveChatResponse>('/chat/perspectives', body);
+  }
+
+  async getConflicts(): Promise<{ conflicts: ConflictData[]; total_count: number }> {
+    return this.get<{ conflicts: ConflictData[]; total_count: number }>('/conflicts');
+  }
+
+  async getConflict(conflictId: string): Promise<ConflictData> {
+    return this.get<ConflictData>(`/conflicts/${conflictId}`);
+  }
+
+  async listDomains(): Promise<DomainListResponse> {
+    return this.get<DomainListResponse>('/domains');
+  }
+
+  async requestDomain(request: DomainRequest): Promise<DomainStatusResponse> {
+    return this.post<DomainStatusResponse>('/domains/request', request);
+  }
+
+  async getDomainStatus(domainId: string): Promise<DomainStatusResponse> {
+    return this.get<DomainStatusResponse>(`/domains/${domainId}/status`);
+  }
+
+  async addDomainSource(domainId: string, source: SourceApprovalRequest): Promise<{ source_id: string }> {
+    return this.post(`/domains/${domainId}/sources`, source);
+  }
+
+  async approveDomainSource(domainId: string, sourceId: string): Promise<{ success: boolean }> {
+    return this.post(`/domains/${domainId}/approve/${sourceId}`, {});
   }
 }
 
