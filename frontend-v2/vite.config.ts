@@ -92,5 +92,5 @@ export default defineConfig({
   },
   
   // Environment variables
-  envPrefix: 'VITE_',
+  envPrefix: ['VITE_', 'ALP_'],
 });

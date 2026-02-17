@@ -637,7 +637,7 @@
             <strong>API Configuration:</strong>
             <br><br>
             <label for="api-url">API URL:</label>
-            <input type="text" id="api-url" value="http://localhost:8001" placeholder="http://localhost:8001">
+            <input type="text" id="api-url" value="http://localhost:8000" placeholder="http://localhost:8000">
             <button onclick="checkStatus()" style="padding: 5px 15px; margin-left: 10px;">Check</button>
         </div>
 
@@ -1008,7 +1008,7 @@
                 console.error('List documents fetch error:', error);
                 let message = error && error.message ? error.message : 'Unknown error';
                 if (message === 'Failed to fetch') {
-                    message = `Cannot connect to backend at ${API_URL}/documents. Please ensure:\n- Backend server is running on port 8001\n- You have uploaded and ingested documents`;
+                    message = `Cannot connect to backend at ${API_URL}/documents. Please ensure:\n- Backend server is running on port 8000\n- You have uploaded and ingested documents`;
                 }
                 showError(`Failed to list documents: ${message}`);
             } finally {

@@ -16,7 +16,7 @@ const CONFIG = {
     // This default key should be changed immediately in production environments.
     // Set this if your API requires authentication
     // Leave empty if not using authentication
-    apiKey: 'sk-alp-prod-secure-default',  // CHANGE THIS IN PRODUCTION!
+    apiKey: 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',  // CHANGE THIS IN PRODUCTION!
 
     // Request timeout in milliseconds
     timeout: 300000  // 300 seconds (5 minutes) for LLM processing on CPU
