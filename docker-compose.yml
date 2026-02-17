@@ -8,7 +8,8 @@ services:
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
-      - ./.env:/app/.env
+      # Note: Create .env file before running docker-compose
+      # cp .env.example .env or use environment variables
     environment:
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
