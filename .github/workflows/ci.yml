@@ -21,7 +21,7 @@ jobs:
           python-version: '3.9'
 
       - name: Cache Dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('**/pyproject.toml') }}
@@ -36,10 +36,10 @@ jobs:
           echo "Checking installed packages..."
           pip list
 
-       - name: Suppress TF Warnings
+      - name: Suppress TF Warnings
         run: |
           echo "Suppressing TensorFlow warnings..."
-          os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+          echo "TF_CPP_MIN_LOG_LEVEL=3" >> $GITHUB_ENV
 
       - name: Run Test Suite
         run: |
@@ -64,6 +64,45 @@ jobs:
             echo "Test results:"
             cat tests/test_results.txt
           fi
+
+  perspective-tests:
+    name: Multi-Perspective Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set Up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Cache Dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/pyproject.toml') }}
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run Perspective Integration Tests
+        run: |
+          echo "Running perspective integration tests..."
+          python -m pytest tests/integration/test_perspective_flow.py -v --tb=short
+
+      - name: Run Perspective Unit Tests
+        run: |
+          echo "Running perspective unit tests..."
+          python -m pytest tests/unit/test_perspective.py -v --tb=short
+
+      - name: Test Perspective Module Imports
+        run: |
+          echo "Testing perspective module imports..."
+          python -c "from src.perspective import PerspectiveExtractor, ConfidenceCalculator, DomainRegistry, ConflictDetector; print('All perspective modules import successfully')"
 
   lint:
     name: Code Quality Check
@@ -115,20 +154,27 @@ jobs:
       - name: Run Bandit Security Scan
         run: |
           echo "Running bandit security scan..."
-          bandit -r src/ -f json -o bandit-report.json || true
-          echo "Security scan completed. High-severity issues found:"
-          cat bandit-report.json | grep -o "\"severity\": \"HIGH\"" | wc -l || echo "0"
+          bandit -r src/ -f json -o bandit-report.json
+          echo "Security scan completed."
+          if [ -f bandit-report.json ]; then
+            HIGH_COUNT=$(cat bandit-report.json | grep -o '"severity": "HIGH"' | wc -l)
+            echo "High-severity issues found: $HIGH_COUNT"
+            if [ "$HIGH_COUNT" -gt 0 ]; then
+              echo "ERROR: High-severity security issues detected!"
+              exit 1
+            fi
+          fi
 
-       - name: Check for Known Vulnerabilities
+      - name: Check for Known Vulnerabilities
         run: |
           echo "Checking dependencies for known vulnerabilities..."
           pip freeze > temp-requirements.txt
-          safety check --file temp-requirements.txt --json || true
-          rm temp-requirements.txt
+          safety check --file temp-requirements.txt || true
+          rm -f temp-requirements.txt
 
       - name: Upload Security Reports
         if: always()
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: security-reports
           path: bandit-report.json
@@ -152,13 +198,15 @@ jobs:
       - name: Run Bandit on New Code
         run: |
           echo "Scanning new code only..."
-          bandit -r api/ src/performance.py frontend/ -f json -o new-code-report.json || true
-          echo "High-severity issues:"
-          cat new-code-report.json | grep -o "\"severity\": \"HIGH\"" | wc -l || echo "0"
+          bandit -r api/ src/performance.py src/performance_tuner.py frontend/ -f json -o new-code-report.json || true
+          if [ -f new-code-report.json ]; then
+            HIGH_COUNT=$(cat new-code-report.json | grep -o '"severity": "HIGH"' | wc -l)
+            echo "High-severity issues: $HIGH_COUNT"
+          fi
 
       - name: Upload New Code Scan Results
         if: always()
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: new-code-security-reports
           path: new-code-report.json
@@ -198,7 +246,7 @@ jobs:
           python -c "import yaml; yaml.safe_load(open('config.yaml'))" || exit 1
           echo "Config file is valid!"
 
-   documentation-check:
+  documentation-check:
     name: Documentation Validation
     runs-on: ubuntu-latest
 
@@ -243,10 +291,49 @@ jobs:
           echo "Testing code examples in README.md..."
           python -c "print('Code syntax check passed')"
 
+  docker-build:
+    name: Build and Test Docker Image
+    runs-on: ubuntu-latest
+    needs: [test, perspective-tests, lint, security-check, build-test]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker Image
+        run: |
+          echo "Building Docker image..."
+          docker build -t alp-api:test .
+
+      - name: Test Docker Image
+        run: |
+          echo "Testing Docker image..."
+          docker run --rm alp-api:test python -c "print('Docker image works!')"
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Docker Image to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: |
+          echo "Tagging and pushing image..."
+          docker tag alp-api:test ghcr.io/${{ github.repository_owner }}/alp-api:latest
+          docker tag alp-api:test ghcr.io/${{ github.repository_owner }}/alp-api:${{ github.sha }}
+          docker push ghcr.io/${{ github.repository_owner }}/alp-api:latest
+          docker push ghcr.io/${{ github.repository_owner }}/alp-api:${{ github.sha }}
+
   notify:
     name: Notify on Failure
     runs-on: ubuntu-latest
-    needs: [test, lint, security-check, build-test]
+    needs: [test, lint, security-check, build-test, documentation-check, docker-build]
     if: failure()
 
     steps:
