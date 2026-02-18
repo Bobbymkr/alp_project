@@ -6,11 +6,37 @@ Complete guide to adding documents to ALP.
 
 | Type | Extensions | Method | Notes |
 |------|------------|--------|-------|
-| **PDF** | .pdf | CLI/API/Web | Text-based PDFs work best |
+| **PDF (Text)** | .pdf | CLI/API/Web | Text-based PDFs - fast processing |
+| **PDF (Scanned)** | .pdf | CLI/API/Web | Image-based PDFs - requires vision |
 | **YouTube** | URLs | CLI/API/Web | Auto-downloads and transcribes |
 | **Audio** | .mp3, .wav, .m4a | API/Web | Transcribed with Whisper |
 | **Video** | .mp4, .avi, .mov | API/Web | Audio extracted and transcribed |
 | **Code** | .py, .js, .java | API | Docstrings/comments extracted |
+
+## Quick Start
+
+### Add Your First Document
+
+```bash
+# Step 1: Copy PDF to folder
+cp ~/Downloads/document.pdf data/new_books/
+
+# Step 2: Run ALP
+python main.py
+
+# Step 3: Select option 1 "Ingest New Books"
+
+# Step 4: Wait for processing
+```
+
+### Processing Time
+
+| Document | Size | CPU Time | GPU Time |
+|----------|------|----------|----------|
+| Small PDF (10 pages) | 1 MB | 30 seconds | 10 seconds |
+| Medium PDF (100 pages) | 10 MB | 3 minutes | 1 minute |
+| Large PDF (500 pages) | 50 MB | 15 minutes | 5 minutes |
+| Scanned PDF (50 pages) | 20 MB | 10 minutes | 3 minutes |
 
 ## Method 1: CLI (Recommended)
 
@@ -123,15 +149,26 @@ curl -X POST http://localhost:8000/ingest_media \
 
 ## Preparing Documents
 
+### Check Your PDF Type
+
+Before processing, check if your PDF is text-based or image-based:
+
+```bash
+pdftotext your_document.pdf - | wc -w
+```
+
+- Result is `0`: Image-based PDF (needs vision processing)
+- Result is > 0: Text-based PDF (standard processing)
+
 ### PDF Best Practices
 
-**✅ Good PDFs:**
-- Text-based (not scanned images)
+**Good PDFs (Text-based):**
+- Text you can select and copy
 - Clear fonts
 - Single column layout
 - Page numbers visible
 
-**❌ Avoid:**
+**Problematic PDFs:**
 - Scanned documents without OCR
 - Heavily formatted layouts
 - Password protection
@@ -146,6 +183,103 @@ gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/ebook \
 # Extract text for verification
 pdftotext input.pdf - | head -20
 ```
+
+## Scanned PDFs and Vision Processing
+
+### What Are Scanned PDFs?
+
+Scanned PDFs are images of documents. They contain no selectable text. ALP cannot read them with standard processing.
+
+### How to Process Scanned PDFs
+
+**Step 1: Enable Vision Processing**
+
+Edit `config.yaml`:
+
+```yaml
+universal_ingestion:
+  vision:
+    enabled: true
+    primary_loader: "mineru"
+```
+
+**Step 2: Copy Scanned PDFs**
+
+```bash
+cp ~/Downloads/scanned_document.pdf data/new_books/
+```
+
+**Step 3: Run Ingestion**
+
+```bash
+python main.py
+# Select option 1 "Ingest New Books"
+```
+
+### Vision Loader Options
+
+ALP supports three vision loaders for scanned documents:
+
+| Loader | Speed | Accuracy | Hardware | Best For |
+|--------|-------|----------|----------|----------|
+| **MinerU** | Medium | High | CPU or GPU | Most documents |
+| **DeepSeek** | Fast | Medium | GPU only | Simple documents |
+| **Marker** | Slow | High | CPU or GPU | Fallback option |
+
+**Recommended:** Use MinerU for most cases. It works on all hardware.
+
+### Configure Vision Loader
+
+**For MinerU (Recommended):**
+```yaml
+universal_ingestion:
+  vision:
+    enabled: true
+    primary_loader: "mineru"
+    loaders:
+      mineru:
+        enabled: true
+        use_gpu: true
+```
+
+**For DeepSeek (GPU Required):**
+```yaml
+universal_ingestion:
+  vision:
+    enabled: true
+    primary_loader: "deepseek"
+    loaders:
+      deepseek:
+        enabled: true
+        device: "cuda"
+```
+
+**For Automatic Selection:**
+```yaml
+universal_ingestion:
+  vision:
+    enabled: true
+    primary_loader: "auto"
+```
+
+### Vision Processing Time
+
+| Document | Pages | CPU Time | GPU Time |
+|----------|-------|----------|----------|
+| Scanned PDF | 10 | 2 minutes | 30 seconds |
+| Scanned PDF | 50 | 10 minutes | 3 minutes |
+| Scanned PDF | 100 | 20 minutes | 6 minutes |
+
+**Note:** Vision processing is slower than text processing. Be patient.
+
+### Vision Processing Tips
+
+1. **Use GPU if available** - Much faster processing
+2. **Check PDF quality** - Resolution should be 150+ DPI
+3. **Process in batches** - Split large documents
+4. **Monitor memory** - Close other applications
+
+For detailed vision configuration, see the [Vision Processing Guide](../configuration/vision-processing.md).
 
 ### YouTube Best Practices
 
