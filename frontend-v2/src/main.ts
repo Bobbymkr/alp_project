@@ -44,11 +44,16 @@ export type {
 } from './core/types/perspective';
 
 // Application configuration
+// SECURITY: API key MUST be set via VITE_API_KEY environment variable
+// Create a .env file in the frontend-v2 directory with:
+//   VITE_API_KEY=sk-alp-your-secure-key-here
+//   VITE_API_URL=http://localhost:8000
+// NEVER commit .env files to version control
 const APP_CONFIG = {
   name: 'ALP - Autonomous Learning Partner',
   version: '2.0.0',
   apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-  apiKey: import.meta.env.VITE_API_KEY || 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
+  apiKey: import.meta.env.VITE_API_KEY || '',  // Required - must be set via environment
 };
 
 // Chat state
