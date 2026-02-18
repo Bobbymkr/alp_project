@@ -724,6 +724,155 @@ class TestDomainConfig:
         assert config.name == "From Dict"
 
 
+class TestDomainRegistryExtended:
+    """Extended tests for DomainRegistry methods."""
+
+    @pytest.fixture
+    def temp_domains_dir(self):
+        """Create temporary domains directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            yield tmpdir
+
+    @pytest.fixture
+    def registry(self, temp_domains_dir):
+        """Create DomainRegistry with temp directory."""
+        config = _create_test_config()
+        config["perspectives"]["domains"]["domains_dir"] = temp_domains_dir
+        logger = _create_test_logger()
+        return DomainRegistry(config, logger)
+
+    def test_update_domain_status(self, registry):
+        """Test updating domain status."""
+        registry.create_domain("status_update", "Status Update", "Test")
+        result = registry.update_domain_status(
+            "status_update", DomainStatus.ACTIVE.value
+        )
+
+        assert result is True
+        domain = registry.get_domain("status_update")
+        assert domain.status == DomainStatus.ACTIVE.value
+
+    def test_update_nonexistent_domain_status(self, registry):
+        """Test updating status for nonexistent domain."""
+        result = registry.update_domain_status("nonexistent", "active")
+        assert result is False
+
+    def test_get_pending_sources(self, registry):
+        """Test getting pending sources."""
+        registry.create_domain("pending_test", "Pending Test", "Test")
+        source = DomainSource(
+            source_id="pending_001",
+            source_type="arxiv",
+            url_or_path="https://arxiv.org/abs/test",
+            title="Pending Paper",
+        )
+        registry.add_source("pending_test", source)
+
+        pending = registry.get_pending_sources("pending_test")
+        assert len(pending) == 1
+        assert pending[0].source_id == "pending_001"
+
+    def test_get_approved_sources(self, registry):
+        """Test getting approved sources."""
+        registry.create_domain("approved_test", "Approved Test", "Test")
+        source = DomainSource(
+            source_id="approved_001",
+            source_type="arxiv",
+            url_or_path="https://arxiv.org/abs/test",
+            title="Approved Paper",
+        )
+        registry.add_source("approved_test", source)
+        registry.approve_source("approved_test", "approved_001", "user_001")
+
+        approved = registry.get_approved_sources("approved_test")
+        assert len(approved) == 1
+
+    def test_delete_domain(self, registry):
+        """Test deleting a domain."""
+        registry.create_domain("delete_test", "Delete Test", "Test")
+        result = registry.delete_domain("delete_test")
+
+        assert result is True
+        domain = registry.get_domain("delete_test")
+        assert domain is None
+
+    def test_delete_nonexistent_domain(self, registry):
+        """Test deleting nonexistent domain."""
+        result = registry.delete_domain("nonexistent_domain")
+        assert result is False
+
+    def test_get_domain_sources_empty(self, registry):
+        """Test getting sources from domain with no sources."""
+        registry.create_domain("empty_sources", "Empty Sources", "Test")
+
+        pending = registry.get_pending_sources("empty_sources")
+        approved = registry.get_approved_sources("empty_sources")
+
+        assert pending == []
+        assert approved == []
+
+
+class TestPerspectivePipelineIntegrationExtended:
+    """Extended tests for PerspectivePipelineIntegration."""
+
+    @pytest.fixture
+    def integration(self):
+        """Create integration with test config."""
+        config = _create_test_config()
+        logger = _create_test_logger()
+        return PerspectivePipelineIntegration(config, logger)
+
+    def test_set_embedder(self, integration):
+        """Test setting embedder."""
+        mock_embedder = MagicMock()
+        mock_embedder.embed = MagicMock(return_value=[[0.1, 0.2, 0.3]])
+
+        integration.enabled = True
+        integration.set_embedder(mock_embedder)
+
+        assert integration.embedder is not None
+
+    def test_create_default_metadata(self, integration):
+        """Test creating default metadata."""
+        chunk = MagicMock(page_content="Test content", metadata={"file": "test.pdf"})
+        metadata = integration._create_default_metadata(chunk, "pdf")
+
+        assert metadata["perspective_type"] == PerspectiveType.UNCLASSIFIED.value
+        assert metadata["source_type"] == "pdf"
+        assert metadata["file"] == "test.pdf"
+
+    def test_get_chunk_text(self, integration):
+        """Test extracting text from different chunk types."""
+        chunk_with_content = MagicMock(page_content="Content text")
+        assert integration._get_chunk_text(chunk_with_content) == "Content text"
+
+        chunk_dict = {"text": "Dict text"}
+        assert integration._get_chunk_text(chunk_dict) == "Dict text"
+
+        chunk_string = "String text"
+        assert integration._get_chunk_text(chunk_string) == "String text"
+
+    def test_get_chunk_metadata(self, integration):
+        """Test extracting metadata from different chunk types."""
+        chunk_with_meta = MagicMock(metadata={"key": "value"})
+        meta = integration._get_chunk_metadata(chunk_with_meta)
+        assert meta["key"] == "value"
+
+        chunk_dict = {"metadata": {"key2": "value2"}}
+        meta = integration._get_chunk_metadata(chunk_dict)
+        assert meta["key2"] == "value2"
+
+    def test_generate_chunk_id(self, integration):
+        """Test chunk ID generation."""
+        id1 = integration._generate_chunk_id("/path/to/file.pdf", 0)
+        id2 = integration._generate_chunk_id("/path/to/file.pdf", 1)
+        id3 = integration._generate_chunk_id("/different/path.pdf", 0)
+
+        assert id1 != id2
+        assert id1 != id3
+        assert len(id1) == 16
+
+
 class TestSourceAuthority:
     """Tests for SourceAuthority model."""
 
@@ -877,6 +1026,211 @@ class TestMultiPerspectiveResponse:
         )
 
         assert response.get_dominant_perspective() == "neutral"
+
+
+class TestIntegrationAsync:
+    """Tests for async integration paths."""
+
+    @pytest.fixture
+    def integration(self):
+        """Create integration with test config."""
+        config = _create_test_config()
+        logger = _create_test_logger()
+        return PerspectivePipelineIntegration(config, logger)
+
+    @pytest.mark.asyncio
+    async def test_process_chunks_async_disabled(self, integration):
+        """Test async processing when disabled."""
+        chunks = [
+            MagicMock(page_content="Test chunk 1", metadata={}),
+        ]
+
+        integration.enabled = False
+        result = await integration.process_chunks(chunks, "pdf", "/test/path.pdf")
+
+        assert len(result) == 1
+
+    @pytest.mark.asyncio
+    async def test_process_chunks_async_with_extractor(self, integration):
+        """Test async processing with mock extractor."""
+        from unittest.mock import AsyncMock
+
+        mock_extractor = MagicMock()
+        mock_extractor.extract_batch = AsyncMock(
+            return_value=[
+                ExtractionResult(
+                    chunk_id="test",
+                    perspective_type=PerspectiveType.PRO.value,
+                    stance=StanceType.SUPPORTIVE.value,
+                    confidence=0.85,
+                )
+            ]
+        )
+
+        integration.enabled = True
+        integration.extractor = mock_extractor
+
+        chunks = [
+            MagicMock(page_content="Test chunk", metadata={"source": "test.pdf"}),
+        ]
+
+        result = await integration.process_chunks(chunks, "pdf", "/test/path.pdf")
+
+        assert len(result) == 1
+
+
+class TestDomainRegistryErrorPaths:
+    """Tests for DomainRegistry error handling."""
+
+    @pytest.fixture
+    def temp_domains_dir(self):
+        """Create temporary domains directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            yield tmpdir
+
+    @pytest.fixture
+    def registry(self, temp_domains_dir):
+        """Create DomainRegistry with temp directory."""
+        config = _create_test_config()
+        config["perspectives"]["domains"]["domains_dir"] = temp_domains_dir
+        logger = _create_test_logger()
+        return DomainRegistry(config, logger)
+
+    def test_get_pending_sources_nonexistent_domain(self, registry):
+        """Test getting pending sources from nonexistent domain."""
+        result = registry.get_pending_sources("nonexistent")
+        assert result == []
+
+    def test_get_approved_sources_nonexistent_domain(self, registry):
+        """Test getting approved sources from nonexistent domain."""
+        result = registry.get_approved_sources("nonexistent")
+        assert result == []
+
+    def test_add_source_nonexistent_domain(self, registry):
+        """Test adding source to nonexistent domain."""
+        source = DomainSource(
+            source_id="src_001",
+            source_type="arxiv",
+            url_or_path="https://arxiv.org/abs/test",
+            title="Test",
+        )
+        result = registry.add_source("nonexistent", source)
+        assert result is False
+
+    def test_add_duplicate_source(self, registry):
+        """Test adding duplicate source."""
+        registry.create_domain("dup_test", "Dup Test", "Test")
+
+        source = DomainSource(
+            source_id="dup_001",
+            source_type="arxiv",
+            url_or_path="https://arxiv.org/abs/test",
+            title="Test",
+        )
+
+        result1 = registry.add_source("dup_test", source)
+        result2 = registry.add_source("dup_test", source)
+
+        assert result1 is True
+        assert result2 is False
+
+    def test_approve_source_not_pending(self, registry):
+        """Test approving source that's not pending."""
+        registry.create_domain("approval_test", "Test", "Test")
+
+        source = DomainSource(
+            source_id="src_001",
+            source_type="arxiv",
+            url_or_path="https://arxiv.org/abs/test",
+            title="Test",
+        )
+        registry.add_source("approval_test", source)
+        registry.approve_source("approval_test", "src_001", "user_001")
+
+        result = registry.approve_source("approval_test", "src_001", "user_002")
+
+        assert result is True
+
+    def test_mark_ingested_nonexistent_source(self, registry):
+        """Test marking nonexistent source as ingested."""
+        registry.create_domain("ingest_test", "Test", "Test")
+
+        result = registry.mark_source_ingested(
+            "ingest_test", "nonexistent", chunks_created=100
+        )
+
+        assert result is False
+
+    def test_list_domains_filtered_by_status(self, registry):
+        """Test listing domains filtered by status."""
+        registry.create_domain("active_domain", "Active", "Test")
+        registry.update_domain_status("active_domain", DomainStatus.ACTIVE.value)
+
+        domains = registry.list_domains(status=DomainStatus.ACTIVE.value)
+
+        domain_ids = [d.domain_id for d in domains]
+        assert "active_domain" in domain_ids
+
+    def test_domain_file_corrupted(self, registry, temp_domains_dir):
+        """Test handling corrupted domain file."""
+        corrupted_file = Path(temp_domains_dir) / "corrupted.yaml"
+        with open(corrupted_file, "w") as f:
+            f.write(":::invalid yaml:::")
+
+        result = registry.get_domain("corrupted")
+
+        assert result is None
+
+
+class TestPerspectivePipelineIntegrationEdgeCases:
+    """Edge case tests for PerspectivePipelineIntegration."""
+
+    @pytest.fixture
+    def integration(self):
+        """Create integration with test config."""
+        config = _create_test_config()
+        logger = _create_test_logger()
+        return PerspectivePipelineIntegration(config, logger)
+
+    def test_get_chunk_text_unknown_type(self, integration):
+        """Test getting text from unknown chunk type."""
+        result = integration._get_chunk_text(12345)
+        assert "12345" in result
+
+    def test_get_chunk_metadata_unknown_type(self, integration):
+        """Test getting metadata from unknown chunk type."""
+        result = integration._get_chunk_metadata("string chunk")
+        assert result == {}
+
+    def test_create_default_metadata_with_existing(self, integration):
+        """Test creating default metadata preserves existing."""
+        chunk = MagicMock(
+            page_content="Test",
+            metadata={"existing_key": "existing_value", "file": "test.pdf"},
+        )
+
+        result = integration._create_default_metadata(chunk, "arxiv")
+
+        assert result["existing_key"] == "existing_value"
+        assert result["file"] == "test.pdf"
+        assert result["source_type"] == "arxiv"
+
+    def test_set_chat_engine_reinitializes(self, integration):
+        """Test setting chat engine reinitializes extractor."""
+        mock_engine = MagicMock()
+
+        integration.enabled = True
+        integration.set_chat_engine(mock_engine)
+
+        assert integration.extractor is not None
+
+    def test_set_embedder(self, integration):
+        """Test setting embedder."""
+        mock_embedder = MagicMock()
+
+        integration.set_embedder(mock_embedder)
+
+        assert integration.embedder is not None
 
 
 if __name__ == "__main__":

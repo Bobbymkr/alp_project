@@ -170,8 +170,146 @@ class TestSourceAuthority:
             == SourceType.AUDIO.value
         )
 
+    def test_detect_source_type_video(self):
+        """Test detecting video source type."""
+        assert (
+            SourceAuthority.detect_source_type("/path/to/video.mp4")
+            == SourceType.VIDEO.value
+        )
+        assert (
+            SourceAuthority.detect_source_type("/path/to/movie.avi")
+            == SourceType.VIDEO.value
+        )
 
-class TestConflictCluster:
+    def test_detect_source_type_code(self):
+        """Test detecting code source type."""
+        assert (
+            SourceAuthority.detect_source_type("/path/to/script.py")
+            == SourceType.CODE.value
+        )
+        assert (
+            SourceAuthority.detect_source_type("/path/to/app.js")
+            == SourceType.CODE.value
+        )
+
+    def test_detect_source_type_with_metadata(self):
+        """Test source type detection with metadata override."""
+        assert (
+            SourceAuthority.detect_source_type(
+                "/path/to/file.pdf", metadata={"source_type": "arxiv"}
+            )
+            == SourceType.ARXIV.value
+        )
+
+    def test_detect_source_type_youtube_verified(self):
+        """Test detecting verified YouTube source."""
+        assert (
+            SourceAuthority.detect_source_type(
+                "https://youtube.com/watch?v=test", metadata={"channel_verified": True}
+            )
+            == SourceType.YOUTUBE_VERIFIED.value
+        )
+
+    def test_detect_source_type_pdf_academic(self):
+        """Test detecting academic PDF source."""
+        assert (
+            SourceAuthority.detect_source_type(
+                "/path/to/paper.pdf", metadata={"publisher_type": "academic"}
+            )
+            == SourceType.PDF_ACADEMIC.value
+        )
+
+    def test_detect_source_type_unknown(self):
+        """Test detecting unknown source type."""
+        assert (
+            SourceAuthority.detect_source_type("/path/to/file.xyz")
+            == SourceType.UNKNOWN.value
+        )
+
+    def test_calculate_authority_with_youtube_verified_educational(self):
+        """Test authority with verified educational YouTube."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.YOUTUBE_VERIFIED.value,
+            is_verified=True,
+            is_educational=True,
+        )
+
+        assert authority > 0.75
+
+    def test_calculate_authority_with_youtube_unverified(self):
+        """Test authority with unverified YouTube."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.YOUTUBE.value,
+            is_verified=False,
+        )
+
+        assert authority < 0.65
+
+    def test_calculate_authority_youtube_verified_expert(self):
+        """Test authority with verified but non-educational YouTube."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.YOUTUBE_VERIFIED.value,
+            is_verified=True,
+            is_educational=False,
+        )
+
+        assert authority >= 0.8
+
+    def test_calculate_authority_with_pdf_self_published(self):
+        """Test authority with self-published PDF."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.PDF.value,
+            publisher_type="self_published",
+        )
+
+        assert authority < 0.6
+
+    def test_calculate_authority_with_arxiv_cited(self):
+        """Test authority with highly cited arxiv."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.ARXIV.value,
+            citation_count=100,
+        )
+
+        assert authority > 0.9
+
+    def test_calculate_authority_arxiv_top_tier_publisher(self):
+        """Test authority with top tier publisher."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.ARXIV.value,
+            citation_count=100,
+            publisher_type="top_tier",
+        )
+
+        assert authority > 0.95
+
+    def test_calculate_authority_pdf_academic_publisher(self):
+        """Test authority with academic PDF publisher."""
+        authority = SourceAuthority.score(
+            source_type=SourceType.PDF.value,
+            publisher_type="academic",
+        )
+
+        assert authority > 0.7
+
+    def test_conflict_cluster_calculate_consensus_zero_strengths(self):
+        """Test consensus with zero strengths."""
+        cluster = ConflictCluster(
+            cluster_id="zero_test",
+            topic="Test",
+            domain="test",
+            pro_chunks=["p1"],
+            con_chunks=["c1"],
+            pro_strength=0.0,
+            con_strength=0.0,
+        )
+
+        consensus = cluster.calculate_consensus()
+
+        assert consensus == 1.0
+
+
+class TestDomainConfig:
     """Tests for ConflictCluster."""
 
     def test_create_cluster(self):
@@ -243,6 +381,64 @@ class TestConflictCluster:
         assert restored.pro_chunks == original.pro_chunks
         assert restored.con_strength == original.con_strength
 
+    def test_conflict_cluster_to_dict_covers_all_fields(self):
+        """Test ConflictCluster.to_dict covers all fields."""
+        cluster = ConflictCluster(
+            cluster_id="test_cluster",
+            topic="Test topic",
+            domain="test_domain",
+            pro_chunks=["p1"],
+            con_chunks=["c1"],
+            neutral_chunks=["n1"],
+            pro_strength=0.8,
+            con_strength=0.6,
+            consensus_score=0.7,
+        )
+
+        data = cluster.to_dict()
+
+        assert data["cluster_id"] == "test_cluster"
+        assert data["topic"] == "Test topic"
+        assert data["domain"] == "test_domain"
+        assert data["pro_chunks"] == ["p1"]
+        assert data["con_chunks"] == ["c1"]
+        assert data["neutral_chunks"] == ["n1"]
+        assert data["pro_strength"] == 0.8
+        assert data["con_strength"] == 0.6
+        assert data["consensus_score"] == 0.7
+
+    def test_conflict_cluster_from_dict_covers_all_fields(self):
+        """Test ConflictCluster.from_dict with all fields."""
+        data = {
+            "cluster_id": "test_cluster",
+            "topic": "Test topic",
+            "domain": "test_domain",
+            "pro_chunks": ["p1"],
+            "con_chunks": ["c1"],
+            "neutral_chunks": ["n1"],
+            "pro_strength": 0.8,
+            "con_strength": 0.6,
+            "consensus_score": 0.7,
+            "created_at": "2024-01-01",
+            "last_updated": "2024-01-02",
+            "access_count": 5,
+        }
+
+        cluster = ConflictCluster.from_dict(data)
+
+        assert cluster.cluster_id == "test_cluster"
+        assert cluster.topic == "Test topic"
+        assert cluster.domain == "test_domain"
+        assert cluster.pro_chunks == ["p1"]
+        assert cluster.con_chunks == ["c1"]
+        assert cluster.neutral_chunks == ["n1"]
+        assert cluster.pro_strength == 0.8
+        assert cluster.con_strength == 0.6
+        assert cluster.consensus_score == 0.7
+        assert cluster.created_at == "2024-01-01"
+        assert cluster.last_updated == "2024-01-02"
+        assert cluster.access_count == 5
+
 
 class TestDomainConfig:
     """Tests for DomainConfig."""
@@ -296,6 +492,18 @@ class TestDomainConfig:
         assert restored.domain_id == original.domain_id
         assert restored.total_chunks == original.total_chunks
         assert restored.perspectives_count == original.perspectives_count
+
+    def test_domain_source_from_dict_minimal(self):
+        """Test DomainSource.from_dict with minimal data."""
+        source = DomainSource.from_dict({})
+
+        assert source.source_id == ""
+        assert source.source_type == "unknown"
+        assert source.url_or_path == ""
+        assert source.title == "Unknown"
+        assert source.author_or_channel == "Unknown"
+        assert source.quality_score == 0.5
+        assert source.status == SourceStatus.PENDING_APPROVAL.value
 
 
 class TestExtractionResult:
@@ -526,6 +734,34 @@ class TestConfidenceCalculator:
         assert "con" in strengths
         assert strengths["pro"] > strengths["con"]
 
+    def test_perspective_strength_empty_scores(self):
+        """Test perspective strength with empty scores list."""
+        calculator = ConfidenceCalculator()
+
+        chunks = [
+            {
+                "metadata": {
+                    "perspective_type": "pro",
+                    "source_type": "arxiv",
+                    "confidence_extraction": 0.9,
+                },
+                "similarity": 0.85,
+            },
+            {
+                "metadata": {
+                    "perspective_type": "con",
+                    "source_type": "arxiv",
+                    "confidence_extraction": 0.0,
+                },
+                "similarity": 0.0,
+            },
+        ]
+
+        strengths = calculator.calculate_perspective_strength(chunks)
+
+        assert strengths["pro"] > 0
+        assert "con" in strengths
+
     def test_custom_config(self):
         """Test calculator with custom configuration."""
         config = {
@@ -542,6 +778,135 @@ class TestConfidenceCalculator:
         calculator = ConfidenceCalculator(config)
 
         assert calculator.weights.vector_similarity == 0.3
+
+    def test_get_quality_threshold(self):
+        """Test threshold values."""
+        calculator = ConfidenceCalculator()
+
+        assert calculator.get_quality_threshold("low") == 0.4
+        assert calculator.get_quality_threshold("medium") == 0.6
+        assert calculator.get_quality_threshold("high") == 0.8
+        assert calculator.get_quality_threshold("invalid") == 0.6
+
+    def test_calculate_with_unknown_source_type(self):
+        """Test calculation with unknown source type uses default."""
+        calculator = ConfidenceCalculator()
+
+        confidence = calculator.calculate(
+            vector_similarity=0.8,
+            source_type="unknown_type",
+            extraction_quality=None,
+            perspective_clarity=0.8,
+        )
+
+        assert 0.0 <= confidence <= 1.0
+
+    def test_calculate_breakdown_with_none_extraction_quality(self):
+        """Test breakdown calculation with None extraction quality."""
+        calculator = ConfidenceCalculator()
+
+        breakdown = calculator.calculate_breakdown(
+            vector_similarity=0.9,
+            source_type="unknown_type",
+            extraction_quality=None,
+            perspective_clarity=0.9,
+        )
+
+        assert breakdown.extraction_quality == 0.5
+
+    def test_confidence_breakdown_to_dict(self):
+        """Test ConfidenceBreakdown serialization."""
+        calculator = ConfidenceCalculator()
+
+        breakdown = calculator.calculate_breakdown(
+            vector_similarity=0.9,
+            source_type="arxiv",
+            extraction_quality=0.85,
+            perspective_clarity=0.9,
+        )
+
+        data = breakdown.to_dict()
+
+        assert "components" in data
+        assert "weights" in data
+        assert "final_score" in data
+        assert data["components"]["vector_similarity"] == 0.9
+
+
+class TestFactoryFunctions:
+    """Tests for factory functions."""
+
+    def test_create_confidence_calculator(self):
+        """Test confidence calculator factory."""
+        from src.perspective.confidence import create_confidence_calculator
+
+        calculator = create_confidence_calculator()
+
+        assert calculator is not None
+
+    def test_create_confidence_calculator_with_config(self):
+        """Test confidence calculator factory with config."""
+        from src.perspective.confidence import create_confidence_calculator
+
+        config = {
+            "perspectives": {
+                "confidence": {
+                    "weight_vector_similarity": 0.3,
+                    "weight_source_authority": 0.3,
+                    "weight_extraction_quality": 0.2,
+                    "weight_perspective_clarity": 0.2,
+                }
+            }
+        }
+        calculator = create_confidence_calculator(config)
+
+        assert calculator.weights.vector_similarity == 0.3
+
+    def test_create_conflict_detector(self):
+        """Test conflict detector factory."""
+        from src.perspective.conflict import create_conflict_detector
+        from tests.fixtures.perspective_fixtures import (
+            create_test_config,
+            create_test_logger,
+            MockEmbedder,
+            MockChatEngine,
+        )
+
+        config = create_test_config()
+        logger = create_test_logger()
+        detector = create_conflict_detector(
+            MockEmbedder(), MockChatEngine(), config, logger
+        )
+
+        assert detector is not None
+
+    def test_create_domain_registry(self):
+        """Test domain registry factory."""
+        from src.perspective.domain import create_domain_registry
+        from tests.fixtures.perspective_fixtures import (
+            create_test_config,
+            create_test_logger,
+        )
+
+        config = create_test_config()
+        logger = create_test_logger()
+        registry = create_domain_registry(config, logger)
+
+        assert registry is not None
+
+    def test_create_perspective_integration(self):
+        """Test perspective integration factory."""
+        from src.perspective.integration import create_perspective_integration
+        from tests.fixtures.perspective_fixtures import (
+            create_test_config,
+            create_test_logger,
+        )
+
+        config = create_test_config()
+        logger = create_test_logger()
+        integration = create_perspective_integration(config, logger)
+
+        assert integration is not None
 
 
 if __name__ == "__main__":
