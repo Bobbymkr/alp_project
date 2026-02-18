@@ -1,252 +1,255 @@
 # Installation Guide
 
-Choose the installation method that best fits your needs:
+This guide shows you how to install ALP step by step.
 
-| Method | Best For | Difficulty | Time | Internet |
-|--------|----------|------------|------|----------|
-| **A. Virtual Environment** ⭐ | Most users | Easy | 10 min | Required |
-| **B. Direct Install** | Quick testing | Easy | 5 min | Required |
-| **C. Docker** | Production, teams | Medium | 5 min | Required |
-| **D. Development** | Contributors | Hard | 20 min | Required |
+**Choose your installation method:**
+
+| Method | Difficulty | Time | Recommended For |
+|--------|------------|------|-----------------|
+| **A. Virtual Environment** | Easy | 15 min | Everyone (Recommended) |
+| **B. Docker** | Medium | 10 min | Production, teams |
+| **C. Direct Install** | Easy | 10 min | Quick testing only |
 
 ---
 
-## Method A: Virtual Environment (Recommended) ⭐
+## Method A: Virtual Environment (Recommended)
 
-This is the recommended method for most users. It isolates ALP's dependencies from your system Python.
+This is the best method for most users. It keeps ALP separate from your other Python projects.
 
-### Step 1: Clone Repository
+### Step 1: Check Python Version
+
+ALP requires Python 3.10 or newer.
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/alp.git
-
-# Enter directory
-cd alp
+python --version
 ```
 
-### Step 2: Create Virtual Environment
+You should see `Python 3.10.x` or higher.
+
+If you have an older version:
+- Download from: https://www.python.org/downloads/
+- During installation, check "Add Python to PATH"
+
+### Step 2: Download ALP
+
+```bash
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
+```
+
+### Step 3: Create Virtual Environment
 
 **Windows:**
-```powershell
-# Create virtual environment
+```bash
 python -m venv venv
-
-# Activate it
 venv\Scripts\activate
-
-# You should see: (venv) in your prompt
 ```
 
-**Linux/macOS:**
+**Windows PowerShell Warning:**
+If you see "running scripts is disabled on this system", run this first:
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+Then try `venv\Scripts\activate` again.
+
+**Mac/Linux:**
 ```bash
-# Create virtual environment
 python3 -m venv venv
-
-# Activate it
 source venv/bin/activate
-
-# You should see: (venv) in your prompt
 ```
 
-### Step 3: Install Dependencies
+**You should see `(venv)` at the start of your command line.**
+
+This means the virtual environment is active.
+
+### Step 4: Install Dependencies
 
 ```bash
-# Upgrade pip
 pip install --upgrade pip
-
-# Install ALP requirements
 pip install -r requirements.txt
 ```
 
-**Expected output:**
-```
-Successfully installed ...
-```
+**This takes 10-20 minutes.** This is normal because ALP downloads AI models.
 
-### Step 4: Verify Installation
+**What is being installed:**
+- PyTorch (AI framework)
+- Transformers (AI models)
+- ChromaDB (database)
+- FastAPI (web server)
+- Other Python packages
 
-```bash
-# Test import
-python -c "import src; print('✓ ALP imported successfully')"
-
-# Check version
-python main.py --version
-```
-
-### Step 5: First Run
+### Step 5: Verify Installation
 
 ```bash
-# Start ALP
+python -c "import src; print('Installation successful')"
+```
+
+If you see "Installation successful", everything is working.
+
+### Step 6: Run ALP
+
+```bash
 python main.py
 ```
 
-You'll see the ALP banner and be prompted to set up your master password.
-
-**To deactivate virtual environment later:**
-```bash
-deactivate
-```
+You will see the ALP banner and be prompted to create a password.
 
 ---
 
-## Method B: Direct Installation (Quick Testing)
+## Method B: Docker
 
-Use this for quick testing only. Not recommended for production use.
-
-### Installation
-
-```bash
-# Clone repository
-git clone https://github.com/your-org/alp.git
-cd alp
-
-# Install directly to system Python
-pip install -r requirements.txt
-
-# Run
-python main.py
-```
-
-**⚠️ Warning:** This installs packages into your system Python, which may conflict with other projects.
-
----
-
-## Method C: Docker (Easiest for Production)
-
-Docker provides a consistent, isolated environment that works the same everywhere.
+Docker provides a consistent environment that works the same on all systems.
 
 ### Prerequisites
-- Docker 20.10+
-- Docker Compose 1.29+
 
-### Quick Start
+- Docker 20.10 or newer
+- Docker Compose 1.29 or newer
+
+### Step 1: Download ALP
 
 ```bash
-# Clone repository
-git clone https://github.com/your-org/alp.git
-cd alp
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
+```
 
-# Start all services
+### Step 2: Configure Environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` with your settings (optional for basic use).
+
+### Step 3: Start ALP
+
+```bash
 docker-compose up -d
+```
+
+### Step 4: Access ALP
+
+- Web UI: http://localhost:3000
+- API: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
+
+### Common Docker Commands
+
+```bash
+# Stop ALP
+docker-compose down
 
 # View logs
 docker-compose logs -f
-```
 
-**Access points:**
-- Web UI: http://localhost:3000
-- API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
-
-### Docker Commands
-
-```bash
-# Stop services
-docker-compose down
-
-# Stop and remove data
-docker-compose down -v
+# Restart ALP
+docker-compose restart
 
 # Update to latest version
 docker-compose pull
 docker-compose up -d
-
-# View running containers
-docker-compose ps
-
-# Shell into container
-docker-compose exec alp-api /bin/bash
 ```
-
-👉 For detailed Docker configuration, see [Docker Quick Start](../interfaces/docker-quickstart.md)
 
 ---
 
-## Method D: Development Setup
+## Method C: Direct Install (Quick Testing)
 
-For contributors and developers who want to modify ALP.
+Use this only for quick testing. Not recommended for regular use.
 
-### Prerequisites
-- Git
-- Python 3.10+
-- Node.js 18+ (for frontend)
-
-### Step 1: Clone Repository
+### Step 1: Download ALP
 
 ```bash
-# Clone with full history
-git clone https://github.com/your-org/alp.git
-
-# Or fork first, then clone your fork
-git clone https://github.com/YOUR-USERNAME/alp.git
-
-cd alp
+git clone https://github.com/Bobbymkr/Learning_Partner.git
+cd Learning_Partner
 ```
 
-### Step 2: Setup Python Environment
+### Step 2: Install Dependencies
 
 ```bash
-# Create virtual environment
-python -m venv venv
-
-# Activate (see Method A for OS-specific commands)
-source venv/bin/activate  # Linux/Mac
-# or: venv\Scripts\activate  # Windows
-
-# Install all dependencies
 pip install -r requirements.txt
-pip install -r requirements-dev.txt
-pip install -r requirements-test.txt
 ```
 
-### Step 3: Setup Frontend
+### Step 3: Run ALP
 
 ```bash
-# Navigate to frontend
-cd frontend-v2
-
-# Install Node.js dependencies
-npm install
-
-# Build frontend
-npm run build
-
-# Return to root
-cd ..
-```
-
-### Step 4: Run Tests
-
-```bash
-# Run all tests
-pytest tests/ -v
-
-# Run specific test file
-pytest tests/unit/test_chat.py -v
-
-# Run with coverage
-pytest tests/ --cov=src --cov-report=html
-```
-
-### Step 5: Start Development Server
-
-```bash
-# Terminal 1: Start API
-python api/app.py
-
-# Terminal 2: Start frontend (in another terminal)
-cd frontend-v2
-npm run dev
-
-# Terminal 3: Start CLI (optional)
 python main.py
 ```
 
-**Access points:**
-- CLI: Terminal running main.py
-- API: http://localhost:8000
-- Web UI: http://localhost:3000
+**Warning:** This installs packages into your system Python. It may conflict with other projects.
+
+---
+
+## Verify Your Installation
+
+After installing, run these checks:
+
+### Check 1: Virtual Environment
+
+```bash
+# Check if venv is active (you should see (venv))
+echo $VIRTUAL_ENV   # Mac/Linux
+echo %VIRTUAL_ENV%  # Windows
+```
+
+### Check 2: Python Imports
+
+```bash
+python -c "import src; print('src OK')"
+python -c "import chromadb; print('chromadb OK')"
+python -c "import torch; print('torch OK')"
+```
+
+All should print "OK" with no errors.
+
+### Check 3: Directory Structure
+
+```bash
+ls data/
+ls logs/
+```
+
+You should see these directories. ALP creates them automatically if they do not exist.
+
+### Check 4: Config File
+
+```bash
+ls config.yaml
+```
+
+This file should exist. It contains all ALP settings.
+
+---
+
+## Configure Settings
+
+After installation, you can customize ALP by editing `config.yaml`.
+
+### Common Settings to Change
+
+**Change the AI Model:**
+
+Open `config.yaml` and find:
+
+```yaml
+model:
+  llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
+```
+
+**Enable GPU (if you have NVIDIA GPU):**
+
+```yaml
+model:
+  embedding_device: "cuda"
+```
+
+**Change Document Processing:**
+
+```yaml
+text_processing:
+  chunk_size: 500
+  chunk_overlap: 50
+```
+
+**For more settings, see the [Configuration Reference](../configuration/config-reference.md).**
 
 ---
 
@@ -254,110 +257,125 @@ python main.py
 
 After installation, verify everything works:
 
-### 1. Check CLI Works
-```bash
-python main.py
-# Should show ALP menu
-# Type 'exit' to quit
-```
-
-### 2. Check API Works
-```bash
-# Start API server
-python api/app.py &
-
-# Test health endpoint
-curl http://localhost:8000/health
-# Should return: {"status": "healthy"}
-```
-
-### 3. Check Directories Created
-```bash
-ls data/
-# Should see: backups/  chroma_db/  new_books/
-
-ls logs/
-# Should see: alp.log
-```
-
-### 4. Test Ingestion
-```bash
-# Create test PDF directory
-mkdir -p data/new_books
-
-# Copy a test PDF
-cp ~/Downloads/sample.pdf data/new_books/
-
-# Run ingestion
-python main.py
-# Select option 1: "Ingest New Books"
-```
-
-### 5. Test Chat
-```bash
-python main.py
-# Select option 2: "Chat with Knowledge Base"
-# Ask: "What is this document about?"
-```
+- [ ] Python 3.10+ installed
+- [ ] Virtual environment created and activated
+- [ ] Dependencies installed without errors
+- [ ] `python main.py` shows ALP banner
+- [ ] Password created successfully
+- [ ] Can see main menu (options 0-11)
+- [ ] Config file exists (`config.yaml`)
 
 ---
 
-## Installation Troubleshooting
+## Troubleshooting Installation
 
 ### Problem: pip install fails
 
+**Error:**
+```
+error: Microsoft Visual C++ 14.0 is required
+```
+
 **Solution:**
+
+**Windows:**
+1. Download Visual C++ Build Tools: https://visualstudio.microsoft.com/visual-cpp-build-tools/
+2. Install and restart
+3. Try `pip install -r requirements.txt` again
+
+**Linux:**
 ```bash
-# Update pip first
-pip install --upgrade pip
-
-# If on Windows, install Visual C++ Build Tools
-# Download from: https://visualstudio.microsoft.com/visual-cpp-build-tools/
-
-# If on Linux, install build essentials
 sudo apt-get update
 sudo apt-get install build-essential python3-dev
+```
 
-# Try installing with pre-built wheels
-pip install --only-binary :all: -r requirements.txt
+**Mac:**
+```bash
+xcode-select --install
 ```
 
 ### Problem: Permission denied
 
-**Solution:**
-```bash
-# Don't use sudo with pip
-# Instead, use virtual environment (Method A)
-
-# Or install to user directory
-pip install --user -r requirements.txt
+**Error:**
+```
+PermissionError: [Errno 13] Permission denied
 ```
 
-### Problem: ImportError: No module named 'src'
+**Solution:**
+Use virtual environment (Method A). Do not use `sudo` with pip.
+
+### Problem: Python not found
+
+**Error:**
+```
+python: command not found
+```
 
 **Solution:**
+
+**Windows:**
+- Make sure Python is in PATH
+- Reinstall Python and check "Add Python to PATH"
+- Try `py` instead of `python`
+
+**Mac/Linux:**
+- Try `python3` instead of `python`
+
+### Problem: Virtual environment won't activate
+
+**Windows PowerShell Error:**
+```
+cannot be loaded because running scripts is disabled
+```
+
+**Solution:**
+```powershell
+# Run as Administrator
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+# Then try again
+venv\Scripts\Activate.ps1
+```
+
+**Alternative for Windows:**
 ```bash
-# Make sure you're in the project root
-cd alp
+# Use Command Prompt instead of PowerShell
+venv\Scripts\activate.bat
+```
 
-# Verify you're in right directory
-ls main.py
+### Problem: Installation takes too long
 
-# Run with Python module syntax
-python -m src.cli
+**What's Happening:**
+PyTorch is large (2GB+). Download takes time.
+
+**What to Do:**
+- Wait patiently
+- Check internet connection
+- Do not close the terminal
+
+### Problem: Out of disk space
+
+**ALP needs:**
+- Minimum: 10 GB
+- Recommended: 50 GB
+
+**Check disk space:**
+```bash
+# Mac/Linux
+df -h
+
+# Windows
+dir
 ```
 
 ### Problem: CUDA errors (GPU issues)
 
-**Solution:**
-```bash
-# Force CPU mode in config.yaml
+**If you have GPU but see errors:**
+
+Force CPU mode in `config.yaml`:
+```yaml
 model:
   embedding_device: "cpu"
-
-# Or uninstall torch and reinstall CPU version
-pip uninstall torch
-pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 ---
@@ -366,74 +384,40 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 After successful installation:
 
-👉 [First Run Setup](first-run.md) - Configure ALP and set up authentication
-
-👉 [CLI Quick Start](../interfaces/cli-quickstart.md) - Start using ALP in 5 minutes
-
-👉 [Document Ingestion](../workflows/ingestion.md) - Add your first documents
+1. **[First Run Setup](first-run.md)** - Create password and verify setup
+2. **[User Guide](../USER_GUIDE.md)** - Learn how to use ALP
+3. **[Configuration Reference](../configuration/config-reference.md)** - Customize settings
+4. **[Add Documents](../workflows/ingestion.md)** - Start building your knowledge base
 
 ---
 
-## Installation Verification Script
+## Quick Reference
 
-Run this script to verify your installation:
-
+**Start Virtual Environment:**
 ```bash
-#!/bin/bash
-# save as: verify_installation.sh
+# Windows
+venv\Scripts\activate
 
-echo "=== ALP Installation Verification ==="
-echo
-
-# Check Python
-echo "✓ Python version:"
-python --version
-
-# Check pip
-echo "✓ pip version:"
-pip --version
-
-# Check virtual environment
-if [[ "$VIRTUAL_ENV" != "" ]]; then
-    echo "✓ Virtual environment active: $VIRTUAL_ENV"
-else
-    echo "⚠ Virtual environment NOT active (recommended)"
-fi
-
-# Check imports
-echo
-echo "✓ Checking Python imports..."
-python -c "import src; print('  ✓ src package imported')"
-python -c "import chromadb; print('  ✓ chromadb imported')"
-python -c "import torch; print('  ✓ torch imported')"
-python -c "import transformers; print('  ✓ transformers imported')"
-
-# Check directories
-echo
-echo "✓ Checking directory structure..."
-for dir in data backups logs; do
-    if [ -d "$dir" ]; then
-        echo "  ✓ $dir/ exists"
-    else
-        echo "  ✗ $dir/ missing"
-    fi
-done
-
-# Check config
-echo
-echo "✓ Checking configuration..."
-if [ -f "config.yaml" ]; then
-    echo "  ✓ config.yaml found"
-else
-    echo "  ✗ config.yaml missing"
-fi
-
-echo
-echo "=== Verification Complete ==="
+# Mac/Linux
+source venv/bin/activate
 ```
 
-Make it executable and run:
+**Stop Virtual Environment:**
 ```bash
-chmod +x verify_installation.sh
-./verify_installation.sh
+deactivate
+```
+
+**Run ALP:**
+```bash
+python main.py
+```
+
+**Update Dependencies:**
+```bash
+pip install --upgrade -r requirements.txt
+```
+
+**Check Installation:**
+```bash
+python -c "import src; print('OK')"
 ```
