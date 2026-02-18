@@ -1,0 +1,41 @@
+app_name: "alp_project"
+version: "Colab Preview 1.0"
+environment: "colab"
+
+# Model setup for Google Colab GPU environment
+llm:
+  provider: ollama
+  model: llama3.2 # Ensure you `ollama pull llama3:8b` via script
+  temperature: 0.2
+  base_url: "http://localhost:11434" # Assuming Ollama daemon runs in Colab background
+  system_prompt: |
+    You are ALP, an autonomous learning agent powered by a Knowledge Graph.
+    Your facts are objective, free of moral judgment, and logically consistent.
+
+embeddings:
+  provider: ollama_nomic
+  model: nomic-embed-text
+  dimension: 768
+  base_url: "http://localhost:11434"
+
+# Use local NetworkX graph by default if Colab Neo4j installation is flaky
+knowledge_graph:
+  provider: networkx # or "neo4j" if you successfully start it via setup script
+  uri: "bolt://localhost:7687"
+  user: "neo4j"
+  password: "ColabTest123"
+
+database:
+  chroma_db_dir: "/content/alp_project/data/chromadb"
+  persist_directory: "/content/alp_project/data"
+
+features:
+  perspectives_enabled: true
+  autonomous_learning: true
+
+domain:
+  active: "Artificial Intelligence"
+  isolation_strictness: 0.9
+
+scheduler:
+  watch_dir: "/content/alp_project/data/new_books"

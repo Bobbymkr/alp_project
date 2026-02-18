@@ -45,9 +45,25 @@ security:
   require_special: false
   audit_log_file: logs/security_audit.log
 llm:
-  model_name: llama3
+  provider: ollama                # "ollama" (recommended) or "legacy" (DialoGPT fallback)
+  model_name: llama3:8b           # or phi3:mini for low-RAM
+  base_url: http://localhost:11434
   temperature: 0.1
-  max_tokens: 512
+  max_tokens: 2048
+  timeout_seconds: 120
+  system_prompt: |
+    You are a domain expert reasoning system. You analyze evidence,
+    follow logical chains, and clearly distinguish between what you
+    know from sources, what you infer, and what you don't know.
+
+embeddings:
+  provider: ollama
+  model_name: nomic-embed-text
+  fallback_model: sentence-transformers/all-MiniLM-L6-v2
+
+domain:
+  active: defi
+  isolation: strict  # one domain at a time
 model:
   llm_model_name: microsoft/DialoGPT-medium
   llm_temperature: 0.1
