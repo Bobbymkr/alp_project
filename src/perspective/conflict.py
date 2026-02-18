@@ -278,6 +278,7 @@ class ConflictDetector:
         cluster_members: Dict[int, Set[int]] = {i: {i} for i in range(n)}
 
         active_clusters = set(range(n))
+        max_sim = 0.0
 
         while len(active_clusters) > 1:
             max_sim = -1
