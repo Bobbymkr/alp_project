@@ -30,9 +30,11 @@ export interface APIClientConfig {
 }
 
 // Default configuration
+// SECURITY: apiKey MUST be provided via VITE_API_KEY environment variable
+// The apiKey default is intentionally empty - it must be explicitly set
 const DEFAULT_CONFIG: Required<APIClientConfig> = {
   baseUrl: 'http://localhost:8000',
-  apiKey: 'sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ',
+  apiKey: '',  // Required - must be set via createAPIClient({ apiKey: '...' })
   timeout: 300000, // 5 minutes for CPU processing
   retries: 3,
   retryDelay: 1000
