@@ -314,7 +314,10 @@ class ProductionAuthEnforcer:
 
 class RateLimitMonitor:
     """
-    Simple in-memory rate limit monitor.
+    In-memory rate limit monitor with user tier support.
+
+    Tracks requests by API key (user identity) for authenticated APIs.
+    Supports multiple tiers: free, premium, admin (unlimited).
 
     Note: For production with multiple instances, use Redis or similar.
     This is suitable for single-instance deployments.
@@ -326,6 +329,8 @@ class RateLimitMonitor:
 
         rate_config = api_config.get("rate_limiting", {})
         self.enabled = rate_config.get("enabled", True)
+        self.window_seconds = rate_config.get("window_seconds", 60)
+
         self.default_limit = self._parse_limit(
             rate_config.get("default_limit", "100/minute")
         )
@@ -336,7 +341,8 @@ class RateLimitMonitor:
             "/backup": self._parse_limit(rate_config.get("backup_limit", "3/minute")),
         }
 
-        # Track requests: {client_ip: {endpoint: [timestamps]}}
+        self.tier_limits = self._load_tier_limits(rate_config)
+
         self.requests: Dict[str, Dict[str, List[float]]] = {}
 
     def _parse_limit(self, limit_str: str) -> tuple:
@@ -350,59 +356,154 @@ class RateLimitMonitor:
 
         return (count, seconds)
 
-    def is_allowed(self, client_ip: str, endpoint: str) -> tuple:
+    def _load_tier_limits(self, rate_config: dict) -> Dict[str, Dict[str, int]]:
+        """Load tier-specific rate limits from config."""
+        return {
+            "free": {
+                "/chat": rate_config.get("free_chat_limit", 30),
+                "/chat/batch": rate_config.get("free_batch_limit", 5),
+                "/ingest": rate_config.get("free_ingest_limit", 3),
+                "/ingest_media": rate_config.get("free_ingest_limit", 3),
+                "/upload": rate_config.get("free_upload_limit", 5),
+                "/backup": rate_config.get("free_backup_limit", 1),
+            },
+            "premium": {
+                "/chat": rate_config.get("premium_chat_limit", 100),
+                "/chat/batch": rate_config.get("premium_batch_limit", 20),
+                "/ingest": rate_config.get("premium_ingest_limit", 10),
+                "/ingest_media": rate_config.get("premium_ingest_limit", 10),
+                "/upload": rate_config.get("premium_upload_limit", 20),
+                "/backup": rate_config.get("premium_backup_limit", 5),
+            },
+            "admin": {
+                "/chat": -1,
+                "/chat/batch": -1,
+                "/ingest": -1,
+                "/ingest_media": -1,
+                "/upload": -1,
+                "/backup": -1,
+            },
+        }
+
+    def is_allowed(
+        self,
+        user_id: str,
+        endpoint: str,
+        tier: str = "free",
+    ) -> tuple:
         """
         Check if request is allowed under rate limit.
 
-        Returns: (allowed: bool, retry_after: Optional[int])
+        Args:
+            user_id: User identifier (API key or client IP)
+            endpoint: API endpoint path
+            tier: User tier (free, premium, admin)
+
+        Returns:
+            Tuple of (allowed: bool, retry_after: Optional[int], headers: dict)
         """
         if not self.enabled:
-            return (True, None)
+            return (True, None, {})
+
+        tier_limits = self.tier_limits.get(tier, self.tier_limits["free"])
+        limit = tier_limits.get(endpoint, tier_limits.get("/chat", 30))
+
+        if limit == -1:
+            return (True, None, {"limit": -1, "remaining": -1, "reset": 0})
 
         now = time.time()
+        cutoff = now - self.window_seconds
 
-        # Get limit for endpoint
-        limit = self.endpoint_limits.get(endpoint, self.default_limit)
-        max_requests, window_seconds = limit
+        if user_id not in self.requests:
+            self.requests[user_id] = {}
+        if endpoint not in self.requests[user_id]:
+            self.requests[user_id][endpoint] = []
 
-        # Initialize tracking for this IP
-        if client_ip not in self.requests:
-            self.requests[client_ip] = {}
-
-        if endpoint not in self.requests[client_ip]:
-            self.requests[client_ip][endpoint] = []
-
-        # Clean old requests
-        cutoff = now - window_seconds
-        self.requests[client_ip][endpoint] = [
-            t for t in self.requests[client_ip][endpoint] if t > cutoff
+        self.requests[user_id][endpoint] = [
+            t for t in self.requests[user_id][endpoint] if t > cutoff
         ]
 
-        # Check limit
-        if len(self.requests[client_ip][endpoint]) >= max_requests:
-            # Calculate retry-after
-            if self.requests[client_ip][endpoint]:
-                oldest = min(self.requests[client_ip][endpoint])
-                retry_after = int(oldest + window_seconds - now) + 1
-            else:
-                retry_after = window_seconds
-            return (False, retry_after)
+        current_count = len(self.requests[user_id][endpoint])
+        remaining = max(0, limit - current_count)
+        reset_time = int(now + self.window_seconds)
 
-        # Record this request
-        self.requests[client_ip][endpoint].append(now)
+        if current_count >= limit:
+            oldest = min(self.requests[user_id][endpoint])
+            retry_after = int(oldest + self.window_seconds - now) + 1
+            return (
+                False,
+                retry_after,
+                {"limit": limit, "remaining": 0, "reset": reset_time},
+            )
 
-        return (True, None)
+        self.requests[user_id][endpoint].append(now)
 
-    def get_remaining(self, client_ip: str, endpoint: str) -> int:
-        """Get remaining requests for client/endpoint."""
-        limit = self.endpoint_limits.get(endpoint, self.default_limit)
-        max_requests, _ = limit
+        return (
+            True,
+            None,
+            {"limit": limit, "remaining": remaining - 1, "reset": reset_time},
+        )
 
-        if client_ip in self.requests and endpoint in self.requests[client_ip]:
-            used = len(self.requests[client_ip][endpoint])
-            return max(0, max_requests - used)
+    def is_allowed_legacy(self, client_ip: str, endpoint: str) -> tuple:
+        """
+        Legacy method for backward compatibility.
 
-        return max_requests
+        Args:
+            client_ip: Client IP address
+            endpoint: API endpoint path
+
+        Returns:
+            Tuple of (allowed: bool, retry_after: Optional[int])
+        """
+        allowed, retry_after, _ = self.is_allowed(client_ip, endpoint, "free")
+        return (allowed, retry_after)
+
+    def get_remaining(self, user_id: str, endpoint: str, tier: str = "free") -> int:
+        """Get remaining requests for user/endpoint."""
+        tier_limits = self.tier_limits.get(tier, self.tier_limits["free"])
+        limit = tier_limits.get(endpoint, tier_limits.get("/chat", 30))
+
+        if limit == -1:
+            return -1
+
+        if user_id in self.requests and endpoint in self.requests[user_id]:
+            now = time.time()
+            cutoff = now - self.window_seconds
+            recent = [t for t in self.requests[user_id][endpoint] if t > cutoff]
+            return max(0, limit - len(recent))
+
+        return limit
+
+    def get_user_usage(self, user_id: str) -> Dict[str, int]:
+        """
+        Get current usage for a user across all endpoints.
+
+        Args:
+            user_id: User identifier
+
+        Returns:
+            Dictionary mapping endpoints to request counts
+        """
+        now = time.time()
+        cutoff = now - self.window_seconds
+
+        usage = {}
+        if user_id in self.requests:
+            for endpoint, timestamps in self.requests[user_id].items():
+                recent = [t for t in timestamps if t > cutoff]
+                usage[endpoint] = len(recent)
+
+        return usage
+
+    def reset_user(self, user_id: str) -> None:
+        """
+        Reset rate limit tracking for a user.
+
+        Args:
+            user_id: User identifier
+        """
+        if user_id in self.requests:
+            del self.requests[user_id]
 
 
 # Convenience functions for use in app.py
