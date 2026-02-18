@@ -1,0 +1,10 @@
+test_key: test_value
+embedding:
+  model: "test-model"
+  device: "cpu"
+chat:
+  model: "test-model"
+  max_tokens: 100
+ingestion:
+  chunk_size: 256
+  chunk_overlap: 32
