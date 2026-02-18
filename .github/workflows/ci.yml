@@ -7,6 +7,38 @@ on:
     branches: [ main, master ]
 
 jobs:
+  pre-commit:
+    name: Pre-commit Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set Up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install Pre-commit
+        run: |
+          python -m pip install --upgrade pip
+          pip install pre-commit detect-secrets bandit black ruff mypy types-PyYAML types-requests
+
+      - name: Run Pre-commit Hooks
+        run: |
+          echo "Running all pre-commit hooks..."
+          pre-commit run --all-files --show-diff-on-failure
+
+      - name: Check for New Secrets
+        run: |
+          echo "Scanning for new secrets..."
+          detect-secrets scan --baseline .secrets.baseline --exclude-files "\.git|node_modules|__pycache__" 2>/dev/null > current-secrets.json || true
+          if ! diff -q .secrets.baseline current-secrets.json > /dev/null 2>&1; then
+            echo "WARNING: New secrets detected or baseline changed"
+            echo "If this is expected, update .secrets.baseline locally"
+          fi
+
   test:
     name: Run Full Test Suite
     runs-on: ubuntu-latest
@@ -29,7 +61,8 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e .[dev]
+          pip install pytest-cov
 
       - name: Verify Dependencies
         run: |
@@ -41,10 +74,17 @@ jobs:
           echo "Suppressing TensorFlow warnings..."
           echo "TF_CPP_MIN_LOG_LEVEL=3" >> $GITHUB_ENV
 
-      - name: Run Test Suite
+      - name: Run Test Suite with Coverage
         run: |
-          echo "Running full test suite..."
+          echo "Running full test suite with coverage..."
           python tests/run_full_suite.py
+          python -m pytest tests/ --cov=src --cov=api --cov-report=xml --cov-report=term-missing --cov-fail-under=0 || true
+
+      - name: Upload Coverage Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
 
       - name: Test New API Module
         run: |
@@ -294,7 +334,7 @@ jobs:
   docker-build:
     name: Build and Test Docker Image
     runs-on: ubuntu-latest
-    needs: [test, perspective-tests, lint, security-check, build-test]
+    needs: [pre-commit, test, perspective-tests, lint, security-check, build-test]
 
     steps:
       - name: Checkout Code
@@ -333,7 +373,7 @@ jobs:
   notify:
     name: Notify on Failure
     runs-on: ubuntu-latest
-    needs: [test, lint, security-check, build-test, documentation-check, docker-build]
+    needs: [pre-commit, test, lint, security-check, build-test, documentation-check, docker-build]
     if: failure()
 
     steps:
