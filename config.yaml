@@ -216,10 +216,17 @@ audit:
     max_context_length: 4000
     warning_threshold: 1
 api:
-  # WARNING: API key must be set via environment variable in production!
+  # SECURITY: API key MUST be set via ALP_API_KEY environment variable
   # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
-  # Environment variable: export ALP_API_KEY=your-secure-key
-  api_key: sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ
+  # Set in your environment: export ALP_API_KEY=your-secure-key
+  # Or create a .env file (see .env.example) - NEVER commit .env to version control
+  # 
+  # For development, you can set ALP_API_KEY in your shell:
+  #   Windows: set ALP_API_KEY=sk-alp-your-key-here
+  #   Linux/Mac: export ALP_API_KEY=sk-alp-your-key-here
+  #
+  # api_key is intentionally NOT set here - it must come from environment
+  # The application will fail to start if ALP_API_KEY is not set
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000
