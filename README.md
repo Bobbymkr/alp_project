@@ -38,6 +38,28 @@
 - **Smart Chunking** - Intelligent text segmentation for optimal context
 - **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
 - **Batch Processing** - Efficient handling of large document collections
+- **PDF Benchmarking** - Comparison of 7 PDF extraction tools for RAG optimization (MinerU, Zerox, Unstructured, Docling, Llama Parse, Marker, Markitdown)
+
+### 🌐 **Multi-Perspective Intelligence**
+- **Perspective Extraction** - Automatically identifies pro/con/neutral viewpoints
+- **Conflict Detection** - Finds opposing perspectives and debates
+- **Confidence Scoring** - Statistical confidence scores for each perspective
+- **Domain Learning** - On-demand domain expertise with user approval
+- **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and domain management
+- **Interactive UI Components** - Confidence bars, conflict cards, perspectives panel
+
+### 🔍 **Multi-Perspective Intelligence**
+- **Pro/Con Analysis** - Automatic extraction of opposing viewpoints
+- **Conflict Detection** - Identifies contradictions between perspectives
+- **Confidence Scoring** - Statistical confidence scores (0-1.0) for each viewpoint
+- **Domain Learning** - On-demand domain expansion with user approval workflow
+- **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and more
+- **Interactive UI** - Perspective filtering, conflict visualization, and domain management
+
+### 🧪 **PDF Benchmarking Suite**
+- **Comprehensive Testing** - Benchmarks 7 PDF extraction tools for RAG applications
+- **Key Metrics** - Evaluates text/table extraction, OCR accuracy, and Markdown conversion
+- **Tools Tested** - MinerU, Zerox, Docling, Llama Parse, Marker, Unstructured, and Markitdown
 
 ---
 
@@ -172,6 +194,14 @@ uvicorn api.app:app --host 0.0.0.0 --port 8000
 **API Endpoints:**
 - `POST /chat` - Ask questions
 - `POST /chat/batch` - Batch chat queries (up to 10 queries in parallel)
+- `POST /chat/perspectives` - Multi-perspective chat with pro/con analysis
+- `GET /domains` - List all domains
+- `POST /domains/request` - Request new domain
+- `GET /domains/{id}/status` - Domain status
+- `POST /domains/{id}/sources` - Add source
+- `POST /domains/{id}/approve/{source_id}` - Approve source
+- `GET /conflicts` - List conflicts
+- `GET /conflicts/{id}` - Conflict details
 - `GET /status` - System health
 - `POST /ingest` - Process documents
 - `GET /docs` - Interactive API documentation
@@ -261,6 +291,7 @@ See docs/frontend/START_HERE.md for detailed frontend documentation.
 - **🔐 Security Manager** (`src/security.py`) - Authentication & encryption
 - **📊 Analytics** (`src/analytics.py`) - Performance monitoring
 - **🧬 CLARA Deep Context** (`src/ingest.py`, `src/chat.py`) - Deep compression and dual-collection retrieval for long-context questions
+- **🌐 Multi-Perspective Engine** (`src/perspective/`) - Perspective extraction, conflict detection, and domain learning
 - **🛠️ Utilities** (`src/utils.py`) - Configuration & helpers
 
 ---
@@ -413,6 +444,8 @@ mypy src/
 - [🔧 Configuration Reference](docs/CONFIGURATION.md)
 - [⚡ Performance & Testing Report](PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
 - [🎨 Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
+- [🌐 Multi-Perspective System](docs/MULTI_PERSPECTIVE_STATUS.md) - Complete implementation status
+- [📊 PDF Benchmarking](pdf-benchmarking/README.md) - PDF extraction tools comparison
 
 ---
 
