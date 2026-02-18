@@ -7,7 +7,9 @@
 import { createAPIClient, getAPIClient } from './core/api/client';
 import { store } from './core/state/store';
 import { eventBus } from './core/events/bus';
-import { getCurrentTheme, morningTheme } from './design-system/tokens/colors';
+import { getWebSocketManager } from './core/websocket-manager';
+import { getCurrentTheme } from './design-system/tokens/colors';
+import { initializeAccessibility } from './core/utils/accessibility';
 
 // Import design system
 import type { ColorTheme } from './design-system/tokens/colors';
@@ -27,6 +29,9 @@ import { AlpConfidenceBar } from './components/alp-confidence-bar';
 import { AlpConflictCard } from './components/alp-conflict-card';
 import { AlpPerspectivesPanel } from './components/alp-perspectives-panel';
 import { AlpDomainManager } from './components/alp-domain-manager';
+import AlpHeader from './components/alp-header';
+import { AlpMenu } from './components/alp-menu';
+import { defineComponent } from './components/base';
 
 // Re-export components for external use
 export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest, AlpConfidenceBar, AlpConflictCard, AlpPerspectivesPanel, AlpDomainManager };
@@ -53,20 +58,23 @@ const APP_CONFIG = {
   name: 'ALP - Autonomous Learning Partner',
   version: '2.0.0',
   apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-  apiKey: import.meta.env.VITE_API_KEY || '',  // Required - must be set via environment
+  apiKey: import.meta.env.VITE_API_KEY || '',  // Must be set via .env file
 };
 
 // Chat state
 let chatComponent: AlpChat | null = null;
 let inputComponent: AlpInput | null = null;
 let universalIngestComponent: AlpUniversalIngest | null = null;
+let headerComponent: AlpHeader | null = null;
+let menuComponent: AlpMenu | null = null;
 
 /**
  * Initialize the application
  */
 function initializeApp(): void {
-  console.log(`${APP_CONFIG.name} v${APP_CONFIG.version}`);
-  console.log('Phase 3: Universal Ingestion initialized');
+  // Explicitly register custom elements before use
+  defineComponent('alp-header', AlpHeader);
+  defineComponent('alp-menu', AlpMenu);
 
   // Initialize API client
   createAPIClient({
@@ -74,8 +82,22 @@ function initializeApp(): void {
     apiKey: APP_CONFIG.apiKey,
   });
 
-  // Apply initial theme
+  // Set API config in store for other components
+  store.set('apiUrl', APP_CONFIG.apiUrl);
+  store.set('apiKey', APP_CONFIG.apiKey);
+
+  // Update WebSocket manager with API key
+  const wsManager = getWebSocketManager();
+  wsManager.updateConfig?.({ apiKey: APP_CONFIG.apiKey });
+
+  // Apply initial theme (respect prefers-color-scheme)
   applyTheme(getCurrentTheme());
+
+  // Initialize accessibility (skip links, focus styles, reduced motion)
+  initializeAccessibility();
+
+  // Setup offline/online detection
+  setupConnectivityMonitor();
 
   // Subscribe to theme changes
   store.onEvent('THEME_CHANGED', (event) => {
@@ -108,6 +130,18 @@ function createChatLayout(): void {
     return;
   }
 
+  // Create header component
+  headerComponent = document.createElement('alp-header') as AlpHeader;
+  headerComponent.setAttribute('title', 'ALP');
+  headerComponent.setAttribute('show-menu', 'true');
+  headerComponent.setAttribute('show-status', 'true');
+  headerComponent.setAttribute('show-settings', 'true');
+  headerComponent.style.display = 'block';
+  headerComponent.style.width = '100%';
+
+  // Create menu component
+  menuComponent = document.createElement('alp-menu') as AlpMenu;
+
   // Create chat wrapper
   const chatWrapper = document.createElement('div');
   chatWrapper.className = 'alp-chat-wrapper';
@@ -138,16 +172,12 @@ function createChatLayout(): void {
   // Wire up events
   setupChatEvents();
   setupUniversalIngestEvents();
-  
-  console.log('[Main] Components created:', {
-    chat: !!chatComponent,
-    input: !!inputComponent,
-    universalIngest: !!universalIngestComponent
-  });
 
   // Assemble layout
   chatWrapper.appendChild(chatComponent);
   chatWrapper.appendChild(inputComponent);
+  appContainer.appendChild(headerComponent!);
+  appContainer.appendChild(menuComponent!);
   appContainer.appendChild(chatWrapper);
   appContainer.appendChild(universalIngestComponent);
 
@@ -197,26 +227,13 @@ function setupChatEvents(): void {
  */
 function setupUniversalIngestEvents(): void {
   if (!inputComponent || !universalIngestComponent) {
-    console.error('[Main] setupUniversalIngestEvents: Missing components', {
-      inputComponent: !!inputComponent,
-      universalIngestComponent: !!universalIngestComponent
-    });
     return;
   }
 
-  console.log('[Main] Setting up universal ingest events');
-  
   // Handle universal ingest button click
-  inputComponent.addEventListener('universal-ingest', (e: Event) => {
-    console.log('[Main] Received universal-ingest event, type:', e.type);
-    console.log('[Main] universalIngestComponent:', universalIngestComponent);
-    console.log('[Main] typeof open:', typeof universalIngestComponent?.open);
-    
+  inputComponent.addEventListener('universal-ingest', () => {
     if (universalIngestComponent && typeof universalIngestComponent.open === 'function') {
-      console.log('[Main] Calling universalIngestComponent.open()');
       universalIngestComponent.open();
-    } else {
-      console.error('[Main] Cannot open modal - component or method not available');
     }
   });
 
@@ -232,10 +249,10 @@ function setupUniversalIngestEvents(): void {
     if (success) {
       // Show success notification
       showNotification('success', `Successfully ingested ${type} content! Created ${result.chunksCreated} chunks.`);
-      
+
       // Refresh document list
       refreshDocumentList();
-      
+
       // Add system message to chat
       if (chatComponent) {
         const systemMessage: ChatMessage = {
@@ -308,13 +325,13 @@ function showNotification(type: 'success' | 'error' | 'info', message: string): 
 async function refreshDocumentList(): Promise<void> {
   try {
     eventBus.emit('LOADING_STARTED');
-    
+
     const apiClient = getAPIClient();
     const response = await apiClient.listDocuments();
     store.set('documents', response.documents);
-    
+
     console.log(`Document list refreshed: ${response.total_count} documents`);
-    
+
     eventBus.emit('LOADING_COMPLETE');
     eventBus.emit('DOCUMENTS_UPDATED', response.documents);
   } catch (error) {
@@ -331,7 +348,7 @@ async function handleUserMessage(text: string) {
   try {
     const apiClient = getAPIClient();
     const response = await apiClient.sendMessage(text);
-    
+
     const assistantMessage: ChatMessage = {
       id: generateMessageId(),
       content: response.answer,
@@ -347,14 +364,18 @@ async function handleUserMessage(text: string) {
     chatComponent?.addMessage(assistantMessage);
   } catch (error) {
     console.error('Failed to get assistant response:', error);
-    
+
+    // Store failed message for retry
+    lastFailedMessage = text;
+
     const errorMessage: ChatMessage = {
       id: generateMessageId(),
-      content: `Sorry, I encountered an error: ${(error as Error).message}. Please try again.`,
+      content: `⚠️ Failed to get a response: ${(error as Error).message}. Click the retry button below or try again.`,
       type: 'assistant',
       timestamp: new Date().toISOString()
     };
     chatComponent?.addMessage(errorMessage);
+    showNotification('error', 'Message failed. Check your connection and try again.');
   } finally {
     inputComponent!.isLoading = false;
     chatComponent!.isLoading = false;
@@ -373,7 +394,7 @@ function generateMessageId(): string {
  */
 function applyTheme(theme: ColorTheme): void {
   const root = document.documentElement;
-  
+
   // Set CSS custom properties
   root.style.setProperty('--color-primary', theme.primary);
   root.style.setProperty('--color-primary-light', theme.primaryLight);
@@ -402,9 +423,7 @@ function applyTheme(theme: ColorTheme): void {
  * Get theme based on time string
  */
 function getThemeForTime(_time: string): ColorTheme {
-  // Return morning theme as default for now
-  // Full implementation in Phase 2
-  return morningTheme;
+  return getCurrentTheme();
 }
 
 /**
@@ -435,7 +454,7 @@ function validateApp(): { valid: boolean; errors: string[] } {
 
   // Check event bus
   try {
-    const testListener = eventBus.on('test', () => {});
+    const testListener = eventBus.on('test', () => { });
     testListener.unsubscribe();
   } catch (error) {
     errors.push(`Event bus error: ${(error as Error).message}`);
@@ -473,3 +492,90 @@ if (document.readyState === 'loading') {
 
 // Export for testing
 export { APP_CONFIG, validateApp, applyTheme, createChatLayout, generateMessageId };
+
+// --- Offline/Online Detection ---
+let offlineBanner: HTMLElement | null = null;
+let lastFailedMessage: string | null = null;
+
+/**
+ * Retry the last failed message
+ */
+function retryLastMessage(): void {
+  if (lastFailedMessage && chatComponent && inputComponent) {
+    const text = lastFailedMessage;
+    lastFailedMessage = null;
+    inputComponent.isLoading = true;
+    chatComponent.isLoading = true;
+    handleUserMessage(text);
+  }
+}
+
+// Make retry available globally for the error message retry button
+(window as unknown as Record<string, unknown>).__alpRetryLastMessage = retryLastMessage;
+
+function setupConnectivityMonitor(): void {
+  const updateOnlineStatus = () => {
+    if (navigator.onLine) {
+      removeOfflineBanner();
+      eventBus.emit('systemStatusUpdated', { online: true });
+    } else {
+      showOfflineBanner();
+      eventBus.emit('systemStatusUpdated', { online: false });
+    }
+  };
+
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+
+  // Check initial state
+  if (!navigator.onLine) {
+    showOfflineBanner();
+  }
+}
+
+function showOfflineBanner(): void {
+  if (offlineBanner) return;
+
+  offlineBanner = document.createElement('div');
+  offlineBanner.id = 'offline-banner';
+  offlineBanner.setAttribute('role', 'alert');
+  offlineBanner.setAttribute('aria-live', 'assertive');
+  offlineBanner.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 8px 16px;
+    background: var(--color-warning, #f59e0b);
+    color: #000;
+    text-align: center;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 10000;
+    animation: slideDown 0.3s ease;
+  `;
+  offlineBanner.textContent = '⚡ You are offline. Messages will fail until connectivity is restored.';
+
+  // Add slide-down animation if not present
+  if (!document.getElementById('offline-styles')) {
+    const styles = document.createElement('style');
+    styles.id = 'offline-styles';
+    styles.textContent = `
+      @keyframes slideDown {
+        from { transform: translateY(-100%); }
+        to { transform: translateY(0); }
+      }
+    `;
+    document.head.appendChild(styles);
+  }
+
+  document.body.prepend(offlineBanner);
+}
+
+function removeOfflineBanner(): void {
+  if (offlineBanner) {
+    offlineBanner.remove();
+    offlineBanner = null;
+  }
+}

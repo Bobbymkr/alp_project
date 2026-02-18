@@ -10,15 +10,6 @@ import type {
   UniversalIngestRequest,
   UniversalIngestResult
 } from '../types';
-import type {
-  PerspectiveChatResponse,
-  PerspectiveChatRequest,
-  ConflictData,
-  DomainListResponse,
-  DomainRequest,
-  DomainStatusResponse,
-  SourceApprovalRequest,
-} from '../types/perspective';
 
 // Configuration interface
 export interface APIClientConfig {
@@ -30,11 +21,9 @@ export interface APIClientConfig {
 }
 
 // Default configuration
-// SECURITY: apiKey MUST be provided via VITE_API_KEY environment variable
-// The apiKey default is intentionally empty - it must be explicitly set
 const DEFAULT_CONFIG: Required<APIClientConfig> = {
   baseUrl: 'http://localhost:8000',
-  apiKey: '',  // Required - must be set via createAPIClient({ apiKey: '...' })
+  apiKey: '',
   timeout: 300000, // 5 minutes for CPU processing
   retries: 3,
   retryDelay: 1000
@@ -374,41 +363,54 @@ export class APIClient {
     return this.post('/backup', {});
   }
 
-  // ============================================================
-  // MULTI-PERSPECTIVE ENDPOINTS
-  // ============================================================
-
-  async sendPerspectiveChat(query: string, domain?: string): Promise<PerspectiveChatResponse> {
-    const body: PerspectiveChatRequest = domain ? { query, domain } : { query };
-    return this.post<PerspectiveChatResponse>('/chat/perspectives', body);
+  // List domains
+  async listDomains(): Promise<{ domains: any[] }> {
+    return this.get('/domains');
   }
 
-  async getConflicts(): Promise<{ conflicts: ConflictData[]; total_count: number }> {
-    return this.get<{ conflicts: ConflictData[]; total_count: number }>('/conflicts');
+  // Get domain status
+  async getDomainStatus(domainId: string): Promise<any> {
+    return this.get(`/domains/${domainId}/status`);
   }
 
-  async getConflict(conflictId: string): Promise<ConflictData> {
-    return this.get<ConflictData>(`/conflicts/${conflictId}`);
+  // Request new domain
+  async requestDomain(request: { name: string; description: string }): Promise<{ domain_id: string }> {
+    return this.post('/domains/request', request);
   }
 
-  async listDomains(): Promise<DomainListResponse> {
-    return this.get<DomainListResponse>('/domains');
-  }
-
-  async requestDomain(request: DomainRequest): Promise<DomainStatusResponse> {
-    return this.post<DomainStatusResponse>('/domains/request', request);
-  }
-
-  async getDomainStatus(domainId: string): Promise<DomainStatusResponse> {
-    return this.get<DomainStatusResponse>(`/domains/${domainId}/status`);
-  }
-
-  async addDomainSource(domainId: string, source: SourceApprovalRequest): Promise<{ source_id: string }> {
-    return this.post(`/domains/${domainId}/sources`, source);
-  }
-
+  // Approve domain source
   async approveDomainSource(domainId: string, sourceId: string): Promise<{ success: boolean }> {
     return this.post(`/domains/${domainId}/approve/${sourceId}`, {});
+  }
+
+  // List conflicts
+  async listConflicts(): Promise<{ conflicts: any[] }> {
+    return this.get('/conflicts');
+  }
+
+  // Get conflict details
+  async getConflict(conflictId: string): Promise<any> {
+    return this.get(`/conflicts/${conflictId}`);
+  }
+
+  // Get metrics
+  async getMetrics(): Promise<any> {
+    return this.get('/metrics');
+  }
+
+  // Get performance metrics
+  async getPerformanceMetrics(): Promise<any> {
+    return this.get('/metrics/performance');
+  }
+
+  // Multi-perspective chat
+  async chatWithPerspectives(query: string): Promise<any> {
+    return this.post('/chat/perspectives', { query });
+  }
+
+  // Batch chat
+  async batchChat(queries: string[]): Promise<{ results: Array<{ answer: string; sources: any[] }> }> {
+    return this.post('/chat/batch', { queries });
   }
 }
 

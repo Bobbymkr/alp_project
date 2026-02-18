@@ -14,33 +14,33 @@ export interface ColorTheme {
   primary: string;
   primaryLight: string;
   primaryDark: string;
-  
+
   // Secondary accent colors
   secondary: string;
   secondaryLight: string;
   secondaryDark: string;
-  
+
   // Semantic colors
   success: string;
   warning: string;
   error: string;
   info: string;
-  
+
   // Background layers
   background: string;
   surface: string;
   elevated: string;
-  
+
   // Text colors
   textPrimary: string;
   textSecondary: string;
   textTertiary: string;
   textInverse: string;
-  
+
   // Border and divider
   border: string;
   divider: string;
-  
+
   // Interactive states
   hover: string;
   active: string;
@@ -53,28 +53,28 @@ export const morningTheme: ColorTheme = {
   primary: '#2563eb',
   primaryLight: '#3b82f6',
   primaryDark: '#1d4ed8',
-  
+
   secondary: '#10b981',
   secondaryLight: '#34d399',
   secondaryDark: '#059669',
-  
+
   success: '#22c55e',
   warning: '#f59e0b',
   error: '#ef4444',
   info: '#3b82f6',
-  
+
   background: '#f8fafc',
   surface: '#ffffff',
   elevated: '#f1f5f9',
-  
+
   textPrimary: '#0f172a',
   textSecondary: '#475569',
   textTertiary: '#94a3b8',
   textInverse: '#ffffff',
-  
+
   border: '#e2e8f0',
   divider: '#f1f5f9',
-  
+
   hover: 'rgba(37, 99, 235, 0.08)',
   active: 'rgba(37, 99, 235, 0.12)',
   focus: 'rgba(37, 99, 235, 0.2)',
@@ -86,28 +86,28 @@ export const afternoonTheme: ColorTheme = {
   primary: '#7c3aed',
   primaryLight: '#8b5cf6',
   primaryDark: '#6d28d9',
-  
+
   secondary: '#f59e0b',
   secondaryLight: '#fbbf24',
   secondaryDark: '#d97706',
-  
+
   success: '#22c55e',
   warning: '#f97316',
   error: '#ef4444',
   info: '#8b5cf6',
-  
+
   background: '#faf5ff',
   surface: '#ffffff',
   elevated: '#f3e8ff',
-  
+
   textPrimary: '#1e1b4b',
   textSecondary: '#4338ca',
   textTertiary: '#818cf8',
   textInverse: '#ffffff',
-  
+
   border: '#e9d5ff',
   divider: '#f3e8ff',
-  
+
   hover: 'rgba(124, 58, 237, 0.08)',
   active: 'rgba(124, 58, 237, 0.12)',
   focus: 'rgba(124, 58, 237, 0.2)',
@@ -119,28 +119,28 @@ export const eveningTheme: ColorTheme = {
   primary: '#4f46e5',
   primaryLight: '#6366f1',
   primaryDark: '#4338ca',
-  
+
   secondary: '#ec4899',
   secondaryLight: '#f472b6',
   secondaryDark: '#db2777',
-  
+
   success: '#22c55e',
   warning: '#f59e0b',
   error: '#ef4444',
   info: '#6366f1',
-  
+
   background: '#f5f3ff',
   surface: '#ffffff',
   elevated: '#ede9fe',
-  
+
   textPrimary: '#1e1b4b',
   textSecondary: '#4c1d95',
   textTertiary: '#8b5cf6',
   textInverse: '#ffffff',
-  
+
   border: '#ddd6fe',
   divider: '#ede9fe',
-  
+
   hover: 'rgba(79, 70, 229, 0.08)',
   active: 'rgba(79, 70, 229, 0.12)',
   focus: 'rgba(79, 70, 229, 0.2)',
@@ -152,38 +152,43 @@ export const nightTheme: ColorTheme = {
   primary: '#60a5fa',
   primaryLight: '#93c5fd',
   primaryDark: '#3b82f6',
-  
+
   secondary: '#38bdf8',
   secondaryLight: '#7dd3fc',
   secondaryDark: '#0ea5e9',
-  
+
   success: '#4ade80',
   warning: '#fbbf24',
   error: '#f87171',
   info: '#60a5fa',
-  
+
   background: '#0f172a',
   surface: '#1e293b',
   elevated: '#334155',
-  
+
   textPrimary: '#f8fafc',
   textSecondary: '#cbd5e1',
   textTertiary: '#64748b',
   textInverse: '#0f172a',
-  
+
   border: '#334155',
   divider: '#1e293b',
-  
+
   hover: 'rgba(96, 165, 250, 0.12)',
   active: 'rgba(96, 165, 250, 0.16)',
   focus: 'rgba(96, 165, 250, 0.24)',
   disabled: '#475569'
 };
 
-// Get theme based on time of day
+// Get theme based on user preference and time of day
 export function getCurrentTheme(): ColorTheme {
+  // Respect OS dark mode preference
+  if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return nightTheme;
+  }
+
   const hour = new Date().getHours();
-  
+
   if (hour >= 5 && hour < 12) return morningTheme;      // 5am - 12pm
   if (hour >= 12 && hour < 17) return afternoonTheme;   // 12pm - 5pm
   if (hour >= 17 && hour < 21) return eveningTheme;     // 5pm - 9pm
@@ -233,7 +238,7 @@ export const typography = {
     mono: '"JetBrains Mono", "Fira Code", "Consolas", monospace',
     serif: '"Merriweather", Georgia, serif'
   },
-  
+
   // Type scale (1.25 ratio)
   scale: {
     '2xs': { fontSize: '0.625rem', lineHeight: 1.4 },    // 10px
@@ -247,7 +252,7 @@ export const typography = {
     '4xl': { fontSize: '2.25rem', lineHeight: 1.2 },     // 36px
     '5xl': { fontSize: '3rem', lineHeight: 1.1 },        // 48px
   },
-  
+
   // Font weights
   weight: {
     light: 300,
@@ -257,7 +262,7 @@ export const typography = {
     bold: 700,
     extrabold: 800
   },
-  
+
   // Letter spacing
   tracking: {
     tighter: '-0.05em',
@@ -298,7 +303,7 @@ export const motion = {
     slower: 500,
     slowest: 1000
   },
-  
+
   // Easing curves
   easing: {
     // Standard
@@ -307,7 +312,7 @@ export const motion = {
     easeIn: 'ease-in',
     easeOut: 'ease-out',
     easeInOut: 'ease-in-out',
-    
+
     // Specialized (Material Design inspired)
     standard: 'cubic-bezier(0.4, 0, 0.2, 1)',
     decelerate: 'cubic-bezier(0, 0, 0.2, 1)',
@@ -315,7 +320,7 @@ export const motion = {
     sharp: 'cubic-bezier(0.4, 0, 0.6, 1)',
     bounce: 'cubic-bezier(0.68, -0.55, 0.265, 1.55)'
   },
-  
+
   // Common transitions
   transition: {
     fast: 'all 100ms cubic-bezier(0.4, 0, 0.2, 1)',
@@ -387,7 +392,7 @@ export const personaThemes = {
     fontFamily: '"Merriweather", Georgia, serif',
     lineHeight: 1.8
   },
-  
+
   executive: {
     primary: '#1e293b',      // Navy - professional
     secondary: '#d97706',    // Gold - premium
@@ -395,7 +400,7 @@ export const personaThemes = {
     fontFamily: '"Inter", sans-serif',
     lineHeight: 1.5
   },
-  
+
   conversational: {
     primary: '#ea580c',      // Orange - warm
     secondary: '#ec4899',    // Pink - friendly

@@ -9,6 +9,10 @@
  * - Connection state tracking
  * - Cross-tab coordination
  * - Structured logging
+ * 
+ * ⚠️ PRODUCTION TODO: API key authentication must be enforced before deployment.
+ * Currently in development mode, WebSocket connects without valid API key.
+ * See connect() method and URL construction for implementation details.
  */
 
 import { eventBus } from './events/bus';
@@ -66,6 +70,8 @@ class WebSocketManager {
   private ws: WebSocket | null = null;
   private config: WebSocketConfig;
   private connectionState: ConnectionState = 'closed';
+  private devModeWarningShown = false;
+  private serverUnavailableLogged = false;
   
   // Reconnection
   private reconnectAttempts = 0;
@@ -156,13 +162,17 @@ class WebSocketManager {
       : 0;
   }
 
+  // Update configuration
+  updateConfig(config: Partial<WebSocketConfig>): void {
+    this.config = { ...this.config, ...config };
+  }
+
   // Connection Management
   connect(): void {
     if (this.connectionState === 'open' || this.connectionState === 'connecting') {
       return;
     }
 
-    // If not leader in cross-tab mode, don't connect
     if (this.config.enableCrossTab && !this.isLeader) {
       this.log('connect', { reason: 'Not leader tab, skipping connection' });
       return;
@@ -172,7 +182,29 @@ class WebSocketManager {
     this.log('connect', { attempt: this.reconnectAttempts + 1 });
 
     try {
-      const url = `${this.config.url}?api_key=${this.config.apiKey}&device_id=${this.deviceId}`;
+      // ⚠️ PRODUCTION TODO: Remove development mode bypass before deployment
+      // API key authentication must be required in production
+      const isDevelopment = import.meta.env.DEV;
+      const hasApiKey = this.config.apiKey && this.config.apiKey.length > 0;
+      
+      if (!hasApiKey && !isDevelopment) {
+        console.warn('[WebSocket] No API key configured - connection aborted in production mode');
+        this.connectionState = 'offline';
+        return;
+      }
+      
+      if (!hasApiKey && isDevelopment && !this.devModeWarningShown) {
+        console.warn('[WebSocket] ⚠️ DEVELOPMENT MODE: Connecting without API key. This must be fixed before production!');
+        this.devModeWarningShown = true;
+      }
+      
+      // Build URL - include API key only if available
+      const params = new URLSearchParams({ device_id: this.deviceId });
+      if (hasApiKey) {
+        params.set('api_key', this.config.apiKey);
+      }
+      const url = `${this.config.url}?${params.toString()}`;
+      
       this.ws = new WebSocket(url);
 
       this.ws.onopen = this.handleOpen.bind(this);
@@ -298,11 +330,17 @@ class WebSocketManager {
 
   private handleError(error: Event): void {
     this.stats.errors++;
+    
+    // In development, log server unavailability only once
+    const isDevelopment = import.meta.env.DEV;
+    if (isDevelopment && !this.serverUnavailableLogged) {
+      console.info('[WebSocket] Server not available at', this.config.url, '- real-time features disabled until server starts');
+      this.serverUnavailableLogged = true;
+    }
+    
     this.log('error', { 
       error: error instanceof ErrorEvent ? error.message : 'Unknown error'
     });
-    
-    // Don't attempt reconnect here, let onclose handle it
   }
 
   // Message Ordering with Sequence Numbers
@@ -395,7 +433,12 @@ class WebSocketManager {
 
   // Reconnection with Exponential Backoff + Jitter
   private attemptReconnect(): void {
-    if (this.reconnectAttempts >= this.config.reconnectAttempts) {
+    const isDevelopment = import.meta.env.DEV;
+    
+    // In development, stop after 2 attempts to avoid console spam
+    const maxAttempts = isDevelopment ? 2 : this.config.reconnectAttempts;
+    
+    if (this.reconnectAttempts >= maxAttempts) {
       this.log('reconnect', { 
         action: 'max_attempts_reached',
         attempts: this.reconnectAttempts 
@@ -407,10 +450,11 @@ class WebSocketManager {
     this.reconnectAttempts++;
     this.connectionState = 'reconnecting';
     
-    // Exponential backoff with jitter
+    // Exponential backoff with jitter (use longer delays in development)
     const baseDelay = this.config.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);
     const jitter = Math.random() * 1000; // 0-1s random jitter
-    const delay = Math.min(baseDelay + jitter, 30000); // Max 30s
+    const maxDelay = isDevelopment ? 10000 : 30000; // Max 10s in dev, 30s in prod
+    const delay = Math.min(baseDelay + jitter, maxDelay);
     
     this.log('reconnect', { 
       attempt: this.reconnectAttempts,
@@ -741,10 +785,10 @@ class WebSocketManager {
     // Emit for debugging
     eventBus.emit('websocket:log', logEntry);
     
-    // Console log in development
-    if (import.meta.env.DEV) {
-      console.log(`[WebSocket] ${event}:`, details);
-    }
+    // Console log in development - disabled for cleaner console
+    // if (import.meta.env.DEV) {
+    //   console.log(`[WebSocket] ${event}:`, details);
+    // }
   }
 
   getLogs(): WebSocketLog[] {

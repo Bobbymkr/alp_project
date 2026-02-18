@@ -533,7 +533,7 @@ export function migrateSettings(
   settings: Settings,
   fromVersion: number
 ): { settings: Settings; migrated: boolean; changes: string[] } {
-  const migratedSettings = { ...settings };
+  let migratedSettings = { ...settings };
   const changes: string[] = [];
   
   // Version 1 -> 2: Added hierarchical_retrieval

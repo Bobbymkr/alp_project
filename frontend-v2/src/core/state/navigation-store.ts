@@ -6,10 +6,10 @@
 
 import { store as baseStore } from './store';
 import { eventBus } from '../events/bus';
-import { 
-  getWebSocketManager, 
+import {
+  getWebSocketManager,
   type WebSocketMessage,
-  type ConnectionState 
+  type ConnectionState
 } from '../websocket-manager';
 
 export type ViewType = 'chat' | 'dashboard' | 'settings' | 'maintenance';
@@ -62,13 +62,19 @@ class NavigationStore {
   private localCache: Map<string, unknown> = new Map();
   private syncQueue: SettingsChange[] = [];
   private syncTimeout: ReturnType<typeof setTimeout> | null = null;
-  private wsManager = getWebSocketManager();
+  private wsManager: ReturnType<typeof getWebSocketManager>;
   private badgeUpdateInterval: ReturnType<typeof setInterval> | null = null;
   private unsubscribeFns: Array<() => void> = [];
 
   constructor() {
     this.state = this.getInitialState();
     this.loadPersistedNavigation();
+
+    // Get apiKey from store (may be null if not yet initialized, will be set later)
+    const apiKey = baseStore.get('apiKey');
+    const wsConfig = apiKey ? { apiKey } : {};
+    this.wsManager = getWebSocketManager(wsConfig);
+
     this.setupWebSocketListeners();
     this.connectWebSocket();
     this.startBadgePolling();
@@ -216,8 +222,8 @@ class NavigationStore {
     return this.state.menuItems.map(item => ({
       ...item,
       badge: item.id === 'dashboard' ? (this.state.badges.documentCount > 0 ? this.state.badges.documentCount : null) :
-             item.id === 'maintenance' ? (this.state.badges.failedCount > 0 ? this.state.badges.failedCount : null) :
-             (item.badge ?? null)
+        item.id === 'maintenance' ? (this.state.badges.failedCount > 0 ? this.state.badges.failedCount : null) :
+          (item.badge ?? null)
     }));
   }
 
@@ -322,11 +328,11 @@ class NavigationStore {
     try {
       const apiKey = baseStore.get('apiKey');
       const apiUrl = baseStore.get('apiUrl');
-      
+
       const response = await fetch(`${apiUrl}/settings/${key}`, {
         headers: { 'X-API-Key': apiKey || '' }
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         this.localCache.set(key, data.value);
@@ -355,7 +361,7 @@ class NavigationStore {
     };
 
     const sent = this.wsManager.send(message);
-    
+
     if (!sent) {
       // Queue for later if not sent
       this.syncQueue.push({ key, value, timestamp: Date.now(), ...(category && { category }) });
@@ -420,7 +426,7 @@ class NavigationStore {
     // Update local cache and storage
     this.localCache.set(data.key, data.value);
     localStorage.setItem(`alp.settings.${data.key}`, JSON.stringify(data.value));
-    
+
     eventBus.emit('settings:remoteChange', data);
   }
 
