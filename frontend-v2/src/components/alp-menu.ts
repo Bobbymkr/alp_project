@@ -37,6 +37,10 @@ class AlpMenu extends AlpComponent {
   private swipeThreshold = 50;
   private swipeVelocityThreshold = 0.5;
   private currentTutorialStep = 0;
+  private delegatedListenersAttached = false;
+  private boundKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private boundEdgeTouchHandler: ((e: TouchEvent) => void) | null = null;
+  private boundResizeHandler: (() => void) | null = null;
 
   protected initialize(): void {
     this.setProps({
@@ -44,7 +48,6 @@ class AlpMenu extends AlpComponent {
       animationDuration: 200,
       isOpen: false
     });
-    this.checkMobile();
   }
 
   protected render(): void {
@@ -351,7 +354,7 @@ class AlpMenu extends AlpComponent {
       </style>
 
       <!-- Backdrop -->
-      <div class="backdrop" role="button" aria-label="Close menu"></div>
+      <div class="backdrop" data-testid="menu-backdrop" role="button" aria-label="Close menu"></div>
 
       <!-- Menu Panel -->
       <nav class="menu-panel" role="navigation" aria-label="Main menu">
@@ -383,8 +386,8 @@ class AlpMenu extends AlpComponent {
   }
 
   private renderMenuItem(item: MenuItem, currentView: string): string {
-    const isActive = item.view === currentView || 
-                     (item.view === 'export-modal' && currentView === 'export');
+    const isActive = item.view === currentView ||
+      (item.view === 'export-modal' && currentView === 'export');
     const hasBadge = item.badge !== null && item.badge !== undefined && item.badge > 0;
 
     return `
@@ -409,45 +412,59 @@ class AlpMenu extends AlpComponent {
   }
 
   protected attachEventListeners(): void {
-    // Close button
-    const closeBtn = this.$('.close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => navigationStore.closeMenu());
-    }
+    // Event delegation on shadow root - survives innerHTML replacement
+    if (!this.delegatedListenersAttached) {
+      this.shadow.addEventListener('click', (e: Event) => {
+        const target = e.target as Element;
 
-    // Backdrop click
-    const backdrop = this.$('.backdrop');
-    if (backdrop) {
-      backdrop.addEventListener('click', () => navigationStore.closeMenu());
-    }
+        // Close button
+        if (target.closest('.close-btn')) {
+          navigationStore.closeMenu();
+          return;
+        }
 
-    // Menu items
-    const menuItems = this.$$('.menu-item');
-    menuItems.forEach(item => {
-      item.addEventListener('click', () => {
-        const view = item.getAttribute('data-view');
-        
-        if (view === 'export-modal') {
-          navigationStore.openModal('export');
-        } else if (view) {
-          navigationStore.navigateTo(view as ViewType);
+        // Backdrop click
+        if (target.closest('.backdrop')) {
+          navigationStore.closeMenu();
+          return;
+        }
+
+        // Menu items
+        const menuItem = target.closest('.menu-item');
+        if (menuItem) {
+          const view = menuItem.getAttribute('data-view');
+          if (view === 'export-modal') {
+            navigationStore.openModal('export');
+          } else if (view) {
+            navigationStore.navigateTo(view as ViewType);
+          }
         }
       });
 
-      // Keyboard navigation
-      item.addEventListener('keydown', (e: Event) => {
+      // Keyboard navigation via event delegation
+      this.shadow.addEventListener('keydown', (e: Event) => {
         const kbEvent = e as KeyboardEvent;
-        if (kbEvent.key === 'Enter' || kbEvent.key === ' ') {
+        const target = e.target as Element;
+        const menuItem = target.closest('.menu-item');
+
+        if (menuItem && (kbEvent.key === 'Enter' || kbEvent.key === ' ')) {
           kbEvent.preventDefault();
-          item.dispatchEvent(new Event('click'));
+          const view = menuItem.getAttribute('data-view');
+          if (view === 'export-modal') {
+            navigationStore.openModal('export');
+          } else if (view) {
+            navigationStore.navigateTo(view as ViewType);
+          }
         }
       });
-    });
 
-    // Touch gestures
+      this.delegatedListenersAttached = true;
+    }
+
+    // Touch gestures - attached to component, not shadow DOM elements
     this.setupTouchGestures();
 
-    // Keyboard shortcuts
+    // Keyboard shortcuts - attached to document
     this.setupKeyboardShortcuts();
 
     // Subscribe to store changes
@@ -478,7 +495,7 @@ class AlpMenu extends AlpComponent {
 
       const touch = e.touches[0];
       if (!touch) return;
-      
+
       this.touchState.currentX = touch.clientX;
       this.touchState.currentY = touch.clientY;
 
@@ -495,7 +512,7 @@ class AlpMenu extends AlpComponent {
       // Only handle horizontal drags for menu
       if (this.touchState.dragDirection === 'horizontal') {
         this.touchState.isDragging = true;
-        
+
         // Prevent default scrolling when dragging menu
         if (e.cancelable) {
           e.preventDefault();
@@ -560,18 +577,19 @@ class AlpMenu extends AlpComponent {
     }, { passive: true });
 
     // Edge swipe detection for opening menu
-    document.addEventListener('touchstart', (_e: TouchEvent) => {
+    this.boundEdgeTouchHandler = (_e: TouchEvent) => {
       if (_e.touches.length !== 1) return;
-      
+
       const touch = _e.touches[0];
       if (!touch) return;
-      
+
       // If touching within 20px of left edge and menu is closed
       if (touch.clientX < 20 && !navigationStore.isMenuOpen) {
         this.touchState.startX = touch.clientX;
         this.touchState.startY = touch.clientY;
       }
-    }, { passive: true });
+    };
+    document.addEventListener('touchstart', this.boundEdgeTouchHandler, { passive: true });
   }
 
   private applyDragTransform(progress: number): void {
@@ -604,7 +622,7 @@ class AlpMenu extends AlpComponent {
   }
 
   private setupKeyboardShortcuts(): void {
-    document.addEventListener('keydown', (e: KeyboardEvent) => {
+    this.boundKeydownHandler = (e: KeyboardEvent) => {
       // Close menu on Escape
       if (e.key === 'Escape' && navigationStore.isMenuOpen) {
         navigationStore.closeMenu();
@@ -615,16 +633,17 @@ class AlpMenu extends AlpComponent {
         e.preventDefault();
         navigationStore.toggleMenu();
       }
-    });
+    };
+    document.addEventListener('keydown', this.boundKeydownHandler);
   }
 
   private updateMenuState(): void {
     const isOpen = navigationStore.isMenuOpen;
-    
+
     if (isOpen) {
       this.classList.add('open');
       this.setAttribute('aria-expanded', 'true');
-      
+
       // Focus management
       setTimeout(() => {
         const firstItem = this.$('.menu-item') as HTMLElement;
@@ -657,7 +676,8 @@ class AlpMenu extends AlpComponent {
     };
 
     check();
-    window.addEventListener('resize', check);
+    this.boundResizeHandler = check;
+    window.addEventListener('resize', this.boundResizeHandler);
   }
 
   // Tutorial Mode
@@ -698,7 +718,7 @@ class AlpMenu extends AlpComponent {
       this.completeTutorial();
       return;
     }
-    
+
     const overlay = this.$('.tutorial-overlay');
     const highlight = this.$('.tutorial-highlight') as HTMLElement | null;
     const tooltip = this.$('.tutorial-tooltip') as HTMLElement | null;
@@ -773,6 +793,25 @@ class AlpMenu extends AlpComponent {
     this.setAttribute('aria-modal', 'true');
     this.setAttribute('aria-label', 'Navigation menu');
     this.setAttribute('aria-expanded', 'false');
+
+    // Check mobile state after connected
+    this.checkMobile();
+  }
+
+  protected beforeDisconnect(): void {
+    // Clean up document/window-level event listeners
+    if (this.boundKeydownHandler) {
+      document.removeEventListener('keydown', this.boundKeydownHandler);
+      this.boundKeydownHandler = null;
+    }
+    if (this.boundEdgeTouchHandler) {
+      document.removeEventListener('touchstart', this.boundEdgeTouchHandler);
+      this.boundEdgeTouchHandler = null;
+    }
+    if (this.boundResizeHandler) {
+      window.removeEventListener('resize', this.boundResizeHandler);
+      this.boundResizeHandler = null;
+    }
   }
 }
 

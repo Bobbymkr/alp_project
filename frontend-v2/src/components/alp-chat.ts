@@ -1,11 +1,13 @@
 /**
  * ALP Chat Component
  * Main chat container managing message list, scrolling, and loading states
+ * Uses differential rendering: only appends new messages, never re-renders all
  */
 
 import { AlpComponent, defineComponent } from './base';
 import { AlpMessage } from './alp-message';
 import type { MessageSource } from './alp-message';
+import { encodeHtml } from '../core/security/index';
 
 export interface ChatMessage {
   id: string;
@@ -33,6 +35,8 @@ export interface ChatProps {
 export class AlpChat extends AlpComponent {
   private messageContainer: HTMLElement | null = null;
   private scrollTimeout: ReturnType<typeof setTimeout> | null = null;
+  private renderedMessageCount = 0;
+  private loadingIndicator: HTMLElement | null = null;
 
   protected initialize(): void {
     this.setProps({
@@ -75,10 +79,30 @@ export class AlpChat extends AlpComponent {
     return this.getProp<string>('title', 'Chat')!;
   }
 
+  /**
+   * Override onPropChange for targeted DOM updates instead of full re-render.
+   * This prevents destroying existing message elements on every prop change.
+   */
+  protected onPropChange(key: string, _newValue: unknown, _oldValue: unknown): void {
+    if (!this.componentConnected || !this.messageContainer) return;
+
+    switch (key) {
+      case 'messages':
+        this.syncMessages();
+        break;
+      case 'isLoading':
+        this.updateLoadingState();
+        this.updateStatusIndicator();
+        break;
+      case 'title':
+        this.updateTitle();
+        break;
+    }
+  }
+
   protected render(): void {
-    const messages = this.messages;
+    const title = encodeHtml(this.title);
     const isLoading = this.isLoading;
-    const title = this.title;
 
     this.shadow.innerHTML = `
       <style>
@@ -225,46 +249,60 @@ export class AlpChat extends AlpComponent {
         }
       </style>
       <div class="chat__header">
-        <h2 class="chat__title">${title}</h2>
+        <h2 class="chat__title" id="chat-title">${title}</h2>
         <div class="chat__status">
-          <span class="chat__status-indicator ${isLoading ? 'chat__status-indicator--loading' : ''}"></span>
-          <span>${isLoading ? 'Thinking...' : 'Online'}</span>
+          <span class="chat__status-indicator ${isLoading ? 'chat__status-indicator--loading' : ''}" id="status-dot"></span>
+          <span id="status-text">${isLoading ? 'Thinking...' : 'Online'}</span>
         </div>
       </div>
       <div class="chat__container" id="message-container">
-        ${messages.length === 0 
-          ? `<div class="chat__empty">
-              <svg class="chat__empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-              </svg>
-              <p class="chat__empty-text">Start a conversation...</p>
-            </div>`
-          : ''
-        }
+        <div class="chat__empty" id="empty-state">
+          <svg class="chat__empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <p class="chat__empty-text">Start a conversation...</p>
+        </div>
       </div>
     `;
 
-    // Store reference to container
+    // Store references
     this.messageContainer = this.shadow.getElementById('message-container');
+    this.renderedMessageCount = 0;
+    this.loadingIndicator = null;
 
-    // Render all messages
-    this.renderMessages();
+    // Render initial messages differentially
+    this.syncMessages();
   }
 
   /**
-   * Render all messages into the container
+   * Sync rendered messages with data — only append new ones
    */
-  private renderMessages(): void {
+  private syncMessages(): void {
     if (!this.messageContainer) return;
 
-    // Clear existing messages (keep empty state if needed)
-    const emptyState = this.messageContainer.querySelector('.chat__empty');
-    if (emptyState && this.messages.length > 0) {
-      emptyState.remove();
+    const messages = this.messages;
+
+    // Hide/show empty state
+    const emptyState = this.shadow.getElementById('empty-state');
+    if (emptyState) {
+      emptyState.style.display = messages.length === 0 ? '' : 'none';
     }
 
-    // Add all messages
-    this.messages.forEach(message => {
+    // Remove loading indicator before syncing
+    this.removeLoadingIndicator();
+
+    // If messages were cleared or reduced, rebuild
+    if (messages.length < this.renderedMessageCount) {
+      const existingMessages = this.messageContainer.querySelectorAll('alp-message');
+      existingMessages.forEach(el => el.remove());
+      this.renderedMessageCount = 0;
+    }
+
+    // Append only NEW messages (differential)
+    for (let i = this.renderedMessageCount; i < messages.length; i++) {
+      const message = messages[i];
+      if (!message) continue;
+
       const messageEl = document.createElement('alp-message') as AlpMessage;
       messageEl.content = message.content;
       messageEl.type = message.type;
@@ -272,20 +310,79 @@ export class AlpChat extends AlpComponent {
       if (message.sources) {
         messageEl.sources = message.sources;
       }
-      this.messageContainer!.appendChild(messageEl);
-    });
-
-    // Add loading indicator if needed
-    if (this.isLoading && this.messages.length > 0) {
-      const loadingEl = document.createElement('alp-message') as AlpMessage;
-      loadingEl.type = 'assistant';
-      loadingEl.isLoading = true;
-      loadingEl.content = '';
-      this.messageContainer.appendChild(loadingEl);
+      this.messageContainer.appendChild(messageEl);
     }
 
-    // Scroll to bottom
+    this.renderedMessageCount = messages.length;
+
+    // Update last message content (for streaming updates)
+    if (messages.length > 0) {
+      const lastMsg = messages[messages.length - 1];
+      const allRendered = this.messageContainer.querySelectorAll('alp-message');
+      const lastRendered = allRendered[allRendered.length - 1] as AlpMessage | undefined;
+      if (lastRendered && lastMsg) {
+        lastRendered.content = lastMsg.content;
+        if (lastMsg.sources) {
+          lastRendered.sources = lastMsg.sources;
+        }
+      }
+    }
+
+    // Re-add loading if needed
+    this.updateLoadingState();
     this.scrollToBottom();
+  }
+
+  /**
+   * Update loading indicator without re-rendering messages
+   */
+  private updateLoadingState(): void {
+    if (!this.messageContainer) return;
+
+    if (this.isLoading && this.messages.length > 0) {
+      if (!this.loadingIndicator) {
+        this.loadingIndicator = document.createElement('alp-message') as AlpMessage;
+        (this.loadingIndicator as AlpMessage).type = 'assistant';
+        (this.loadingIndicator as AlpMessage).isLoading = true;
+        (this.loadingIndicator as AlpMessage).content = '';
+        this.loadingIndicator.setAttribute('data-loading', 'true');
+        this.messageContainer.appendChild(this.loadingIndicator);
+        this.scrollToBottom();
+      }
+    } else {
+      this.removeLoadingIndicator();
+    }
+  }
+
+  private removeLoadingIndicator(): void {
+    if (this.loadingIndicator && this.loadingIndicator.parentNode) {
+      this.loadingIndicator.remove();
+      this.loadingIndicator = null;
+    }
+  }
+
+  /**
+   * Update status indicator without re-rendering
+   */
+  private updateStatusIndicator(): void {
+    const dot = this.shadow.getElementById('status-dot');
+    const text = this.shadow.getElementById('status-text');
+    if (dot) {
+      dot.className = `chat__status-indicator ${this.isLoading ? 'chat__status-indicator--loading' : ''}`;
+    }
+    if (text) {
+      text.textContent = this.isLoading ? 'Thinking...' : 'Online';
+    }
+  }
+
+  /**
+   * Update title without re-rendering
+   */
+  private updateTitle(): void {
+    const titleEl = this.shadow.getElementById('chat-title');
+    if (titleEl) {
+      titleEl.textContent = this.title;
+    }
   }
 
   /**
@@ -302,7 +399,6 @@ export class AlpChat extends AlpComponent {
    */
   clearMessages(): void {
     this.messages = [];
-    this.render();
   }
 
   /**
@@ -311,7 +407,7 @@ export class AlpChat extends AlpComponent {
   updateLastMessage(content: string, sources?: MessageSource[]): void {
     const messages = this.messages;
     const lastMessage = messages[messages.length - 1];
-    
+
     if (lastMessage && lastMessage.type === 'assistant') {
       lastMessage.content = content;
       if (sources) {
@@ -338,7 +434,6 @@ export class AlpChat extends AlpComponent {
   }
 
   protected attachEventListeners(): void {
-    // Listen for scroll events to show/hide scroll button
     if (this.messageContainer) {
       this.messageContainer.addEventListener('scroll', () => {
         // Could implement scroll button visibility here

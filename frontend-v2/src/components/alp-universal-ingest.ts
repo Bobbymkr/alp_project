@@ -9,6 +9,7 @@
 
 import { AlpComponent, defineComponent } from './base';
 import { getAPIClient } from '../core/api/client';
+import { encodeHtml } from '../core/security/index';
 import type { UniversalIngestResult, SourceType } from '../core/types';
 
 type IngestTab = 'youtube' | 'upload';
@@ -56,6 +57,8 @@ export class AlpUniversalIngest extends AlpComponent {
 
   private files: FileUploadInfo[] = [];
   private dragCounter = 0;
+  private boundEscapeHandler: ((e: KeyboardEvent) => void) | null = null;
+  private boundDragHandlers: Array<{ event: string; handler: (e: Event) => void }> = [];
 
   protected initialize(): void {
     this.setProps({
@@ -115,6 +118,52 @@ export class AlpUniversalIngest extends AlpComponent {
 
   get currentTab(): IngestTab {
     return this.getProp<IngestTab>('currentTab', 'youtube')!;
+  }
+
+  protected onPropChange(key: string, newValue: unknown, _oldValue: unknown): void {
+    if (!this.componentConnected) return;
+
+    switch (key) {
+      case 'isOpen':
+        this.style.display = newValue ? 'block' : 'none';
+        if (newValue) {
+          this.setAttribute('open', '');
+          document.body.style.overflow = 'hidden';
+        } else {
+          this.removeAttribute('open');
+          document.body.style.overflow = '';
+        }
+        break;
+      case 'isProcessing':
+        if (this.progressBar) {
+          this.progressBar.style.display = newValue ? 'block' : 'none';
+        }
+        if (this.progressText) {
+          this.progressText.textContent = newValue ? `Processing... ${Math.round(this.progress)}%` : '';
+        }
+        break;
+      case 'progress':
+        this.updateProgressBar();
+        break;
+      case 'currentTab':
+        if (this.tabYoutube && this.tabUpload && this.youtubePanel && this.uploadPanel) {
+          if (newValue === 'youtube') {
+            this.tabYoutube.classList.add('ingest__tab--active');
+            this.tabUpload.classList.remove('ingest__tab--active');
+            this.youtubePanel.classList.add('ingest__panel--active');
+            this.uploadPanel.classList.remove('ingest__panel--active');
+          } else {
+            this.tabYoutube.classList.remove('ingest__tab--active');
+            this.tabUpload.classList.add('ingest__tab--active');
+            this.youtubePanel.classList.remove('ingest__panel--active');
+            this.uploadPanel.classList.add('ingest__panel--active');
+          }
+        }
+        break;
+      default:
+        this.render();
+        break;
+    }
   }
 
   protected render(): void {
@@ -572,7 +621,7 @@ export class AlpUniversalIngest extends AlpComponent {
     // Handle all clicks in shadow DOM using event delegation
     this.shadow.addEventListener('click', (e: Event) => {
       const target = e.target as HTMLElement;
-      
+
       // Check for close button
       if (target.id === 'close-button' || target.closest('#close-button')) {
         e.preventDefault();
@@ -580,7 +629,7 @@ export class AlpUniversalIngest extends AlpComponent {
         this.close();
         return;
       }
-      
+
       // Check for upload tab
       if (target.id === 'tab-upload' || target.closest('#tab-upload')) {
         e.preventDefault();
@@ -588,7 +637,7 @@ export class AlpUniversalIngest extends AlpComponent {
         this.switchTab('upload');
         return;
       }
-      
+
       // Check for YouTube tab
       if (target.id === 'tab-youtube' || target.closest('#tab-youtube')) {
         e.preventDefault();
@@ -596,7 +645,7 @@ export class AlpUniversalIngest extends AlpComponent {
         this.switchTab('youtube');
         return;
       }
-      
+
       // Check for backdrop
       if (target.id === 'backdrop' || target.closest('#backdrop')) {
         e.preventDefault();
@@ -604,7 +653,7 @@ export class AlpUniversalIngest extends AlpComponent {
         this.close();
         return;
       }
-      
+
       // Check for drop zone click - trigger file input
       if (target.id === 'drop-zone' || target.closest('#drop-zone')) {
         e.preventDefault();
@@ -616,7 +665,7 @@ export class AlpUniversalIngest extends AlpComponent {
         return;
       }
     });
-    
+
     // Handle file input change using event delegation
     this.shadow.addEventListener('change', (e: Event) => {
       const target = e.target as HTMLElement;
@@ -641,11 +690,12 @@ export class AlpUniversalIngest extends AlpComponent {
     this.setupDragAndDrop();
 
     // Keyboard shortcut: Escape to close
-    document.addEventListener('keydown', (e) => {
+    this.boundEscapeHandler = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && this.isOpen) {
         this.close();
       }
-    });
+    };
+    document.addEventListener('keydown', this.boundEscapeHandler);
   }
 
   /**
@@ -656,18 +706,20 @@ export class AlpUniversalIngest extends AlpComponent {
 
     // Prevent default drag behaviors on document
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-      document.addEventListener(eventName, (e) => {
+      const handler = (e: Event) => {
         if (this.isOpen) {
           e.preventDefault();
           e.stopPropagation();
         }
-      });
+      };
+      this.boundDragHandlers.push({ event: eventName, handler });
+      document.addEventListener(eventName, handler);
     });
 
     // Drop zone events - use fresh element references
     const dropZone = this.shadow.getElementById('drop-zone');
     if (!dropZone) return;
-    
+
     // Keyboard accessibility for drop zone
     dropZone.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -699,7 +751,7 @@ export class AlpUniversalIngest extends AlpComponent {
       e.preventDefault();
       this.dragCounter = 0;
       dropZone.classList.remove('ingest__dropzone--dragover');
-      
+
       const files = e.dataTransfer?.files;
       if (files) {
         this.handleFiles(Array.from(files));
@@ -712,7 +764,7 @@ export class AlpUniversalIngest extends AlpComponent {
    */
   private switchTab(tab: IngestTab): void {
     this.currentTab = tab;
-    
+
     // Update tab button styles without full re-render
     if (this.tabYoutube && this.tabUpload) {
       if (tab === 'youtube') {
@@ -723,7 +775,7 @@ export class AlpUniversalIngest extends AlpComponent {
         this.tabUpload.classList.add('ingest__tab--active');
       }
     }
-    
+
     // Update panel visibility without full re-render
     if (this.youtubePanel && this.uploadPanel) {
       if (tab === 'youtube') {
@@ -742,12 +794,12 @@ export class AlpUniversalIngest extends AlpComponent {
   close(): void {
     this.isOpen = false;
     this.emit('close', {});
-    
+
     // Reset state
     this.files = [];
     this.progress = 0;
     this.isProcessing = false;
-    
+
     // Clear YouTube input
     const youtubeComponent = this.shadow.querySelector('alp-youtube-input') as HTMLElement & { clear: () => void } | null;
     if (youtubeComponent && typeof youtubeComponent.clear === 'function') {
@@ -759,13 +811,12 @@ export class AlpUniversalIngest extends AlpComponent {
    * Open the modal
    */
   open(): void {
-    console.log('[UniversalIngest] Opening modal');
     this.isOpen = true;
     this.currentTab = 'youtube';
     this.files = [];
     this.progress = 0;
     this.isProcessing = false;
-    
+
     // Force focus to modal for keyboard events
     setTimeout(() => {
       const input = this.shadow.querySelector('#youtube-url-input') as HTMLInputElement;
@@ -773,24 +824,19 @@ export class AlpUniversalIngest extends AlpComponent {
         input?.focus();
       }
     }, 100);
-    
-    console.log('[UniversalIngest] Modal opened, isOpen:', this.isOpen);
   }
 
   /**
    * Process YouTube video
    */
-  private async processYouTube(videoId: string, url: string): Promise<void> {
-    console.log('[UniversalIngest] Processing YouTube video:', { videoId, url });
-    
+  private async processYouTube(_videoId: string, url: string): Promise<void> {
     if (this.isProcessing) {
-      console.log('[UniversalIngest] Already processing, skipping');
       return;
     }
 
     this.isProcessing = true;
     this.progress = 0;
-    
+
     // Simulate progress
     const progressInterval = setInterval(() => {
       if (this.progress < 90) {
@@ -800,15 +846,12 @@ export class AlpUniversalIngest extends AlpComponent {
     }, 500);
 
     try {
-      console.log('[UniversalIngest] Calling API ingestMedia...');
       const apiClient = getAPIClient();
       const result = await apiClient.ingestMedia({
         source: url,
         useVision: false,
         topic: 'YouTube Video'
       });
-      
-      console.log('[UniversalIngest] API response:', result);
 
       clearInterval(progressInterval);
       this.progress = 100;
@@ -838,7 +881,7 @@ export class AlpUniversalIngest extends AlpComponent {
    */
   private handleFiles(files: File[]): void {
     const validFiles = files.filter(file => this.isValidFileType(file));
-    
+
     if (validFiles.length === 0) {
       this.showError('No valid files selected. Supported types: PDF, MP3, MP4, WAV, M4A');
       return;
@@ -863,7 +906,7 @@ export class AlpUniversalIngest extends AlpComponent {
    * Check if file type is supported
    */
   private isValidFileType(file: File): boolean {
-    return SUPPORTED_FILE_TYPES.some(type => 
+    return SUPPORTED_FILE_TYPES.some(type =>
       file.name.toLowerCase().endsWith(type.ext) || file.type === type.mime
     );
   }
@@ -881,24 +924,15 @@ export class AlpUniversalIngest extends AlpComponent {
    * Render file list
    */
   private renderFileList(): void {
-    console.log('[UniversalIngest] renderFileList called', {
-      fileList: !!this.fileList,
-      files: this.files,
-      hasFiles: this.files && this.files.length > 0
-    });
-    
     if (!this.fileList || !this.files || this.files.length === 0) {
-      console.log('[UniversalIngest] Skipping file list render - no files or container');
       return;
     }
-    
-    console.log('[UniversalIngest] Rendering file list with', this.files.length, 'files');
-    
+
     this.fileList.innerHTML = this.files.map(fileInfo => `
       <div class="ingest__file-item">
         <div class="ingest__file-icon">${this.getFileIcon(fileInfo.file.name)}</div>
         <div class="ingest__file-info">
-          <div class="ingest__file-name">${fileInfo.file.name}</div>
+          <div class="ingest__file-name">${encodeHtml(fileInfo.file.name)}</div>
           <div class="ingest__file-meta">${this.formatFileSize(fileInfo.file.size)}</div>
         </div>
         <div class="ingest__file-status ingest__file-status--${fileInfo.status}">
@@ -924,7 +958,7 @@ export class AlpUniversalIngest extends AlpComponent {
    */
   private async processFiles(): Promise<void> {
     this.isProcessing = true;
-    
+
     for (const fileInfo of this.files) {
       if (fileInfo.status !== 'pending') continue;
 
@@ -969,7 +1003,7 @@ export class AlpUniversalIngest extends AlpComponent {
     }
 
     this.isProcessing = false;
-    
+
     // Close if all successful
     const allComplete = this.files.every(f => f.status === 'complete');
     if (allComplete) {
@@ -1012,10 +1046,10 @@ export class AlpUniversalIngest extends AlpComponent {
     const errorDiv = document.createElement('div');
     errorDiv.className = 'ingest__error';
     errorDiv.textContent = message;
-    
+
     const activePanel = this.currentTab === 'youtube' ? this.youtubePanel : this.uploadPanel;
     activePanel?.appendChild(errorDiv);
-    
+
     setTimeout(() => errorDiv.remove(), 5000);
   }
 
@@ -1028,6 +1062,17 @@ export class AlpUniversalIngest extends AlpComponent {
     this.isProcessing = false;
     this.currentTab = 'youtube';
     this.renderFileList();
+  }
+
+  protected beforeDisconnect(): void {
+    if (this.boundEscapeHandler) {
+      document.removeEventListener('keydown', this.boundEscapeHandler);
+      this.boundEscapeHandler = null;
+    }
+    for (const { event, handler } of this.boundDragHandlers) {
+      document.removeEventListener(event, handler);
+    }
+    this.boundDragHandlers = [];
   }
 }
 

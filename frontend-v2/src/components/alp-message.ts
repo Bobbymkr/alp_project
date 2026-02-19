@@ -6,6 +6,7 @@
 
 import { AlpComponent, defineComponent } from './base';
 import { renderMarkdown } from '../core/utils/markdown';
+import { encodeHtml, sanitizeUrl } from '../core/security/index';
 
 export interface MessageSource {
   id: string;
@@ -264,14 +265,14 @@ export class AlpMessage extends AlpComponent {
       </style>
       <div class="message ${alignmentClass}">
         <div class="message__bubble">
-          ${isLoading 
-            ? `<div class="message__loading">
+          ${isLoading
+        ? `<div class="message__loading">
                 <span class="message__loading-dot"></span>
                 <span class="message__loading-dot"></span>
                 <span class="message__loading-dot"></span>
               </div>`
-            : `<div class="message__content">${renderMarkdown(content)}</div>`
-          }
+        : `<div class="message__content">${renderMarkdown(content)}</div>`
+      }
         </div>
         <div class="message__meta">
           <span class="message__timestamp">${timestamp}</span>
@@ -288,17 +289,19 @@ export class AlpMessage extends AlpComponent {
    */
   private renderSources(sources: MessageSource[]): string {
     const badges = sources.map(source => {
-      const relevance = source.relevance 
+      const safeTitle = encodeHtml(source.title);
+      const relevance = source.relevance
         ? `<span class="message__source-relevance">${Math.round(source.relevance * 100)}%</span>`
         : '';
-      
+
       if (source.url) {
-        return `<a href="${source.url}" class="message__source-badge" target="_blank" rel="noopener">
-          ${source.title} ${relevance}
+        const safeUrl = sanitizeUrl(source.url);
+        return `<a href="${safeUrl}" class="message__source-badge" target="_blank" rel="noopener">
+          ${safeTitle} ${relevance}
         </a>`;
       }
-      
-      return `<span class="message__source-badge">${source.title} ${relevance}</span>`;
+
+      return `<span class="message__source-badge">${safeTitle} ${relevance}</span>`;
     }).join('');
 
     return `<div class="message__sources">${badges}</div>`;

@@ -106,6 +106,63 @@ export class AlpInput extends AlpComponent {
     return this.textarea?.value || '';
   }
 
+  /**
+   * Override onPropChange to update DOM in-place instead of full re-render.
+   * This preserves the user's typed text, cursor position, and focus.
+   */
+  protected onPropChange(key: string, _newValue: unknown, _oldValue: unknown): void {
+    if (!this.componentConnected || !this.textarea || !this.submitButton) return;
+
+    switch (key) {
+      case 'isLoading':
+      case 'disabled': {
+        const shouldDisable = this.disabled || this.isLoading;
+        this.textarea.disabled = shouldDisable;
+        if (this.universalButton) {
+          this.universalButton.disabled = shouldDisable;
+        }
+
+        // Update submit button state
+        this.updateSubmitButton();
+
+        // Update wrapper class
+        const wrapper = this.shadow.querySelector('.input__wrapper');
+        if (wrapper) {
+          wrapper.classList.toggle('input__wrapper--disabled', shouldDisable);
+        }
+
+        // Update submit button loading appearance
+        if (this.submitButton) {
+          this.submitButton.classList.toggle('input__submit--loading', this.isLoading);
+          // Swap icon between send and spinner
+          const iconContainer = this.submitButton.querySelector('.input__submit-icon');
+          if (iconContainer) {
+            if (this.isLoading) {
+              iconContainer.innerHTML = '<path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path>';
+            } else {
+              iconContainer.innerHTML = '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path>';
+            }
+          }
+        }
+        break;
+      }
+      case 'placeholder':
+        if (this.textarea) {
+          this.textarea.placeholder = this.placeholder;
+        }
+        break;
+      case 'rows':
+        if (this.textarea) {
+          this.textarea.rows = this.rows;
+        }
+        break;
+      default:
+        // For any unhandled prop, fall back to full re-render
+        this.render();
+        break;
+    }
+  }
+
   protected render(): void {
     const placeholder = this.placeholder;
     const isLoading = this.isLoading;
@@ -318,14 +375,14 @@ export class AlpInput extends AlpComponent {
           ${disabled || isLoading || !this.value ? 'disabled' : ''}
           aria-label="Send message"
         >
-          ${isLoading 
-            ? `<svg class="input__submit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          ${isLoading
+        ? `<svg class="input__submit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path>
               </svg>`
-            : `<svg class="input__submit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        : `<svg class="input__submit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path>
               </svg>`
-          }
+      }
         </button>
       </div>
       <div class="input__hint">
@@ -375,11 +432,9 @@ export class AlpInput extends AlpComponent {
    * Open universal ingest modal
    */
   private openUniversalIngest(): void {
-    console.log('[AlpInput] Universal ingest button clicked');
     const eventData: InputUniversalIngestEvent = {
       timestamp: new Date().toISOString()
     };
-    console.log('[AlpInput] Emitting universal-ingest event:', eventData);
     this.emit('universal-ingest', eventData);
   }
 

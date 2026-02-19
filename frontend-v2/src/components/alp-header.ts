@@ -32,6 +32,27 @@ class AlpHeader extends AlpComponent {
     });
   }
 
+  /**
+   * Override to prevent full re-render on status updates.
+   * Only re-render for structural changes (showMenu, showSettings).
+   */
+  protected onPropChange(key: string, _newValue: unknown, _oldValue: unknown): void {
+    if (!this.componentConnected) return;
+
+    // Title can be updated in-place
+    if (key === 'title') {
+      const brandText = this.$('.brand-text');
+      if (brandText) {
+        brandText.textContent = _newValue as string;
+        return;
+      }
+    }
+
+    // Structural changes require full re-render
+    this.render();
+    this.attachEventListeners();
+  }
+
   protected render(): void {
     const { title, showMenu, showStatus, showSettings } = this.getProps();
 
@@ -196,7 +217,7 @@ class AlpHeader extends AlpComponent {
       <header class="header" role="banner">
         <div class="left-section">
           ${showMenu ? `
-            <button class="menu-btn" aria-label="Open menu" title="Open menu (Ctrl+K)">
+            <button class="menu-btn" data-testid="menu-toggle" aria-label="Open menu" title="Open menu (Ctrl+K)">
               <span>☰</span>
             </button>
           ` : ''}
@@ -233,11 +254,13 @@ class AlpHeader extends AlpComponent {
   }
 
   private getStatusClass(): string {
+    if (!this.systemStatus) return 'offline';
     if (this.systemStatus.processing) return 'processing';
     return this.systemStatus.online ? 'online' : 'offline';
   }
 
   private getStatusText(): string {
+    if (!this.systemStatus) return 'Offline';
     if (this.systemStatus.processing) return 'Processing';
     return this.systemStatus.online ? 'Online' : 'Offline';
   }

@@ -106,6 +106,13 @@ export class AlpYouTubeInput extends AlpComponent {
     return this.input?.value || '';
   }
 
+  protected onPropChange(_key: string, _newValue: unknown, _oldValue: unknown): void {
+    if (!this.componentConnected) return;
+
+    this.render();
+    this.attachEventListeners();
+  }
+
   protected render(): void {
     const placeholder = this.placeholder;
     const isLoading = this.isLoading;
@@ -428,6 +435,7 @@ export class AlpYouTubeInput extends AlpComponent {
     // Re-render to show/hide preview and validation icon
     if (wasValid !== isValid) {
       this.render();
+      this.attachEventListeners();
       // Restore focus
       setTimeout(() => {
         const newInput = this.shadow.getElementById('youtube-url-input') as HTMLInputElement;
