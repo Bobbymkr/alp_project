@@ -125,17 +125,23 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
             return DocumentsResponse(documents=[], total_count=0)
 
         try:
-            import chromadb
-        except ImportError:
-            if logger:
-                logger.error("ChromaDB not available")
-            raise HTTPException(status_code=500, detail="ChromaDB not available")
-
-        try:
-            client = chromadb.PersistentClient(path=persist_dir)
+            from api.core.dependencies import get_chat_engine
+            
+            # Since this is an endpoint, we can access the global initialized engine
+            # but we have to get it through the dependency
+            from api.core.state import app_state
+            
+            engine = app_state.chat_engine
+            if not engine or not hasattr(engine, 'chroma_client') or not engine.chroma_client:
+                # If engine isn't ready or doesn't have chroma attached
+                if logger:
+                    logger.warning("ChatEngine or Chroma client not initialized for documents listing.")
+                return DocumentsResponse(documents=[], total_count=0)
+                
+            client = engine.chroma_client
         except Exception as e:
             if logger:
-                logger.error(f"Failed to connect to ChromaDB: {e}")
+                logger.error(f"Failed to access shared ChromaDB client: {e}")
             raise HTTPException(
                 status_code=500,
                 detail=f"ChromaDB connection failed: {str(e)}",
@@ -239,22 +245,25 @@ async def get_document_stats(api_key: APIKeyModel = Depends(get_api_key)):
                         last_added = mtime
 
         try:
-            import chromadb
-
-            chroma_path = config.get("paths", {}).get("chroma_db_path", "./data/chroma_db")
-            if Path(chroma_path).exists():
-                client = chromadb.PersistentClient(path=chroma_path)
-                collection = client.get_collection("alp_documents")
+            from api.core.state import app_state
+            
+            engine = app_state.chat_engine
+            if engine and hasattr(engine, 'chroma_client') and engine.chroma_client:
+                collection = engine.chroma_client.get_collection("alp_knowledge_base")
                 if collection:
                     document_count = max(document_count, collection.count())
-        except Exception:
-            pass
+        except Exception as e:
+            if logger:
+                logger.warning(f"Failed to access shared Chroma client for stats: {e}")
 
         return DocumentStatsResponse(
-            count=document_count,
-            total_size_mb=round(total_size / (1024 * 1024), 2),
-            last_added=datetime.fromtimestamp(last_added).isoformat() if last_added else None,
-            categories=categories,
+            total_documents=document_count,
+            total_chunks=0,
+            total_pages=0,
+            average_chunks_per_document=0.0,
+            largest_document=None,
+            smallest_document=None,
+            documents_by_size=[],
         )
 
     except Exception as e:
@@ -299,12 +308,11 @@ async def get_failed_documents(api_key: APIKeyModel = Depends(get_api_key)):
                                 last_failed = parts[0]
 
         return FailedDocumentsResponse(
-            count=len(failed_docs),
+            total_count=len(failed_docs),
             failed_documents=failed_docs[-10:],
-            last_failed=last_failed,
         )
 
     except Exception as e:
         if logger:
             logger.error(f"Error getting failed documents: {e}")
-        return FailedDocumentsResponse(count=0, failed_documents=[], last_failed=None)
+        return FailedDocumentsResponse(total_count=0, failed_documents=[])

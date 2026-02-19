@@ -223,6 +223,7 @@ from api.routers import (
     metrics_router,
     perspectives_router,
     settings_router,
+    graph_export_router
 )
 
 app.include_router(general_router)      # GET /, GET /health, GET /status
@@ -233,6 +234,7 @@ app.include_router(backup_router)       # POST /backup
 app.include_router(metrics_router)      # GET /metrics
 app.include_router(perspectives_router) # Perspective analysis endpoints
 app.include_router(settings_router)     # GET|PATCH /settings, GET /config
+app.include_router(graph_export_router.router) # GET /api/graph/export
 
 
 # ============================================================================
@@ -410,7 +412,8 @@ async def websocket_endpoint(
             app_state.logger.error(f"WebSocket error: {e}")
 
     finally:
-        heartbeat_task.cancel()
+        if 'heartbeat_task' in locals():
+            heartbeat_task.cancel()
         active_connections.discard(websocket)
         if websocket in connection_device_ids:
             del connection_device_ids[websocket]
@@ -438,3 +441,11 @@ if __name__ == "__main__":
     print("\nPress Ctrl+C to stop\n")
 
     uvicorn.run("api.app:app", host="0.0.0.0", port=8000, log_level="info")
+
+# Force reload
+
+# Force reload 2
+
+# Force reload 3
+
+# Force reload 4
