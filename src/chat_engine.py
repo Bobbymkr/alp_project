@@ -18,9 +18,16 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
+from src.chat.prompts import SYSTEM_PROMPT
 from src.chat.retriever import Retriever
-from src.chat.generator import Generator
+from src.chat.generator import Generator, create_generator
+from src.perspective.models import ConflictCluster
+from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.advisor import Advisor
+from src.learning.synthesis_engine import SynthesisEngine
+from src.learning.perspective_balancer import PerspectiveBalancer
 from src.utils import filter_retrieved_chunks
+
 
 try:
     from src.perspective import (
@@ -30,7 +37,11 @@ try:
         PerspectiveExtractor,
         PerspectiveType,
     )
-    from src.perspective.models import ConflictCluster
+    # Note: The original ConflictCluster was from src.perspective.models,
+    # but the new import is from src.knowledge.models.
+    # Assuming src.knowledge.models.ConflictCluster is the intended one for the new functionality.
+    # If both are needed, they would need to be aliased.
+    # from src.perspective.models import ConflictCluster as PerspectiveConflictCluster
 
     PERSPECTIVE_AVAILABLE = True
 except ImportError:
@@ -82,7 +93,10 @@ class ChatEngine:
         self.pageindex_enabled = pageindex_config.get("enabled", False)
 
         self.retriever = Retriever(config, logger)
-        self.generator = Generator(config, logger)
+        self.generator = create_generator(config, logger)
+        
+        # Advisory Engine components (initialized later in initialize_chromadb)
+        self.advisor: Optional[Advisor] = None
 
         self.perspectives_enabled = (
             config.get("features", {}).get("perspectives_enabled", False)
@@ -162,6 +176,14 @@ class ChatEngine:
 
             if self.pageindex_enabled:
                 self.retriever.initialize_hierarchical_retriever()
+                
+            # Initialize Advisory Mode
+            if hasattr(self.retriever, "graph_retriever") and self.retriever.graph_retriever:
+                kg = self.retriever.kg_provider
+                synthesis = SynthesisEngine(kg, self.logger)
+                balancer = PerspectiveBalancer(kg, self.logger)
+                self.advisor = Advisor(self.config, self.retriever.graph_retriever, synthesis, balancer, self.logger)
+                self.logger.info("Advisory Engine initialized")
 
             self.logger.info(f"ChromaDB connected: {doc_count} documents")
             print(f"[PASS] ChromaDB connected: {doc_count} documents available")
@@ -176,10 +198,18 @@ class ChatEngine:
 
     def _initialize_llm(self) -> bool:
         """Load the AI language model."""
+        if self.generator.is_initialized():
+            # Already initialized (e.g., by create_generator auto-detect)
+            model_info = self.generator.get_model_info()
+            self.device = model_info.get("device") or model_info.get("provider", "unknown")
+            self.model_name = model_info.get("model_name", "unknown")
+            return True
+
         result = self.generator.initialize()
         if result:
-            self.device = self.generator.device
-            self.model_name = self.generator.model_name
+            model_info = self.generator.get_model_info()
+            self.device = model_info.get("device") or model_info.get("provider", "unknown")
+            self.model_name = model_info.get("model_name", "unknown")
         return result
 
     def retrieve_context(self, question: str) -> List[Dict[str, Any]]:
@@ -213,7 +243,7 @@ class ChatEngine:
                 f"[Source {idx}: {os.path.basename(source_file)}, Page {page_number}]\n{content}"
             )
 
-        return "\n\n".join(context_parts)
+        return "\n".join(context_parts)
 
     def build_prompt(self, question: str, context: str) -> str:
         """Create instructions for the AI model."""
@@ -243,16 +273,46 @@ ANSWER:"""
         """Asynchronous answer generation."""
         return await self.generator.generate_answer_async(prompt)
 
-    def ask_question(self, question: str) -> Dict[str, Any]:
+    def ask_question(self, question: str, domain: Optional[str] = None) -> Dict[str, Any]:
         """
-        Answer a question using the RAG pipeline.
-
-        Args:
-            question: Your question
-
-        Returns:
-            Dictionary with answer, sources, chunks_used, success
+        Ask a question based on retrieved knowledge.
+        Supports '/advise' prefix to route to the Advisory Engine.
         """
+        if not self.generator:
+            return {
+                "question": question,
+                "answer": "Error: ChatEngine not fully initialized.",
+                "sources": [],
+            }
+            
+        if question.strip().lower().startswith("/advise"):
+            if not self.advisor:
+                return {
+                    "question": question,
+                    "answer": "Advisory mode is not available (GraphRetriever disabled).",
+                    "sources": []
+                }
+            claim = question.strip()[7:].strip()
+            self.logger.info(f"Routing to Advisory Engine for claim: {claim}")
+            adv_result = self.advisor.analyze_decision(claim, domain or "")
+            
+            # Format advisory response to match ChatEngine expectations
+            tier = adv_result.get("evaluation_tier", "UNKNOWN")
+            conclusion = adv_result.get("conclusion", "")
+            evidence = adv_result.get("evidence", [])
+            
+            formatted_answer = f"[ADVISORY: {tier}]\n{conclusion}\n\nEvidence Points:\n" + "\n".join([f"- {e}" for e in evidence])
+            
+            return {
+                "question": question,
+                "answer": formatted_answer,
+                "sources": [{"file": "Advisory Engine Synthesis", "page": tier, "similarity": 1.0}],
+                "chunks_used": len(evidence),
+                "success": True
+            }
+
+        start_time = time.time()
+        self.logger.info(f"Answering question: {question}")
         try:
             if self.pageindex_enabled and self.retriever.hierarchical_retriever:
                 retrieved_chunks = self.retrieve_hierarchical(question)
@@ -678,10 +738,11 @@ def create_chat_engine(
     try:
         engine = ChatEngine(config, logger)
 
-        if engine.initialize():
-            return engine
-        else:
-            return None
+        engine_initialized = engine.initialize()
+        if not engine_initialized:
+            logger.warning("ChatEngine initialization failed or partially failed. Returning uninitialized engine.")
+        
+        return engine
 
     except Exception as e:
         logger.error(f"Error creating ChatEngine: {e}")

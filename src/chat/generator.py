@@ -1,6 +1,15 @@
 """
 ALP Chat Module - Generator
 LLM-based answer generation for RAG pipeline.
+
+Supports two backends:
+- OllamaGenerator: Production-quality Ollama API integration (recommended)
+- LegacyGenerator: DialoGPT via HuggingFace Transformers (fallback)
+
+Use create_generator(config, logger) to get the right one automatically.
+
+Author: Anika (Lead Backend Engineer)
+Phase: 1 — Foundation
 """
 
 import asyncio
@@ -16,13 +25,204 @@ try:
 except ImportError:
     TRANSFORMERS_AVAILABLE = False
 
+try:
+    from src.chat.ollama_client import OllamaClient, OllamaClientError
 
-class Generator:
+    OLLAMA_AVAILABLE = True
+except ImportError:
+    OLLAMA_AVAILABLE = False
+
+
+# ──────────────────────────────────────────────────────────
+# OllamaGenerator — Production Backend (Phase 1)
+# ──────────────────────────────────────────────────────────
+
+
+class OllamaGenerator:
     """
-    LLM-based answer generator for RAG pipeline.
+    LLM answer generator using Ollama API.
 
-    Handles model loading, initialization, and text generation
-    with support for both CPU and GPU (CUDA) devices.
+    This is the recommended generator for ALP. It connects to a local
+    Ollama instance running models like Llama3:8b or Phi3:mini.
+
+    Supports instruction-following generation with system prompts,
+    streaming, and async operation.
+    """
+
+    def __init__(self, config: Dict[str, Any], logger: logging.Logger):
+        """
+        Initialize OllamaGenerator from ALP config.
+
+        Args:
+            config: Full ALP configuration dictionary.
+            logger: Logger instance.
+        """
+        self.config = config
+        self.logger = logger
+        self.client: Optional[OllamaClient] = None
+
+        llm_config = config.get("llm", {})
+        self.temperature = llm_config.get("temperature", 0.1)
+        self.max_tokens = llm_config.get("max_tokens", 2048)
+        self.model_name = llm_config.get("model_name", "llama3:8b")
+        self._initialized = False
+
+    def initialize(self) -> bool:
+        """
+        Connect to Ollama and verify the model is available.
+
+        Returns:
+            True if Ollama is reachable and the model is ready.
+        """
+        try:
+            self.client = OllamaClient.from_config(self.config)
+
+            print(f"\n[INFO] Connecting to Ollama at {self.client.base_url}...")
+
+            if not self.client.health_check():
+                print(
+                    f"[FAIL] Cannot connect to Ollama at {self.client.base_url}\n"
+                    f"  Please ensure Ollama is running: ollama serve"
+                )
+                self.logger.error(f"Ollama health check failed at {self.client.base_url}")
+                return False
+
+            print("[PASS] Ollama connection verified")
+
+            # Check if model is available
+            if not self.client.is_model_available():
+                print(
+                    f"[WARN] Model '{self.client.model_name}' not found.\n"
+                    f"  Pull it with: ollama pull {self.client.model_name}"
+                )
+                self.logger.warning(f"Model {self.client.model_name} not available")
+                # Don't fail — model can be pulled later
+                # But mark as initialized since Ollama itself is working
+
+            self._initialized = True
+            self.logger.info(
+                f"OllamaGenerator initialized: model={self.client.model_name}"
+            )
+            print(f"[PASS] OllamaGenerator ready (model: {self.client.model_name})\n")
+            return True
+
+        except Exception as e:
+            error_msg = f"Error initializing OllamaGenerator: {e}"
+            self.logger.error(error_msg)
+            print(f"[FAIL] {error_msg}")
+            return False
+
+    def is_initialized(self) -> bool:
+        """Check if generator is initialized."""
+        return self._initialized and self.client is not None
+
+    def generate_answer(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+        """
+        Synchronous answer generation using Ollama.
+
+        Args:
+            prompt: The user prompt / question with context.
+            system_prompt: Optional system prompt override.
+
+        Returns:
+            Generated answer text.
+        """
+        if not self.is_initialized():
+            error_msg = "OllamaGenerator not initialized"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+
+        try:
+            start_time = time.time()
+
+            answer = self.client.generate(
+                prompt=prompt,
+                system_prompt=system_prompt,
+            )
+
+            generation_time = time.time() - start_time
+            self.logger.info(f"Answer generated via Ollama in {generation_time:.2f}s")
+
+            return answer
+
+        except OllamaClientError as e:
+            error_msg = f"Ollama generation error: {e}"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+        except Exception as e:
+            error_msg = f"Unexpected error generating answer: {e}"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+
+    async def generate_answer_async(
+        self, prompt: str, system_prompt: Optional[str] = None
+    ) -> str:
+        """
+        Asynchronous answer generation using Ollama.
+
+        Args:
+            prompt: The user prompt / question with context.
+            system_prompt: Optional system prompt override.
+
+        Returns:
+            Generated answer text.
+        """
+        if not self.is_initialized():
+            error_msg = "OllamaGenerator not initialized"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+
+        try:
+            start_time = time.time()
+
+            answer = await self.client.generate_async(
+                prompt=prompt,
+                system_prompt=system_prompt,
+            )
+
+            generation_time = time.time() - start_time
+            self.logger.info(f"Answer generated via Ollama (async) in {generation_time:.2f}s")
+
+            return answer
+
+        except OllamaClientError as e:
+            error_msg = f"Ollama generation error: {e}"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+        except Exception as e:
+            error_msg = f"Unexpected error generating answer: {e}"
+            self.logger.error(error_msg)
+            return f"Error: {error_msg}"
+
+    def get_model_info(self) -> Dict[str, Any]:
+        """
+        Get information about the Ollama model.
+
+        Returns:
+            Dictionary with model information.
+        """
+        return {
+            "provider": "ollama",
+            "model_name": self.model_name,
+            "base_url": self.client.base_url if self.client else None,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "initialized": self.is_initialized(),
+        }
+
+
+# ──────────────────────────────────────────────────────────
+# LegacyGenerator — DialoGPT Fallback
+# ──────────────────────────────────────────────────────────
+
+
+class LegacyGenerator:
+    """
+    LLM-based answer generator using HuggingFace Transformers (DialoGPT).
+
+    This is the LEGACY fallback generator. Use OllamaGenerator for
+    production workloads. This remains for backwards compatibility
+    and for environments where Ollama cannot be installed.
     """
 
     def __init__(self, config: Dict[str, Any], logger: logging.Logger):
@@ -198,9 +398,71 @@ class Generator:
             Dictionary with model information
         """
         return {
+            "provider": "legacy",
             "model_name": self.model_name,
             "device": self.device,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "initialized": self.is_initialized(),
         }
+
+
+# Backwards compatibility alias
+Generator = LegacyGenerator
+
+
+# ──────────────────────────────────────────────────────────
+# Factory Function
+# ──────────────────────────────────────────────────────────
+
+
+def create_generator(
+    config: Dict[str, Any], logger: logging.Logger
+) -> "OllamaGenerator | LegacyGenerator":
+    """
+    Factory function: create the right generator based on config.
+
+    Reads config['llm']['provider'] to decide:
+    - "ollama" → OllamaGenerator (recommended)
+    - "legacy" or "transformers" → LegacyGenerator (DialoGPT fallback)
+    - missing/unknown → tries Ollama first, falls back to Legacy
+
+    Args:
+        config: Full ALP configuration dictionary.
+        logger: Logger instance.
+
+    Returns:
+        An initialized generator (OllamaGenerator or LegacyGenerator).
+    """
+    llm_config = config.get("llm", {})
+    provider = llm_config.get("provider", "").lower()
+
+    if provider == "ollama":
+        if not OLLAMA_AVAILABLE:
+            logger.warning(
+                "Ollama requested but ollama_client module not available. "
+                "Falling back to LegacyGenerator."
+            )
+            return LegacyGenerator(config, logger)
+        logger.info("Creating OllamaGenerator (provider=ollama)")
+        return OllamaGenerator(config, logger)
+
+    elif provider in ("legacy", "transformers", "dialogpt"):
+        logger.info(f"Creating LegacyGenerator (provider={provider})")
+        return LegacyGenerator(config, logger)
+
+    else:
+        # Auto-detect: try Ollama first, fall back to Legacy
+        if OLLAMA_AVAILABLE:
+            logger.info(
+                "No explicit provider set. Trying OllamaGenerator first..."
+            )
+            gen = OllamaGenerator(config, logger)
+            if gen.initialize():
+                return gen
+            logger.warning(
+                "Ollama not available. Falling back to LegacyGenerator."
+            )
+
+        logger.info("Creating LegacyGenerator (auto-fallback)")
+        return LegacyGenerator(config, logger)
