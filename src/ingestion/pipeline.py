@@ -435,6 +435,9 @@ class IngestionPipeline:
         self.chromadb_manager = ChromaDBManager(config, logger)
         self.universal_loader = UniversalLoader(config, logger)
         self.clara_compressor = CLARADeepCompressor(config, logger)
+        
+        from src.learning.learning_processor import LearningProcessor
+        self.learning_processor = LearningProcessor(config, logger)
 
         self.skip_existing = config.get("processing", {}).get("skip_existing", False)
 
@@ -522,6 +525,13 @@ class IngestionPipeline:
                                 chunks, embeddings, file_hash, page_metadata
                             )
                             total_chunks += len(chunks)
+                            
+                            # Fact Extraction Step
+                            try:
+                                formatted_chunks = [{"content": c.page_content if hasattr(c, 'page_content') else str(c), "metadata": {**page_metadata, **(c.metadata if hasattr(c, 'metadata') else {})}} for c in chunks]
+                                self.learning_processor.process_document(file_path, formatted_chunks)
+                            except Exception as le:
+                                self.logger.error(f"Error during learning extraction for {file_path}: {le}")
 
                 except Exception as page_error:
                     self.logger.warning(
