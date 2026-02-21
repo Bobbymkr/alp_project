@@ -4,11 +4,9 @@ Contains retrieval-related modules including hierarchical retrieval
 """
 
 from .hierarchical_retriever import (
-    HierarchicalPageRetriever,
-    create_hierarchical_retriever,
+    TreeReasoningRetriever,
 )
 
 __all__ = [
-    "HierarchicalPageRetriever",
-    "create_hierarchical_retriever",
+    "TreeReasoningRetriever",
 ]
