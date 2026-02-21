@@ -1,0 +1,124 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-8.4.1, pluggy-1.6.0 -- C:\Users\Admin\AppData\Local\Programs\Python\Python313\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Admin\OneDrive\Desktop\alp_project
+configfile: pyproject.toml
+plugins: anyio-4.9.0, langsmith-0.5.2, cov-7.0.0, typeguard-4.4.4
+python : 2026-01-27 14:12:08.482013: I tensorflow/core/util/port.cc:153] oneDNN 
+custom operations are on. You may see slightly different numerical results due to 
+floating-point round-off errors from different computation orders. To turn them off, 
+set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+At line:1 char:32
++ ... NG='utf-8'; python -m pytest tests/unit/test_day3_text_chunking.py::t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-01-27 14:1...ONEDNN_OPTS=0`.:Strin 
+   g) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-01-27 14:12:12.903429: I tensorflow/core/util/port.cc:153] oneDNN custom 
+operations are on. You may see slightly different numerical results due to 
+floating-point round-off errors from different computation orders. To turn them off, 
+set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+collecting ... ======================================================================
+DAY 3 TEXT CHUNKING TESTS
+======================================================================
+
+[TEST 1] TextChunker Instantiation
+----------------------------------------------------------------------
+[PASS] TextChunker can be instantiated
+[PASS] TextChunker has config
+[PASS] TextChunker has logger
+[PASS] TextChunker has chunk_size
+[PASS] TextChunker has chunk_overlap
+[PASS] Chunk size is 500 characters
+[PASS] Chunk overlap is 50 characters
+
+[TEST 2] Configuration Loading
+----------------------------------------------------------------------
+[PASS] Chunk size loaded from config
+[PASS] Chunk overlap loaded from config
+[PASS] Min chunk size loaded
+[PASS] Max chunk size loaded
+[PASS] Separators loaded
+
+[TEST 3] Text Chunking
+----------------------------------------------------------------------
+[PASS] chunk_text returns list
+[PASS] chunk_text creates chunks
+[PASS] Chunks are Document objects
+[PASS] Chunks have page_content
+[PASS] Chunks have metadata
+[PASS] Long text creates multiple chunks
+[PASS] Empty text returns empty list
+[PASS] Whitespace-only text returns empty list
+
+[TEST 4] Metadata Attachment
+----------------------------------------------------------------------
+[PASS] Chunk has source_file metadata
+[PASS] Chunk has file_hash metadata
+[PASS] Chunk has chunk_index metadata
+[PASS] Chunk has total_chunks metadata
+[PASS] Chunk has chunk_size metadata
+[PASS] Chunk index starts at 0
+[PASS] Total chunks matches list length
+
+[TEST 5] Chunk Validation
+----------------------------------------------------------------------
+[FAIL] Valid chunks pass validation
+[PASS] Empty chunk list fails validation
+[PASS] None chunks fail validation
+
+[TEST 6] Chunk Size Validation
+----------------------------------------------------------------------
+[FAIL] All chunks within size bounds
+[FAIL] Average chunk size reasonable (75 chars)
+
+[TEST 7] Error Handling (Fail-Soft)
+----------------------------------------------------------------------
+[PASS] chunk_text doesn't crash on None
+[PASS] validate_chunks doesn't crash on None
+[PASS] validate_chunks handles empty list
+
+[TEST 8] Type Hints
+----------------------------------------------------------------------
+[PASS] chunk_text has type hints
+[PASS] validate_chunks has type hints
+
+[TEST 9] Documentation
+----------------------------------------------------------------------
+[PASS] TextChunker class has docstring
+[PASS] chunk_text has docstring
+[PASS] validate_chunks has docstring
+
+[TEST 10] Character-Based Chunking
+----------------------------------------------------------------------
+[PASS] Chunking uses character count
+[PASS] First chunk size around 500 chars
+
+======================================================================
+TEST SUMMARY
+======================================================================
+[PASS] Passed: 39
+[FAIL] Failed: 3
+[SKIP] Skipped: 0
+Total: 42
+
+[OK] LangChain is available - Full functionality tested
+
+[FAILED] 3 TEST(S) FAILED
+Please review and fix the failing tests.
+collected 1 item
+
+tests/unit/test_day3_text_chunking.py::test_day3_text_chunking_pytest FAILED
+
+================================== FAILURES ===================================
+_______________________ test_day3_text_chunking_pytest ________________________
+
+    def test_day3_text_chunking_pytest():
+>       assert tests_failed == 0
+E       assert 3 == 0
+
+tests\unit\test_day3_text_chunking.py:365: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/unit/test_day3_text_chunking.py::test_day3_text_chunking_pytest
+============================= 1 failed in 41.56s ==============================

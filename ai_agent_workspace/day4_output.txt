@@ -1,0 +1,121 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-8.4.1, pluggy-1.6.0 -- C:\Users\Admin\AppData\Local\Programs\Python\Python313\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Admin\OneDrive\Desktop\alp_project
+configfile: pyproject.toml
+plugins: anyio-4.9.0, langsmith-0.5.2, cov-7.0.0, typeguard-4.4.4
+python : 2026-01-27 14:16:26.756726: I tensorflow/core/util/port.cc:153] oneDNN 
+custom operations are on. You may see slightly different numerical results due to 
+floating-point round-off errors from different computation orders. To turn them off, 
+set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+At line:1 char:32
++ ... NG='utf-8'; python -m pytest tests/unit/test_day4_embedding_generatio ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-01-27 14:1...ONEDNN_OPTS=0`.:Strin 
+   g) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-01-27 14:16:28.953247: I tensorflow/core/util/port.cc:153] oneDNN custom 
+operations are on. You may see slightly different numerical results due to 
+floating-point round-off errors from different computation orders. To turn them off, 
+set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+collecting ... ======================================================================
+DAY 4 EMBEDDING GENERATION TESTS
+======================================================================
+
+[TEST 1] EmbeddingGenerator Instantiation
+----------------------------------------------------------------------
+[PASS] PASS: EmbeddingGenerator can be instantiated
+[PASS] PASS: EmbeddingGenerator has config
+[PASS] PASS: EmbeddingGenerator has logger
+[PASS] PASS: EmbeddingGenerator has model_name
+[PASS] PASS: EmbeddingGenerator has device
+[PASS] PASS: EmbeddingGenerator has batch_size
+[PASS] PASS: Model name is sentence-transformers
+[PASS] PASS: Model name is NOT Llama3
+
+[TEST 2] Configuration Loading
+----------------------------------------------------------------------
+[PASS] PASS: Model name loaded from config
+[PASS] PASS: Device loaded from config
+[PASS] PASS: Batch size loaded from config
+
+[TEST 3] Model Initialization
+----------------------------------------------------------------------
+[PASS] PASS: Model initializes successfully
+[PASS] PASS: Model is SentenceTransformer instance
+
+[TEST 4] GPU/CPU Detection
+----------------------------------------------------------------------
+[PASS] PASS: PyTorch available for CUDA detection
+  Γä╣ CUDA not available (will use CPU)
+
+[TEST 5] Model Information
+----------------------------------------------------------------------
+[PASS] PASS: get_model_info returns dict
+[PASS] PASS: Model info has model_name
+[PASS] PASS: Model info has device
+[PASS] PASS: Model info has batch_size
+[PASS] PASS: Model info has is_loaded
+[PASS] PASS: Model name in info matches config
+
+[TEST 6] Error Handling (Fail-Soft)
+----------------------------------------------------------------------
+[PASS] PASS: generate_embeddings handles empty list
+[PASS] PASS: batch_process handles empty list
+[PASS] PASS: get_model_info doesn't crash
+
+[TEST 7] Type Hints
+----------------------------------------------------------------------
+[PASS] PASS: initialize_model has type hints
+[PASS] PASS: generate_embeddings has type hints
+[PASS] PASS: batch_process has type hints
+[PASS] PASS: get_model_info has type hints
+
+[TEST 8] Documentation
+----------------------------------------------------------------------
+[PASS] PASS: EmbeddingGenerator class has docstring
+[PASS] PASS: initialize_model has docstring
+[PASS] PASS: generate_embeddings has docstring
+[PASS] PASS: batch_process has docstring
+[PASS] PASS: get_model_info has docstring
+
+[TEST 9] Model Confusion Prevention
+----------------------------------------------------------------------
+[PASS] PASS: Model name does NOT contain 'llama'
+[PASS] PASS: Model name contains 'sentence-transformers'
+[PASS] PASS: Model name is all-MiniLM-L6-v2
+[FAIL] FAIL: EmbeddingGenerator doesn't reference Llama3 incorrectly
+
+[TEST 10] Lazy Loading
+----------------------------------------------------------------------
+[FAIL] FAIL: Model is None initially
+[PASS] PASS: Model loads on demand (lazy loading)
+
+======================================================================
+TEST SUMMARY
+======================================================================
+[PASS] Passed: 36
+[FAIL] Failed: 2
+[SKIP] Skipped: 0
+Total: 38
+
+[OK] sentence-transformers is available - Full functionality tested
+
+[FAILED] 2 TEST(S) FAILED
+Please review and fix the failing tests.
+collected 1 item
+
+tests/unit/test_day4_embedding_generation.py::test_day4_embedding_generation_pytest FAILED
+
+================================== FAILURES ===================================
+____________________ test_day4_embedding_generation_pytest ____________________
+
+    def test_day4_embedding_generation_pytest():
+>       assert tests_failed == 0
+E       assert 2 == 0
+
+tests\unit\test_day4_embedding_generation.py:308: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/unit/test_day4_embedding_generation.py::test_day4_embedding_generation_pytest
+============================= 1 failed in 24.15s ==============================
