@@ -62,10 +62,10 @@ alp = "main:main"
 alp-api = "start_api:main"
 
 [project.urls]
-Homepage = "https://github.com/Bobbymkr/alp"
-Repository = "https://github.com/Bobbymkr/alp"
-Documentation = "https://github.com/Bobbymkr/alp/blob/main/docs/README.md"
-"Bug Tracker" = "https://github.com/Bobbymkr/alp/issues"
+Homepage = "https://github.com/Bobbymkr/Learning_Partner"
+Repository = "https://github.com/Bobbymkr/Learning_Partner"
+Documentation = "https://github.com/Bobbymkr/Learning_Partner/blob/main/docs/README.md"
+"Bug Tracker" = "https://github.com/Bobbymkr/Learning_Partner/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]

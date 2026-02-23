@@ -120,9 +120,10 @@ alp
 
 ### 🎯 How It Works - User Flow
 
-![Usage Flow Diagram](docs/diagrams/usage_flow.svg)
-
-*💡 **Note:** The diagram above shows the complete user journey. If you don't see the image, make sure you have Graphviz installed and run: `dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg`*
+*💡 To view the user flow diagram, generate it with Graphviz:*
+```bash
+dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
+```
 
 ### 🎨 Generating Diagrams
 
@@ -438,11 +439,11 @@ mypy src/
 ## 📚 Documentation
 
 - [📖 User Guide](docs/USER_GUIDE.md)
-- [👨‍💻 Developer Guide](docs/DEVELOPER_GUIDE.md)
+- [👨‍💻 Developer Guide](docs/development/architecture.md)
 - [🚀 Deployment Guide](docs/DEPLOYMENT.md)
-- [📋 API Documentation](docs/api/README.md)
-- [🔧 Configuration Reference](docs/CONFIGURATION.md)
-- [⚡ Performance & Testing Report](PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
+- [📋 API Documentation](docs/interfaces/api-quickstart.md)
+- [🔧 Configuration Reference](docs/configuration/config-reference.md)
+- [⚡ Performance & Testing Report](docs/archive/PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
 - [🎨 Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
 - [🌐 Multi-Perspective System](docs/MULTI_PERSPECTIVE_STATUS.md) - Complete implementation status
 - [📊 PDF Benchmarking](pdf-benchmarking/README.md) - PDF extraction tools comparison
@@ -501,7 +502,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Recent Updates
 
-See FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about recent bug fixes, refactoring, and testing improvements (February 2026).
+See docs/archive/FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about recent bug fixes, refactoring, and testing improvements (February 2026).
 
 ---
 
@@ -511,6 +512,6 @@ See FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about recent bug f
 
 Made with care by [Bobby Kumar](https://github.com/Bobbymkr)
 
-Last Updated: February 10, 2026
+Last Updated: February 23, 2026
 
 </div>
