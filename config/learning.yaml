@@ -1,0 +1,103 @@
+# ALP Learning Module Configuration
+# This file configures the autonomous learning partner
+
+learning:
+  enabled: true
+  
+  # Database Configuration
+  database:
+    type: sqlite
+    path: ./data/learning.db
+    echo: false
+  
+  # Goal Settings
+  goals:
+    max_active: 5
+    default_deadline_days: 30
+    min_resources_per_goal: 5
+    auto_start_discovery: true
+  
+  # Source Management
+  sources:
+    auto_learn_default: true
+    default_trust_score: 0.80
+    min_trust_for_auto: 0.70
+  
+  # Discovery Settings (Phase 2)
+  discovery:
+    arxiv:
+      enabled: true
+      rate_limit_requests_per_second: 3
+      categories:
+        - cs.AI
+        - cs.LG
+        - q-fin
+        - stat.ML
+    
+    youtube:
+      enabled: true
+      max_results_per_query: 20
+    
+    podcasts:
+      enabled: true
+      cache_ttl_hours: 24
+    
+    web:
+      enabled: true
+      timeout_seconds: 30
+  
+  # Processing Pipeline
+  processing:
+    # Chunking
+    chunk_size: 500
+    chunk_overlap: 50
+    max_content_length: 10000
+    
+    # Embedding
+    embedding_batch_size: 32
+    
+    # Collections
+    learned_content_collection: learned_content
+    insights_collection: insights
+  
+  # Zero Retention Policy
+  zero_retention:
+    enabled: true
+    temp_dir: ./data/temp_learning
+    cleanup_interval_hours: 1
+    max_temp_age_hours: 24
+  
+  # Evaluation
+  evaluation:
+    pass_threshold: 0.70
+    questions_per_session: 10
+    max_retries: 2
+    
+    # Score weights
+    recall_weight: 0.30
+    comprehension_weight: 0.40
+    application_weight: 0.30
+  
+  # Worker Pool (Phase 2)
+  workers:
+    max_concurrent_jobs: 3
+    max_transcription_jobs: 1
+    job_timeout_seconds: 3600
+
+# Resource Budget
+resource_budget:
+  max_ram_gb: 8.0
+  max_cpu_percent: 50.0
+  max_concurrent_jobs: 3
+
+# Integration with existing ALP
+integration:
+  reuse_chat_engine: true
+  reuse_embedder: true
+  reuse_vector_store: true
+  reuse_perspective_extractor: true
+  
+  # ChromaDB collections
+  collections:
+    learned_content: learned_content
+    insights: insights
