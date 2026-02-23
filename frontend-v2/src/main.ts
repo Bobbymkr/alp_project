@@ -29,12 +29,13 @@ import { AlpConfidenceBar } from './components/alp-confidence-bar';
 import { AlpConflictCard } from './components/alp-conflict-card';
 import { AlpPerspectivesPanel } from './components/alp-perspectives-panel';
 import { AlpDomainManager } from './components/alp-domain-manager';
+import { AlpGraphView } from './components/alp-graph-view';
 import AlpHeader from './components/alp-header';
 import { AlpMenu } from './components/alp-menu';
 import { defineComponent } from './components/base';
 
 // Re-export components for external use
-export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest, AlpConfidenceBar, AlpConflictCard, AlpPerspectivesPanel, AlpDomainManager };
+export { AlpChat, AlpInput, AlpMessage, AlpYouTubeInput, AlpUniversalIngest, AlpConfidenceBar, AlpConflictCard, AlpPerspectivesPanel, AlpDomainManager, AlpGraphView };
 export type { ChatMessage, MessageSource };
 
 // Re-export perspective types
@@ -75,6 +76,8 @@ function initializeApp(): void {
   // Explicitly register custom elements before use
   defineComponent('alp-header', AlpHeader);
   defineComponent('alp-menu', AlpMenu);
+  // Web components registered via decorators internally should be fine or defined in their files
+
 
   // Initialize API client
   createAPIClient({
@@ -142,17 +145,31 @@ function createChatLayout(): void {
   // Create menu component
   menuComponent = document.createElement('alp-menu') as AlpMenu;
 
+  // Create main app grid
+  const mainGrid = document.createElement('div');
+  mainGrid.style.cssText = `
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    height: calc(100vh - 64px); /* assuming header is 64px */
+    width: 100%;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 1.5rem;
+    background: var(--color-background, #f8fafc);
+  `;
+
+  // Create Universal Graph View
+  const graphComponent = document.createElement('alp-graph-view') as any;
+
   // Create chat wrapper
   const chatWrapper = document.createElement('div');
   chatWrapper.className = 'alp-chat-wrapper';
   chatWrapper.style.cssText = `
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: 100%;
     width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-    background: var(--color-background, #f8fafc);
   `;
 
   // Create chat component
@@ -160,6 +177,7 @@ function createChatLayout(): void {
   chatComponent.title = 'ALP Assistant';
   chatComponent.style.flex = '1';
   chatComponent.style.minHeight = '0';
+  chatComponent.style.marginBottom = '1rem';
 
   // Create input component
   inputComponent = document.createElement('alp-input') as AlpInput;
@@ -176,9 +194,13 @@ function createChatLayout(): void {
   // Assemble layout
   chatWrapper.appendChild(chatComponent);
   chatWrapper.appendChild(inputComponent);
+
+  mainGrid.appendChild(chatWrapper);
+  mainGrid.appendChild(graphComponent);
+
   appContainer.appendChild(headerComponent!);
   appContainer.appendChild(menuComponent!);
-  appContainer.appendChild(chatWrapper);
+  appContainer.appendChild(mainGrid);
   appContainer.appendChild(universalIngestComponent);
 
   // Focus input
