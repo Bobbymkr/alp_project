@@ -37,8 +37,10 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "3d-force-graph": "^1.79.1",
     "marked": "^11.1.0",
-    "prismjs": "^1.29.0"
+    "prismjs": "^1.29.0",
+    "three": "^0.183.2"
   },
   "engines": {
     "node": ">=18.0.0",
