@@ -196,3 +196,115 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         ) from e
 
     return DocumentsResponse(documents=documents, total_count=total_count)
+
+
+@router.get(
+    "/stats/documents",
+    response_model=DocumentStatsResponse,
+    summary="Get Document Statistics",
+    description="Get statistics about processed documents.",
+    tags=["Statistics"],
+    responses={
+        200: {"description": "Document statistics retrieved"},
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_document_stats(api_key: APIKeyModel = Depends(get_api_key)):
+    """Get document processing statistics."""
+    config = get_config()
+    logger = get_logger()
+    from datetime import datetime
+
+    try:
+        data_folder = Path(config.get("paths", {}).get("data_folder", "./data"))
+        new_books_folder = Path(
+            config.get("paths", {}).get("new_books_folder", "./data/new_books")
+        )
+
+        document_count = 0
+        total_size = 0
+        categories: dict = {}
+        last_added = None
+
+        if new_books_folder.exists():
+            for fp in new_books_folder.iterdir():
+                if fp.is_file():
+                    document_count += 1
+                    total_size += fp.stat().st_size
+                    ext = fp.suffix.lower()
+                    categories[ext] = categories.get(ext, 0) + 1
+                    mtime = fp.stat().st_mtime
+                    if last_added is None or mtime > last_added:
+                        last_added = mtime
+
+        try:
+            import chromadb
+
+            chroma_path = config.get("paths", {}).get("chroma_db_path", "./data/chroma_db")
+            if Path(chroma_path).exists():
+                client = chromadb.PersistentClient(path=chroma_path)
+                collection = client.get_collection("alp_documents")
+                if collection:
+                    document_count = max(document_count, collection.count())
+        except Exception:
+            pass
+
+        return DocumentStatsResponse(
+            count=document_count,
+            total_size_mb=round(total_size / (1024 * 1024), 2),
+            last_added=datetime.fromtimestamp(last_added).isoformat() if last_added else None,
+            categories=categories,
+        )
+
+    except Exception as e:
+        if logger:
+            logger.error(f"Error getting document stats: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving document statistics: {str(e)}"
+        )
+
+
+@router.get(
+    "/stats/failed",
+    response_model=FailedDocumentsResponse,
+    summary="Get Failed Documents",
+    description="Get count and details of failed document processing attempts.",
+    tags=["Statistics"],
+    responses={
+        200: {"description": "Failed documents retrieved"},
+        401: {"description": "Invalid or missing API key"},
+    },
+    dependencies=[Depends(get_api_key)],
+)
+async def get_failed_documents(api_key: APIKeyModel = Depends(get_api_key)):
+    """Get failed document processing information."""
+    logger = get_logger()
+    try:
+        log_file = Path("logs/failed_processing.txt")
+        failed_docs = []
+        last_failed = None
+
+        if log_file.exists():
+            with open(log_file, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        parts = line.split(" - ", 2)
+                        if len(parts) >= 3:
+                            failed_docs.append(
+                                {"timestamp": parts[0], "filename": parts[1], "error": parts[2]}
+                            )
+                            if last_failed is None or parts[0] > last_failed:
+                                last_failed = parts[0]
+
+        return FailedDocumentsResponse(
+            count=len(failed_docs),
+            failed_documents=failed_docs[-10:],
+            last_failed=last_failed,
+        )
+
+    except Exception as e:
+        if logger:
+            logger.error(f"Error getting failed documents: {e}")
+        return FailedDocumentsResponse(count=0, failed_documents=[], last_failed=None)

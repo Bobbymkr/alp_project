@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 from src.secure_keys import SecureKeyManager
 
 
-def initialize_system(config_path: str = "config.yaml") -> bool:
+def initialize_system(config_path: str = None) -> bool:
     """
     Initialize ALP system (load config, logger).
 
@@ -19,6 +19,10 @@ def initialize_system(config_path: str = "config.yaml") -> bool:
     Returns:
         True if initialization successful
     """
+    if config_path is None:
+        project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+        config_path = os.path.join(project_root, "config.yaml")
+
     try:
         from src.utils import load_config, setup_logging_advanced
 

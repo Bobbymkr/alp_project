@@ -134,3 +134,6 @@ coverage.xml
 # Ignore vscode AI rules
 .github\instructions\codacy.instructions.md
 
+
+# Ignore nul file on Windows
+nul

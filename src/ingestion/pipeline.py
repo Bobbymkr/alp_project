@@ -46,13 +46,6 @@ try:
 except ImportError:
     AUDIO_LOADER_AVAILABLE = False
 
-try:
-    from src.perspective.integration import PerspectivePipelineIntegration
-
-    PERSPECTIVE_AVAILABLE = True
-except ImportError:
-    PERSPECTIVE_AVAILABLE = False
-
 
 @dataclass
 class ProcessingResult:
@@ -443,23 +436,9 @@ class IngestionPipeline:
         self.universal_loader = UniversalLoader(config, logger)
         self.clara_compressor = CLARADeepCompressor(config, logger)
 
-        self.perspective_integration = None
-        if PERSPECTIVE_AVAILABLE:
-            self.perspective_integration = PerspectivePipelineIntegration(
-                config, logger, embedder=self.embedding_generator
-            )
-
         self.skip_existing = config.get("processing", {}).get("skip_existing", False)
 
-        perspectives_enabled = config.get("features", {}).get(
-            "perspectives_enabled", False
-        )
-        if perspectives_enabled and self.perspective_integration:
-            self.logger.info(
-                "IngestionPipeline initialized with perspective extraction"
-            )
-        else:
-            self.logger.info("IngestionPipeline initialized")
+        self.logger.info("IngestionPipeline initialized")
 
     def process_file(self, file_path: str) -> ProcessingResult:
         """Process a single file through the pipeline."""
@@ -534,28 +513,6 @@ class IngestionPipeline:
                         continue
 
                     if self.text_chunker.validate_chunks(chunks):
-                        if self.perspective_integration:
-                            try:
-                                source_type = (
-                                    self.perspective_integration.get_source_type(
-                                        file_path, metadata
-                                    )
-                                )
-                                enriched_metadata = (
-                                    self.perspective_integration.process_chunks_sync(
-                                        chunks, source_type, file_path
-                                    )
-                                )
-                                for chunk, enriched in zip(chunks, enriched_metadata):
-                                    if hasattr(chunk, "metadata"):
-                                        chunk.metadata.update(enriched)
-                                    elif isinstance(chunk, dict):
-                                        chunk["metadata"] = enriched
-                            except Exception as e:
-                                self.logger.warning(
-                                    f"Perspective extraction failed for page {page_number}: {e}"
-                                )
-
                         embeddings = self.embedding_generator.generate_embeddings(
                             chunks
                         )
@@ -596,6 +553,10 @@ class IngestionPipeline:
                 processing_time=time.time() - start_time,
             )
 
+    def process_single_file(self, file_path: str) -> ProcessingResult:
+        """Alias for process_file for backward compatibility."""
+        return self.process_file(file_path)
+
     def process_directory(
         self, directory: str, file_types: List[str] = None
     ) -> IngestionReport:
@@ -627,9 +588,10 @@ class IngestionPipeline:
                     total_chunks += result.chunks_created
                     add_processing_record(
                         file_path=result.file_path,
+                        status="success",
+                        config=self.config,
                         file_hash="",
                         chunks_created=result.chunks_created,
-                        status="success",
                         error_message=None,
                         processing_time=result.processing_time,
                     )
@@ -637,9 +599,10 @@ class IngestionPipeline:
                     failure_count += 1
                     add_processing_record(
                         file_path=result.file_path,
+                        status="failed",
+                        config=self.config,
                         file_hash="",
                         chunks_created=0,
-                        status="failed",
                         error_message=result.error_message,
                         processing_time=result.processing_time,
                     )

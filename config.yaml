@@ -49,7 +49,7 @@ llm:
   temperature: 0.1
   max_tokens: 512
 model:
-  llm_model_name: meta-llama/Meta-Llama-3-8B-Instruct
+  llm_model_name: microsoft/DialoGPT-medium
   llm_temperature: 0.1
   llm_max_tokens: 512
   embedding_model_name: sentence-transformers/all-MiniLM-L6-v2
@@ -116,7 +116,6 @@ features:
   vision_enabled: true
   audio_enabled: true
   universal_ingestion: true
-  perspectives_enabled: true
 
 # Universal Ingestion - "The Eyes and Ears" Upgrade
 # Configures the vision (marker/deepseek) and audio (whisper) loaders
@@ -216,17 +215,10 @@ audit:
     max_context_length: 4000
     warning_threshold: 1
 api:
-  # SECURITY: API key MUST be set via ALP_API_KEY environment variable
+  # WARNING: API key must be set via environment variable in production!
   # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
-  # Set in your environment: export ALP_API_KEY=your-secure-key
-  # Or create a .env file (see .env.example) - NEVER commit .env to version control
-  # 
-  # For development, you can set ALP_API_KEY in your shell:
-  #   Windows: set ALP_API_KEY=sk-alp-your-key-here
-  #   Linux/Mac: export ALP_API_KEY=sk-alp-your-key-here
-  #
-  # api_key is intentionally NOT set here - it must come from environment
-  # The application will fail to start if ALP_API_KEY is not set
+  # Environment variable: export ALP_API_KEY=your-secure-key
+  api_key: sk-alp-U91Fidz0dZ1UPYC2AYirXJ2QFUOhPWNlxR9LUBltkkQ
   allowed_origins:
   - http://localhost:3000
   - http://127.0.0.1:3000
@@ -277,48 +269,3 @@ code_loader:
     - ".ts"
     - ".java"
     - ".md"
-
-# Multi-Perspective Intelligence System Configuration
-# Extracts pro/con/neutral perspectives and detects conflicts
-perspectives:
-  enabled: true
-  extraction_batch_size: 10
-  confidence_threshold: 0.6
-  max_retries: 3
-  retry_delay_seconds: 2
-  cache_enabled: true
-  
-  # Confidence calculation weights (must sum to 1.0)
-  confidence:
-    weight_vector_similarity: 0.25
-    weight_source_authority: 0.30
-    weight_extraction_quality: 0.25
-    weight_perspective_clarity: 0.20
-  
-  # Source authority scoring rubric
-  source_authority:
-    arxiv: 0.90
-    youtube_verified: 0.75
-    youtube_general: 0.60
-    pdf_academic: 0.80
-    pdf_general: 0.70
-    web: 0.50
-    audio: 0.55
-    video: 0.55
-    code: 0.65
-  
-  # Conflict detection settings
-  conflict_detection:
-    similarity_threshold: 0.85
-    min_confidence: 0.7
-    min_chunks_per_cluster: 2
-    max_clusters_per_domain: 100
-    cache_enabled: true
-  
-  # Domain learning settings
-  domains:
-    domains_dir: data/domains
-    auto_fetch_enabled: true
-    approval_required: true
-    youtube_channels: []
-

@@ -104,24 +104,6 @@ ALP can work faster or slower based on your computer:
 - Adjusts speed based on available memory
 - Shows performance metrics
 
-### 11. Multi-Perspective Intelligence
-
-ALP can understand different viewpoints in your documents:
-- Finds pro, con, and neutral perspectives
-- Detects when viewpoints conflict
-- Scores how confident it is in each perspective
-- Learns new domains with your approval
-- Shows debates and opposing arguments
-- Provides detailed analysis with confidence scores
-
-### 12. PDF Benchmarking
-
-ALP includes tools to test which PDF reader works best:
-- Tests 7 different PDF extraction tools
-- Compares how well they read text, tables, and images
-- Finds which tool works best for your documents
-- Helps you get better answers from your PDFs
-
 ---
 
 ## How to Use ALP

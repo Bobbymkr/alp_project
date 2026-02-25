@@ -1,663 +1,462 @@
-# ALP User Guide
+# ALP User Guide - Troubleshooting & Tips
 
-**Version:** 4.0.0  
-**Last Updated:** February 2026
+**Version:** 1.0 MVP  
+**Last Updated:** Week 7
 
-This guide helps you set up and use ALP (Autonomous Learning Partner) from scratch.
+This guide helps you solve common problems with ALP.
 
 ---
 
 ## Table of Contents
 
-1. [What is ALP?](#what-is-alp)
-2. [Quick Start](#quick-start)
-3. [First Run Setup](#first-run-setup)
-4. [Adding Documents](#adding-documents)
-5. [Asking Questions](#asking-questions)
-6. [Settings Management](#settings-management)
-7. [Main Menu Options](#main-menu-options)
-8. [Advanced Features](#advanced-features)
-9. [Troubleshooting](#troubleshooting)
+1. [Common Problems](#common-problems)
+2. [Installation Issues](#installation-issues)
+3. [First-Run Setup](#first-run-setup)
+4. [Using ALP Effectively](#using-alp-effectively)
+5. [Understanding Error Messages](#understanding-error-messages)
+6. [Performance Tips](#performance-tips)
 
 ---
 
-## What is ALP?
+## Common Problems
 
-ALP is a private AI assistant that reads your documents and answers questions about them.
-
-**Key Features:**
-- Works offline (no internet needed after setup)
-- Keeps your data private on your computer
-- Shows you where answers come from (citations)
-- Handles PDFs, YouTube videos, and audio files
-
-**How it Works:**
-1. You add PDF documents to ALP
-2. ALP reads and remembers the content
-3. You ask questions
-4. ALP finds relevant information and answers
-
----
-
-## Quick Start
-
-### Step 1: Install Python
-
-Make sure you have Python 3.10 or newer.
-
-**Check your version:**
-```bash
-python --version
-```
-
-You should see `Python 3.10.x` or higher.
-
-### Step 2: Download ALP
-
-```bash
-git clone https://github.com/Bobbymkr/Learning_Partner.git
-cd Learning_Partner
-```
-
-### Step 3: Create Virtual Environment
-
-This keeps ALP separate from other Python projects.
-
-**Windows:**
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
-
-**Mac/Linux:**
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-You should see `(venv)` at the start of your command line.
-
-**Note for Windows PowerShell Users:**
-If you see an error about running scripts, run this command first:
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
-
-### Step 4: Install Dependencies
-
-```bash
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-This may take 10-20 minutes. This is normal.
-
-### Step 5: Run ALP
-
-```bash
-python main.py
-```
-
-You will see the ALP banner and a prompt to create a password.
-
-### Step 6: Add Your First Document
-
-1. Open the folder `data/new_books/`
-2. Copy a PDF file into this folder
-3. In ALP, select option `1` (Ingest New Books)
-4. Wait for processing to complete
-
-### Step 7: Ask Your First Question
-
-1. Select option `2` (Chat with Knowledge Base)
-2. Type your question about the document
-3. Press Enter
-4. Read the answer with source citations
-
----
-
-## First Run Setup
-
-### Creating Your Password
-
-When you run ALP for the first time, you need to create a master password.
-
-**Password Requirements:**
-- At least 8 characters
-- At least one uppercase letter (A-Z)
-- At least one lowercase letter (a-z)
-- At least one number (0-9)
-
-**Good Examples:**
-- `MySecret2024`
-- `AlpProject123`
-- `LearningPartner1`
-
-**Important:** Write down your password. If you forget it, you cannot recover it.
-
-### Directory Structure
-
-ALP creates these folders automatically:
-
-```
-Learning_Partner/
-├── data/
-│   ├── chroma_db/        # Where ALP stores knowledge
-│   ├── new_books/        # Put your PDFs here
-│   └── backups/          # Backup files
-├── logs/
-│   └── alp.log          # Log files
-├── config.yaml          # Settings file
-└── main.py              # Main program
-```
-
----
-
-## Adding Documents
-
-### Supported File Types
-
-| Type | Extensions | Notes |
-|------|------------|-------|
-| PDF | .pdf | Text-based PDFs work best |
-| YouTube | URLs | Downloads and transcribes |
-| Audio | .mp3, .wav, .m4a | Transcribes with Whisper |
-| Video | .mp4, .avi, .mov | Extracts audio and transcribes |
-
-### How to Add Documents
-
-**Method 1: Copy PDFs to Folder**
-
-1. Copy your PDF files to `data/new_books/`
-2. Run `python main.py`
-3. Select option `1` (Ingest New Books)
-4. Wait for processing to finish
-
-**Method 2: YouTube Videos**
-
-1. Run `python main.py`
-2. Select option `1` (Ingest New Books)
-3. Choose YouTube option
-4. Paste the YouTube URL
-5. Wait for download and transcription
-
-**Processing Time:**
-- Small PDF (10 pages): 30 seconds
-- Medium PDF (100 pages): 2-3 minutes
-- Large PDF (500 pages): 10-15 minutes
-
-### Tips for Best Results
-
-**Good PDFs:**
-- Text you can select and copy
-- Clear fonts
-- Single column layout
-
-**Problematic PDFs:**
-- Scanned images without OCR
-- Password-protected files
-- Corrupted files
-
-If your PDF is a scanned image, use OCR software first:
-```bash
-ocrmypdf input.pdf output.pdf
-```
-
----
-
-## Asking Questions
-
-### Starting a Chat Session
-
-1. Run `python main.py`
-2. Select option `2` (Chat with Knowledge Base)
-3. Type your question
-4. Press Enter
-
-### How to Ask Good Questions
-
-**Good Questions:**
-- "What is photosynthesis according to the biology textbook?"
-- "What are the three types of machine learning?"
-- "Explain the main argument in Chapter 3"
-
-**Poor Questions:**
-- "Tell me everything"
-- "What's in the book?"
-- "Explain AI" (too broad)
-
-### Understanding the Answer
-
-ALP provides:
-
-1. **Answer** - The response to your question
-2. **Sources** - Where the answer came from
-3. **Relevance** - How confident ALP is
-
-Example:
-```
-ANSWER:
-Photosynthesis is the process plants use to convert
-sunlight into energy.
-
-SOURCES:
-1. biology_textbook.pdf (Page 42) - Relevance: 95%
-2. plant_science.pdf (Page 15) - Relevance: 87%
-```
-
-### When ALP Says "I Don't Know"
-
-This is normal. It means:
-- ALP did not find the answer in your documents
-- ALP is being honest, not making up information
-- Your question may not be covered by your documents
-
-**What to do:**
-1. Rephrase your question
-2. Add more documents about the topic
-3. Check if your documents cover this topic
-
----
-
-## Settings Management
-
-ALP stores all settings in the `config.yaml` file. You can edit this file directly to change how ALP works.
-
-### How to Edit Settings
-
-1. Open `config.yaml` in any text editor
-2. Find the setting you want to change
-3. Edit the value
-4. Save the file
-5. Restart ALP for changes to take effect
-
-### Common Settings to Change
-
-**Change the AI Model:**
-
-```yaml
-model:
-  llm_model_name: "meta-llama/Meta-Llama-3-8B-Instruct"
-  llm_temperature: 0.1
-  llm_max_tokens: 512
-```
-
-- `llm_model_name`: Which AI model to use
-- `llm_temperature`: Creativity level (0.0 = strict, 1.0 = creative)
-- `llm_max_tokens`: Maximum answer length
-
-**Change Text Processing:**
-
-```yaml
-text_processing:
-  chunk_size: 500
-  chunk_overlap: 50
-```
-
-- `chunk_size`: How much text to process at once (larger = more context)
-- `chunk_overlap`: How much text chunks overlap (helps maintain context)
-
-**Change Retrieval Settings:**
-
-```yaml
-rag:
-  retrieval_top_k: 5
-  similarity_threshold: 0.7
-```
-
-- `retrieval_top_k`: Number of document chunks to retrieve
-- `similarity_threshold`: Minimum similarity score (0.0 to 1.0)
-
-**Enable GPU Acceleration:**
-
-```yaml
-model:
-  embedding_device: "cuda"  # Use "cpu" if no GPU
-```
-
-**Change Logging Level:**
-
-```yaml
-logging:
-  log_level: "INFO"  # Options: DEBUG, INFO, WARNING, ERROR
-```
-
-### Settings Categories
-
-| Category | Purpose |
-|----------|---------|
-| `model` | AI model configuration |
-| `rag` | Retrieval and search settings |
-| `text_processing` | How documents are split |
-| `security` | Password and authentication |
-| `paths` | File and folder locations |
-| `logging` | Log file settings |
-| `backup` | Backup configuration |
-| `performance` | Speed and memory settings |
-
-### Testing Your Changes
-
-After changing settings:
-
-1. Save `config.yaml`
-2. Restart ALP: `python main.py`
-3. Select option `6` (Settings) to verify changes
-4. Test with a question to see if behavior changed
-
-### Common Configuration Changes
-
-**Make ALP Faster (Lower Quality):**
-
-```yaml
-rag:
-  retrieval_top_k: 3
-model:
-  llm_max_tokens: 256
-```
-
-**Make ALP More Accurate (Slower):**
-
-```yaml
-rag:
-  retrieval_top_k: 10
-text_processing:
-  chunk_size: 1000
-model:
-  llm_max_tokens: 1024
-```
-
-**Reduce Memory Usage:**
-
-```yaml
-performance:
-  batch_size: 16
-  max_workers: 2
-text_processing:
-  chunk_size: 300
-```
-
----
-
-## Main Menu Options
-
-When you run ALP, you see these options:
-
-| Option | Name | What it Does |
-|--------|------|--------------|
-| 1 | Ingest New Books | Process new documents |
-| 2 | Chat with Knowledge Base | Ask questions |
-| 3 | Run Consistency Check | Verify data integrity |
-| 4 | Create Backup | Backup your knowledge base |
-| 5 | Show Dashboard | View system statistics |
-| 6 | Settings | Display current settings |
-| 7 | Manual Auto-Pilot Test | Test automated features |
-| 8 | Performance Tuning | Optimize speed and accuracy |
-| 9 | Multi-Perspective Chat | Get balanced analysis |
-| 10 | Domain Management | Manage knowledge domains |
-| 11 | View Conflicts | See detected conflicts |
-| 0 | Exit | Close ALP |
-
-### Option Details
-
-**Option 1: Ingest New Books**
-
-Processes documents in `data/new_books/`. ALP:
-1. Scans for new files
-2. Extracts text
-3. Creates searchable chunks
-4. Stores in the knowledge base
-
-**Option 2: Chat with Knowledge Base**
-
-Interactive question-answer session. Commands:
-- Type your question and press Enter
-- Type `exit` or `quit` to return to menu
-- Type `help` for tips
-
-**Option 4: Create Backup**
-
-Creates an encrypted backup of your knowledge base. You need to provide a backup password.
-
-**Option 5: Show Dashboard**
-
-Shows:
-- Documents ingested
-- Total chunks created
-- Storage used
-- System status
-
-**Option 8: Performance Tuning**
-
-Helps you find the best settings for your hardware. Runs tests to optimize:
-- Chunk size
-- Maximum tokens
-- Retrieval speed
-
-**Option 9: Multi-Perspective Chat**
-
-Provides balanced analysis with:
-- Multiple viewpoints (pro/con/neutral)
-- Detected conflicts between sources
-- Confidence scores
-
-**Option 10: Domain Management**
-
-Manage specialized knowledge areas. Domains help organize documents by topic.
-
----
-
-## Advanced Features
-
-These features are for advanced users.
-
-### Vision Processing for Scanned PDFs
-
-If your PDFs are scanned images, ALP can use vision processing to read them.
-
-**Enable in config.yaml:**
-
-```yaml
-universal_ingestion:
-  vision:
-    enabled: true
-    loader: "mineru"  # Options: mineru, deepseek, marker
-```
-
-**Available Vision Loaders:**
-
-| Loader | Speed | Accuracy | Best For |
-|--------|-------|----------|----------|
-| mineru | Medium | High | Complex layouts |
-| deepseek | Fast | Medium | Simple documents |
-| marker | Slow | Highest | High-quality output |
-
-**Note:** Vision processing requires additional dependencies and is slower than text processing.
-
-### Multi-Perspective Analysis
-
-Get balanced answers showing different viewpoints.
-
-**Enable in config.yaml:**
-
-```yaml
-perspectives:
-  enabled: true
-```
-
-**Usage:**
-1. Select option `9` (Multi-Perspective Chat)
-2. Ask your question
-3. ALP shows pro/con/neutral perspectives
-4. Conflicts between sources are highlighted
-
-### Domain-Specific Learning
-
-Organize documents into domains for specialized knowledge.
-
-**Usage:**
-1. Select option `10` (Domain Management)
-2. Create a new domain
-3. Add sources to the domain
-4. Use domain-specific queries in chat
-
----
-
-## Troubleshooting
-
-### Problem: "Access Denied" Error
+### Problem 1: "Access Denied" Error
 
 **What You See:**
 ```
-Authentication failed - incorrect password
+✗ Authentication failed - incorrect password
 ```
 
-**Solution:**
-1. Check if CAPS LOCK is on
-2. Type your password carefully
-3. You have 3 attempts before a 5-minute lockout
+**What It Means:**
+You entered the wrong password.
+
+**How to Fix:**
+1. Try entering your password again carefully
+2. Check if CAPS LOCK is on
+3. Make sure you're typing the correct password
+4. You have 3 attempts before the system locks for 5 minutes
 
 **If You Forgot Your Password:**
+Unfortunately, there is no way to recover a forgotten password. This is by design for security. You will need to:
 1. Delete the file: `data/.password_hash`
 2. Restart ALP
 3. Create a new password
 4. Note: You will lose access to old encrypted backups
 
-### Problem: AI Answers Very Slowly
+---
+
+### Problem 2: The AI Answers Very Slowly
 
 **What You See:**
 ```
-Generating answer (this may take 30-60 seconds on CPU)...
+⏳ Generating answer (this may take 30-60 seconds on CPU)...
 ```
 
-**Cause:** You are running ALP on a CPU (no GPU).
+**What It Means:**
+You are running ALP on a laptop or computer without a GPU. This is normal.
 
-**Solutions:**
-1. Be patient - 30-60 seconds is normal on CPU
-2. Use a computer with an NVIDIA GPU for faster responses
-3. Reduce settings for faster but shorter answers
+**Why It's Slow:**
+- Your computer uses a CPU (not a GPU)
+- ALP uses a smaller AI model (TinyLlama) on CPUs
+- CPUs are not designed for AI calculations
+- Each answer takes 30-60 seconds
 
-**Make it Faster:**
+**How to Fix:**
+This is not broken! It's working correctly. You have two options:
 
-Edit `config.yaml`:
-```yaml
-rag:
-  retrieval_top_k: 3
-model:
-  llm_max_tokens: 256
+**Option 1: Wait (Recommended)**
+- Be patient. 30-60 seconds is normal.
+- The answer will be correct, just slower.
+- This is how ALP works on laptops.
+
+**Option 2: Use a GPU Server**
+- Run ALP on a computer with an NVIDIA GPU
+- This will use the faster Llama 3 model
+- Answers will take only 5-10 seconds
+- Example: College computer lab, cloud server
+
+---
+
+### Problem 3: AI Says "I Don't Know" to Everything
+
+**What You See:**
+```
+I don't know based on the provided context.
 ```
 
-### Problem: AI Says "I Don't Know" to Everything
+**What It Means:**
+ALP has not learned from any books yet.
 
-**Cause:** No documents have been processed.
+**How to Fix:**
 
-**Solution:**
-1. Check if you added PDFs to `data/new_books/`
-2. Run option `1` (Ingest New Books)
-3. Wait for processing to complete
-4. Try asking again
+**Step 1: Check if You Added Books**
+Look in this folder:
+```
+alp_project/data/new_books/
+```
 
-**If Still Not Working:**
-- Your question may not be in your documents
-- Try rephrasing your question
-- Add more relevant documents
+Is it empty? If yes, you need to add PDF books.
 
-### Problem: "Module Not Found" Error
+**Step 2: Add PDF Books**
+1. Copy your PDF books to `data/new_books/`
+2. Make sure they are PDF files (not Word documents or images)
+
+**Step 3: Run Ingestion**
+1. Start ALP: `python main.py`
+2. Enter your password
+3. Select "1. Ingest New Books"
+4. Wait for it to finish (this takes several minutes)
+
+**Step 4: Try Asking Again**
+1. Select "2. Chat with Knowledge Base"
+2. Ask your question again
+
+**If It Still Says "I Don't Know":**
+- Your question might not be in the books you gave it
+- Try asking a different question
+- Make sure the books actually contain information about your topic
+
+---
+
+### Problem 4: "Module Not Found" Error
 
 **What You See:**
 ```
 ModuleNotFoundError: No module named 'chromadb'
 ```
 
-**Solution:**
+**What It Means:**
+The required tools are not installed, or the virtual environment is not activated.
 
-1. Make sure virtual environment is activated:
-   - Windows: `venv\Scripts\activate`
-   - Mac/Linux: `source venv/bin/activate`
-   
-2. You should see `(venv)` in your terminal
+**How to Fix:**
 
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
+**Step 1: Activate Virtual Environment**
 
-### Problem: "No PDF Files Found"
+**On Windows:**
+```bash
+venv\Scripts\activate
+```
+
+**On Mac/Linux:**
+```bash
+source venv/bin/activate
+```
+
+You should see `(venv)` at the start of your command line.
+
+**Step 2: Install Tools**
+```bash
+pip install -r requirements.txt
+```
+
+**Step 3: Try Again**
+```bash
+python main.py
+```
+
+---
+
+### Problem 5: "No PDF Files Found"
 
 **What You See:**
 ```
-No PDF files found in data/new_books
+✗ No PDF files found in data/new_books
 ```
 
-**Solution:**
-1. Check the folder `data/new_books/`
-2. Make sure files end with `.pdf`
-3. Make sure files are not in a subfolder
+**What It Means:**
+The folder `data/new_books/` is empty or contains no PDF files.
 
-### Problem: "ChromaDB Not Found"
+**How to Fix:**
+1. Open the folder: `alp_project/data/new_books/`
+2. Copy your PDF books into this folder
+3. Make sure the files end with `.pdf`
+4. Try running "Ingest New Books" again
+
+**Common Mistakes:**
+- Putting books in the wrong folder
+- Using Word documents (.docx) instead of PDFs
+- Using scanned images instead of text PDFs
+
+---
+
+### Problem 6: "ChromaDB Not Found"
 
 **What You See:**
 ```
-No knowledge base found!
+✗ No knowledge base found!
 Please ingest documents first
 ```
 
-**Solution:**
-1. Add PDFs to `data/new_books/`
-2. Run option `1` (Ingest New Books)
-3. Wait for processing
+**What It Means:**
+You haven't processed any books yet, so there's nothing to search.
 
-### Problem: Installation Takes Too Long
+**How to Fix:**
+1. Add PDF books to `data/new_books/`
+2. Run "1. Ingest New Books" from the menu
+3. Wait for processing to complete
+4. Then try "2. Chat with Knowledge Base" again
 
-**What's Happening:**
-Installing PyTorch and AI models takes 10-30 minutes.
+---
 
-**What to Do:**
-- Wait patiently
-- Do not close the terminal
-- Ensure stable internet connection
-- If it fails, try again
+## Installation Issues
 
-### Problem: Out of Memory
-
-**What You See:**
-- System freezes
-- "Memory Error" message
-- Process killed
-
-**Solution:**
-
-Edit `config.yaml`:
-```yaml
-performance:
-  batch_size: 8
-  max_workers: 2
-text_processing:
-  chunk_size: 300
-```
-
-Also:
-- Close other programs
-- Process fewer files at once
-- Add more RAM if possible
-
-### Problem: Virtual Environment Won't Activate (Windows)
+### Issue: Python Version Too Old
 
 **Error:**
+```
+Python 3.7 is not supported
+```
+
+**Fix:**
+1. Install Python 3.10 or newer
+2. Download from: https://www.python.org/downloads/
+3. During installation, check "Add Python to PATH"
+4. Restart your terminal
+5. Verify: `python --version`
+
+---
+
+### Issue: Virtual Environment Won't Activate
+
+**On Windows - PowerShell Error:**
 ```
 cannot be loaded because running scripts is disabled
 ```
 
-**Solution:**
-
-Run PowerShell as Administrator:
+**Fix:**
+Run PowerShell as Administrator and type:
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 ```
 
-Then try again:
+Then try activating again:
 ```powershell
 venv\Scripts\Activate.ps1
 ```
+
+---
+
+### Issue: Installation Takes Forever
+
+**What's Happening:**
+Installing PyTorch and other AI tools takes time (10-30 minutes).
+
+**What to Do:**
+- Be patient
+- Don't close the terminal
+- Make sure you have a stable internet connection
+- If it fails, try again: `pip install -r requirements.txt`
+
+---
+
+## First-Run Setup
+
+### Creating Your First Password
+
+**Requirements:**
+- At least 8 characters
+- Use a mix of letters and numbers
+- Don't use common passwords like "password123"
+
+**Good Examples:**
+- `MySecretALP2024`
+- `BookReader!42`
+- `Learning@Home99`
+
+**Bad Examples:**
+- `12345678` (too simple)
+- `password` (too common)
+- `abc` (too short)
+
+**Important:**
+- Write down your password somewhere safe
+- You cannot recover it if you forget
+- Don't share it with anyone
+
+---
+
+### Adding Your First Book
+
+**Step 1: Find a PDF Book**
+- Make sure it's a real PDF (not a scanned image)
+- Text should be selectable (you can copy/paste text)
+
+**Step 2: Copy to Folder**
+```
+alp_project/data/new_books/your_book.pdf
+```
+
+**Step 3: Process the Book**
+1. Run ALP: `python main.py`
+2. Enter password
+3. Select "1. Ingest New Books"
+4. Wait (5-20 minutes depending on book size)
+
+**Step 4: Verify**
+- You should see: "✓ Success! Chunks created: [number]"
+- If you see errors, check the logs: `logs/alp.log`
+
+---
+
+## Using ALP Effectively
+
+### How to Ask Good Questions
+
+**Good Questions (Specific):**
+- "What is the definition of photosynthesis?"
+- "Explain the main argument in chapter 3"
+- "What are the three types of machine learning?"
+
+**Bad Questions (Too Vague):**
+- "Tell me everything"
+- "What's in the book?"
+- "Explain AI" (if your book doesn't cover AI)
+
+### Understanding Citations
+
+When ALP answers, it shows sources:
+
+```
+SOURCES:
+1. introduction_to_biology.pdf (Page 42) - Relevance: 95.2%
+2. biology_textbook.pdf (Page 156) - Relevance: 87.3%
+```
+
+**What This Means:**
+- ALP found the answer on page 42 of your biology book
+- It's 95.2% confident this is relevant
+- You can check the original book to verify
+
+### When ALP Says "I Don't Know"
+
+This is a **good thing**! It means:
+- ALP is being honest
+- It didn't find the answer in your books
+- It's not making up information (no hallucination)
+
+**What to Do:**
+1. Try rephrasing your question
+2. Check if your books actually cover this topic
+3. Add more books about the topic
+4. Accept that ALP only knows what you taught it
+
+### Using CLARA Deep Mode (Long Documents)
+
+If your books are very long (10–50+ pages) or you ask complex, cross-book questions, ALP can use **CLARA** to extend its effective context window.
+
+**How it works (when enabled in `config.yaml`):**
+- Short, simple questions use the standard knowledge base (fast).
+- Long or complex questions may use a "deep" collection of compressed memory tokens.
+- You don't need to change how you ask; routing is automatic.
+
+**What you might notice:**
+- First complex query after startup may be slower while CLARA loads.
+- On laptops (CPU-only), deep mode can take noticeably longer than simple questions.
+
+If you prefer the original behavior only, your developer can set `clara.enabled: false` in `config.yaml`.
+
+---
+
+## Understanding Error Messages
+
+### "PDF file is corrupted"
+
+**Meaning:** The PDF file is damaged or unreadable.
+
+**Fix:**
+- Try opening the PDF in a PDF reader (Adobe, etc.)
+- If it doesn't open, the file is broken
+- Get a new copy of the PDF
+
+---
+
+### "PDF is password-protected"
+
+**Meaning:** The PDF has a password and ALP cannot read it.
+
+**Fix:**
+1. Open the PDF in Adobe Reader
+2. Enter the password
+3. Save a new copy without password protection
+4. Use the new copy with ALP
+
+---
+
+### "No text extracted (may be image-only)"
+
+**Meaning:** The PDF is made of scanned images, not text.
+
+**Fix:**
+- This type of PDF won't work with ALP
+- You need a PDF with selectable text
+- Test: Can you select and copy text from the PDF?
+- If no, it's an image-based PDF
+
+---
+
+## Performance Tips
+
+### Making ALP Faster
+
+**On Laptop (CPU):**
+- Accept that it will be slow (30-60 seconds per answer)
+- Close other programs to free up memory
+- Don't run multiple questions at once
+- Be patient
+
+**On Server (GPU):**
+- ALP will automatically use the GPU if available
+- Answers will be much faster (5-10 seconds)
+- No special setup needed
+
+### Reducing Memory Usage
+
+**If ALP Crashes with "Out of Memory":**
+
+1. Process fewer books at once
+2. Close other programs
+3. Restart your computer
+4. Process books one at a time
+
+### Keeping ALP Healthy
+
+**Regular Maintenance:**
+1. Create backups monthly (Menu option 4)
+2. Check logs occasionally: `logs/alp.log`
+3. Delete old backups if disk space is low
+4. Keep only books you actually use
+
+---
+
+## Advanced Troubleshooting
+
+### Checking Logs
+
+**Main Log:**
+```bash
+cat logs/alp.log
+```
+or open in a text editor
+
+**What to Look For:**
+- ERROR messages (red flags)
+- WARNING messages (yellow flags)
+- Recent activity
+
+### Resetting ALP
+
+**If Everything is Broken:**
+
+1. **Backup your data first!**
+2. Delete these folders:
+   - `data/chroma_db/`
+   - `data/.password_hash`
+3. Keep your books in `data/new_books/`
+4. Restart ALP
+5. Create a new password
+6. Re-ingest your books
+
+**Warning:** This deletes all learned knowledge. Only do this as a last resort.
 
 ---
 
@@ -667,7 +466,8 @@ venv\Scripts\Activate.ps1
 
 1. Read this guide completely
 2. Check `logs/alp.log` for errors
-3. Try the suggested fixes above
+3. Try the suggested fixes
+4. Make sure you followed installation steps exactly
 
 ### Information to Provide
 
@@ -675,18 +475,18 @@ When asking for help, include:
 - What you were trying to do
 - What error message you saw
 - Your Python version: `python --version`
-- Your operating system
-- Last 20 lines of `logs/alp.log`
+- Your operating system (Windows/Mac/Linux)
+- Contents of `logs/alp.log` (last 20 lines)
 
 ---
 
 ## Summary
 
 **Most Common Issues:**
-1. Wrong password - Try again carefully
-2. Slow answers - Normal on CPU, be patient
-3. "I don't know" - Add documents and run ingestion
-4. Module errors - Activate virtual environment
+1. Wrong password → Try again carefully
+2. Slow answers → Normal on laptops, be patient
+3. "I don't know" → Add books and run ingestion
+4. Module errors → Activate virtual environment
 
 **Remember:**
 - ALP only knows what you teach it
@@ -702,4 +502,4 @@ When asking for help, include:
 
 ---
 
-**"Good documents and patience make ALP work well."**
+**"Patience and good books make ALP work well."**

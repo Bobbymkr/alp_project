@@ -1,11 +1,14 @@
 """
 General API Router
-Root and health endpoints.
+Root, health, and status endpoints.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
+
+from api.models.common import APIKeyModel
+from api.core.dependencies import get_api_key
 
 router = APIRouter(tags=["General"])
 

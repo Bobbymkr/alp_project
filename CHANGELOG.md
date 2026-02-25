@@ -6,36 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.1.0] - 2026-02-18
-
-### Added
-- **Multi-Perspective Intelligence System** - Phase 3 complete with core engine, integration, and frontend
-  - Pro/con/neutral perspective extraction
-  - Conflict detection between opposing viewpoints
-  - Statistical confidence scoring (vector similarity + source authority + extraction quality + perspective clarity)
-  - Domain learning with user approval workflow
-  - 8 new API endpoints: `/chat/perspectives`, `/domains`, `/domains/request`, `/domains/{id}/status`, `/domains/{id}/sources`, `/domains/{id}/approve/{source_id}`, `/conflicts`, `/conflicts/{id}`
-  - Frontend components: `AlpConfidenceBar`, `AlpConflictCard`, `AlpPerspectivesPanel`, `AlpDomainManager`
-  - Configuration section in `config.yaml`
-- **PDF Benchmarking Suite** - Comprehensive comparison of 7 PDF extraction tools
-  - MinerU, Zerox, Unstructured, Docling, Llama Parse, Marker, Markitdown
-  - Metrics: text/table extraction, image clarity, Markdown conversion, OCR accuracy, reading order
-- **API Routers Architecture** - New modular API structure with separate routers
-  - `api/routers/perspectives.py` - Multi-perspective endpoints
-  - `api/routers/settings.py` - Settings management
-  - `api/routers/documents.py` - Document management
-  - `api/routers/metrics.py` - Performance metrics
-  - `api/routers/chat.py` - Chat functionality
-  - `api/routers/ingest.py` - Document ingestion
-  - `api/routers/backup.py` - Backup system
-  - `api/routers/general.py` - General endpoints
-- **Settings Validation System** - API endpoint validation and settings management
-
-### Documentation
-- Created `docs/MULTI_PERSPECTIVE_STATUS.md` - Complete status report with 3,400+ lines of implementation details
-- Created `docs/MULTI_PERSPECTIVE_QUICKREF.md` - Quick reference guide
-- Created `pdf-benchmarking/README.md` - PDF extraction tools comparison
-
 ## [4.0.1] - 2026-02-10
 
 ### Security

@@ -27,7 +27,6 @@ BACKWARD COMPATIBLE IMPORTS (still work):
 """
 
 import logging
-from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 # Re-export availability flags from extracted modules
@@ -124,32 +123,9 @@ except ImportError:
     TRANSFORMERS_AVAILABLE = False
 
 
-@dataclass
-class ProcessingResult:
-    """Result of processing a single file."""
-
-    success: bool
-    file_path: str
-    chunks_created: int = 0
-    error_message: Optional[str] = None
-    processing_time: float = 0.0
-
-
-@dataclass
-class IngestionReport:
-    """Report of directory processing operation."""
-
-    success_count: int = 0
-    failure_count: int = 0
-    total_files: int = 0
-    total_chunks: int = 0
-    processing_time: float = 0.0
-
-
-# Backward compatibility aliases (deprecated - use imports from src.ingestion instead)
-UniversalLoader = UniversalLoader
-CLARADeepCompressor = CLARADeepCompressor
-IngestionPipeline = IngestionPipeline
+# ProcessingResult, IngestionReport, UniversalLoader, CLARADeepCompressor, IngestionPipeline
+# are all imported directly from src.ingestion.pipeline above (lines 76-84).
+# Definitions were previously duplicated here -- removed. Import from src.ingestion.pipeline.
 
 
 def create_ingestion_orchestrator(

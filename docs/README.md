@@ -1,256 +1,161 @@
-# ALP Documentation
+# ALP User Guide
 
-**Autonomous Learning Partner (ALP)** - A private, offline AI for document learning and question answering.
+**Autonomous Learning Partner (ALP)** - Your offline, privacy-first AI for document learning and question answering.
 
----
+## 📚 Documentation Structure
 
-## Quick Links
+### 🚀 Getting Started
+- [System Requirements](getting-started/requirements.md) - Hardware, software, and compatibility
+- [Installation Guide](getting-started/installation.md) - 4 methods: Direct, Virtual Env, Docker, Dev
+- [First Run Setup](getting-started/first-run.md) - Initial configuration and authentication
 
-| I Want To... | Go To |
-|--------------|-------|
-| Get started quickly | [User Guide](USER_GUIDE.md) |
-| Install ALP | [Installation Guide](getting-started/installation.md) |
-| Add my documents | [Document Ingestion](workflows/ingestion.md) |
-| Ask questions | [Chat Guide](workflows/chat.md) |
-| Change settings | [Configuration Reference](configuration/config-reference.md) |
-| Fix a problem | [Troubleshooting](troubleshooting/common-issues.md) |
+### 💻 Interfaces (Choose Your Path)
 
----
+**⭐ CLI (Recommended for Power Users)**
+- [CLI Quick Start](interfaces/cli-quickstart.md) - Get started in 5 minutes
+- [CLI Complete Guide](interfaces/cli-guide.md) - All commands and features
+- [CLI Scripting](interfaces/cli-scripting.md) - Automation and batch processing
 
-## Getting Started
+**API (For Integrations)**
+- [API Quick Start](interfaces/api-quickstart.md) - REST API in 5 minutes
+- [API Complete Reference](interfaces/api-reference.md) - All endpoints
+- [API Client Examples](interfaces/api-examples.md) - Python, JavaScript, curl
 
-### For New Users
+**Web UI (For Visual Workflow)**
+- [Web UI Setup](interfaces/webui-setup.md) - Frontend installation
+- [Web UI Guide](interfaces/webui-guide.md) - Features and usage
 
-1. **[System Requirements](getting-started/requirements.md)** - Check if your system is compatible
-2. **[Installation Guide](getting-started/installation.md)** - Install ALP step by step
-3. **[First Run Setup](getting-started/first-run.md)** - Create password and verify setup
-4. **[User Guide](USER_GUIDE.md)** - Learn how to use ALP
+**Docker (For Production)**
+- [Docker Quick Start](interfaces/docker-quickstart.md) - Single command deployment
+- [Docker Complete Guide](interfaces/docker-guide.md) - Full stack setup
 
-### For Developers
+### 📖 Workflows
+- [Document Ingestion](workflows/ingestion.md) - PDFs, YouTube, audio/video
+- [Chat & Q&A](workflows/chat.md) - Asking questions and understanding citations
+- [Batch Processing](workflows/batch-processing.md) - Automate large-scale ingestion
+- [Backup & Restore](workflows/backup-restore.md) - Protect your knowledge base
 
-1. **[API Quick Start](interfaces/api-quickstart.md)** - Use the REST API
-2. **[API Reference](interfaces/api-reference.md)** - All endpoints documented
-3. **[API Examples](interfaces/api-examples.md)** - Code examples in Python and JavaScript
-
----
-
-## User Paths
-
-### Path 1: Beginner - First Time User
-
-Start here if you are new to ALP:
-
-1. [System Requirements](getting-started/requirements.md)
-2. [Installation Guide](getting-started/installation.md)
-3. [First Run Setup](getting-started/first-run.md)
-4. [User Guide](USER_GUIDE.md)
-5. [Add Documents](workflows/ingestion.md)
-6. [Ask Questions](workflows/chat.md)
-
-### Path 2: Power User - CLI Focus
-
-For users who prefer the command line:
-
-1. [CLI Quick Start](interfaces/cli-quickstart.md)
-2. [CLI Complete Guide](interfaces/cli-guide.md)
-3. [CLI Scripting](interfaces/cli-scripting.md)
-
-### Path 3: Developer - API Integration
-
-For integrating ALP into applications:
-
-1. [API Quick Start](interfaces/api-quickstart.md)
-2. [API Reference](interfaces/api-reference.md)
-3. [API Examples](interfaces/api-examples.md)
-
-### Path 4: DevOps - Deployment
-
-For deploying ALP to production:
-
-1. [Docker Quick Start](interfaces/docker-quickstart.md)
-2. [Local Deployment](deployment/local.md)
-3. [Server Deployment](deployment/server.md)
-4. [Docker Production](deployment/docker-production.md)
-
----
-
-## Documentation by Topic
-
-### Configuration
-
-- [Configuration Reference](configuration/config-reference.md) - All settings explained
-- [Environment Variables](configuration/environment-variables.md) - .env file setup
+### ⚙️ Configuration
+- [Configuration Reference](configuration/config-reference.md) - Complete config.yaml guide
+- [Environment Variables](configuration/environment-variables.md) - .env file reference
 - [Security Settings](configuration/security.md) - Authentication and access control
 - [Performance Tuning](configuration/performance.md) - Optimize for your hardware
-- [Vision Processing](configuration/vision-processing.md) - Process scanned PDFs
 
-### Workflows
+### 🔧 Troubleshooting
+- [Common Issues](troubleshooting/common-issues.md) - Quick fixes for common problems
+- [Performance Issues](troubleshooting/performance.md) - Speed and memory optimization
+- [Error Messages](troubleshooting/errors.md) - Understanding logs and errors
 
-- [Document Ingestion](workflows/ingestion.md) - Add PDFs, YouTube, audio
-- [Chat and Q&A](workflows/chat.md) - Ask questions and get answers
-- [Batch Processing](workflows/batch-processing.md) - Process many documents
-- [Backup and Restore](workflows/backup-restore.md) - Protect your data
+### 🚀 Deployment
+- [Local Deployment](deployment/local.md) - Run on your machine (⭐ Focus)
+- [Server Deployment](deployment/server.md) - Deploy to private server
+- [Cloud Deployment](deployment/cloud.md) - AWS, GCP, Azure guides
+- [Docker Production](deployment/docker-production.md) - Production-ready containers
 
-### Interfaces
+### 👨‍💻 Development
+- [Contributing Guide](development/contributing.md) - How to contribute to ALP
+- [Architecture Overview](development/architecture.md) - System design and components
+- [API Development](development/api-development.md) - Extending the API
+- [Frontend Development](development/frontend-development.md) - Working on the UI
+- [Testing Guide](development/testing.md) - Running tests and QA
 
-- [CLI Quick Start](interfaces/cli-quickstart.md) - Command line basics
-- [CLI Complete Guide](interfaces/cli-guide.md) - All CLI features
-- [API Quick Start](interfaces/api-quickstart.md) - REST API basics
-- [API Reference](interfaces/api-reference.md) - All endpoints
-- [Docker Quick Start](interfaces/docker-quickstart.md) - Container deployment
+## 🎯 Quick Start
 
-### Troubleshooting
+### For End Users (5 minutes)
 
-- [Common Issues](troubleshooting/common-issues.md) - Quick fixes
-- [Performance Issues](troubleshooting/performance.md) - Speed and memory
+```bash
+# 1. Clone repository
+git clone https://github.com/your-org/alp.git
+cd alp
 
-### Advanced Features
+# 2. Install dependencies
+pip install -r requirements.txt
 
-- [Multi-Perspective Chat](workflows/multi-perspective-chat.md) - Balanced analysis
-- [Domain Learning](workflows/domain-learning.md) - Specialized knowledge areas
+# 3. Run ALP
+python main.py
 
----
-
-## What's New in Version 4.0
-
-### Settings Management
-
-You can now customize ALP by editing `config.yaml` directly. See [Configuration Reference](configuration/config-reference.md).
-
-### Vision Processing
-
-Process scanned PDFs with AI-powered vision loaders. See [Vision Processing Guide](configuration/vision-processing.md).
-
-### Multi-Perspective Analysis
-
-Get balanced answers with pro/con/neutral viewpoints. See [Multi-Perspective Chat](workflows/multi-perspective-chat.md).
-
-### Domain Management
-
-Organize documents into specialized knowledge areas. See [Domain Learning](workflows/domain-learning.md).
-
----
-
-## Common Tasks
-
-### I want to change settings
-
-1. Open `config.yaml` in a text editor
-2. Find the setting you want to change
-3. Edit the value
-4. Save and restart ALP
-
-See [Configuration Reference](configuration/config-reference.md) for all settings.
-
-### I want to process scanned PDFs
-
-1. Enable vision in `config.yaml`:
-   ```yaml
-   universal_ingestion:
-     vision:
-       enabled: true
-       primary_loader: "mineru"
-   ```
-2. Copy PDFs to `data/new_books/`
-3. Run option 1 (Ingest New Books)
-
-See [Vision Processing Guide](configuration/vision-processing.md) for details.
-
-### I want to make ALP faster
-
-Edit `config.yaml`:
-```yaml
-rag:
-  retrieval_top_k: 3
-model:
-  llm_max_tokens: 256
+# 4. Follow the interactive menu
+# - Set your master password
+# - Select "Ingest New Books" to add PDFs
+# - Select "Chat with Knowledge Base" to ask questions
 ```
 
-See [Performance Tuning](configuration/performance.md) for more options.
+### For Developers (10 minutes)
 
-### I want to use the API
+```bash
+# 1. Clone with full history
+git clone https://github.com/your-org/alp.git
+cd alp
 
-1. Start the API server: `uvicorn api.app:app --host 0.0.0.0 --port 8000`
-2. Access at: http://localhost:8000/docs
-3. Use your API key in requests
+# 2. Create virtual environment
+python -m venv venv
+source venv/bin/activate  # Linux/Mac
+# or: venv\Scripts\activate  # Windows
 
-See [API Quick Start](interfaces/api-quickstart.md) for details.
+# 3. Install dev dependencies
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
----
+# 4. Run tests
+pytest tests/ -v
 
-## Help and Support
+# 5. Start development server
+python main.py
+```
 
-### Before Asking for Help
+## 📊 Interface Comparison
 
-1. Read the [User Guide](USER_GUIDE.md)
-2. Check [Common Issues](troubleshooting/common-issues.md)
-3. Look at `logs/alp.log` for errors
+| Interface | Best For | Setup Time | Learning Curve | Features |
+|-----------|----------|------------|----------------|----------|
+| **CLI** ⭐ | Power users, scripting | 2 min | Low | Full access |
+| **API** | Integrations, apps | 5 min | Medium | Programmatic |
+| **Web UI** | End users, visual | 10 min | Low | User-friendly |
+| **Docker** | Production, teams | 5 min | Medium | Consistent |
 
-### When Asking for Help
+## 🔍 Choose Your Path
 
-Provide this information:
-- What you were trying to do
-- What error you saw
-- Your Python version: `python --version`
-- Your operating system
-- Last 20 lines of `logs/alp.log`
+### Path A: I want to use ALP (End User)
+→ Start with [Installation Guide](getting-started/installation.md) → [CLI Quick Start](interfaces/cli-quickstart.md) → [Document Ingestion](workflows/ingestion.md)
 
----
+### Path B: I want to integrate ALP into my app (Developer)
+→ Start with [API Quick Start](interfaces/api-quickstart.md) → [API Reference](interfaces/api-reference.md) → [API Examples](interfaces/api-examples.md)
 
-## Documentation Index
+### Path C: I want to contribute to ALP (Contributor)
+→ Start with [Contributing Guide](development/contributing.md) → [Architecture Overview](development/architecture.md) → [Testing Guide](development/testing.md)
 
-### Getting Started
+### Path D: I want to deploy ALP for my team (DevOps)
+→ Start with [Docker Quick Start](interfaces/docker-quickstart.md) → [Docker Production](deployment/docker-production.md) → [Server Deployment](deployment/server.md)
 
-| Document | Description |
-|----------|-------------|
-| [System Requirements](getting-started/requirements.md) | Hardware and software needs |
-| [Installation Guide](getting-started/installation.md) | Step-by-step installation |
-| [First Run Setup](getting-started/first-run.md) | Password and initial setup |
+## 📞 Support
 
-### User Guide
+- **Issues:** [GitHub Issues](https://github.com/your-org/alp/issues)
+- **Discussions:** [GitHub Discussions](https://github.com/your-org/alp/discussions)
+- **Documentation:** You're reading it! 📚
 
-| Document | Description |
-|----------|-------------|
-| [User Guide](USER_GUIDE.md) | Complete user manual |
-| [Document Ingestion](workflows/ingestion.md) | Add documents to ALP |
-| [Chat and Q&A](workflows/chat.md) | Ask questions |
+## 🆘 Quick Help
 
-### Configuration
+| Problem | Solution |
+|---------|----------|
+| Installation fails | See [Common Issues](troubleshooting/common-issues.md#installation-fails) |
+| Out of memory | See [Performance Issues](troubleshooting/performance.md#out-of-memory) |
+| API won't connect | See [Common Issues](troubleshooting/common-issues.md#api-connection-refused) |
+| Documents not found | See [Common Issues](troubleshooting/common-issues.md#documents-not-found) |
+| Slow responses | See [Performance Tuning](configuration/performance.md) |
 
-| Document | Description |
-|----------|-------------|
-| [Config Reference](configuration/config-reference.md) | All settings |
-| [Environment Variables](configuration/environment-variables.md) | .env setup |
-| [Security Settings](configuration/security.md) | Authentication |
-| [Performance Tuning](configuration/performance.md) | Optimization |
-| [Vision Processing](configuration/vision-processing.md) | Scanned PDFs |
+## 🎓 Learning Resources
 
-### Interfaces
+- **New to RAG?** Read our [RAG Explained](workflows/rag-explained.md) guide
+- **New to Docker?** Try [Docker Quick Start](interfaces/docker-quickstart.md)
+- **Need API help?** Check [API Examples](interfaces/api-examples.md)
+- **Optimizing performance?** See [Performance Tuning](configuration/performance.md)
 
-| Document | Description |
-|----------|-------------|
-| [CLI Quick Start](interfaces/cli-quickstart.md) | Command line basics |
-| [CLI Guide](interfaces/cli-guide.md) | Full CLI documentation |
-| [API Quick Start](interfaces/api-quickstart.md) | REST API basics |
-| [API Reference](interfaces/api-reference.md) | All endpoints |
+## 📝 License
 
-### Troubleshooting
-
-| Document | Description |
-|----------|-------------|
-| [Common Issues](troubleshooting/common-issues.md) | Quick fixes |
-| [Performance Issues](troubleshooting/performance.md) | Speed problems |
-
-### Advanced
-
-| Document | Description |
-|----------|-------------|
-| [Multi-Perspective Chat](workflows/multi-perspective-chat.md) | Balanced analysis |
-| [Domain Learning](workflows/domain-learning.md) | Knowledge domains |
-| [Batch Processing](workflows/batch-processing.md) | Large-scale operations |
+ALP is released under the [MIT License](../LICENSE).
 
 ---
 
-## License
-
-ALP is released under the MIT License. See [LICENSE](../LICENSE).
+**Next Steps:**
+- 👉 [System Requirements](getting-started/requirements.md) - Check if your system is compatible
+- 👉 [Installation Guide](getting-started/installation.md) - Install ALP now
+- 👉 [CLI Quick Start](interfaces/cli-quickstart.md) - Start using ALP in 5 minutes
