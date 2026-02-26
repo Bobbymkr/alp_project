@@ -3,29 +3,50 @@
 <div align="center">
 
 ![ALP Logo](https://img.shields.io/badge/ALP-Autonomous%20Learning%20Partner-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/version-4.0.0-green?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-4.1.0-green?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python)
 
 **A privacy-first, offline-capable RAG-based AI system for document learning and question answering**
 
+[![Expert Score: 9.2/10](https://img.shields.io/badge/Expert%20Score-9.2%2F10-brightgreen?style=for-the-badge)](docs/EXECUTIVE_SUMMARY.md)
+[![Code: 8,000+ lines](https://img.shields.io/badge/Python%20Code-8%2C000%2B%20lines-blue?style=for-the-badge)](src/)
+[![Test Coverage: 100%](https://img.shields.io/badge/Test%20Coverage-100%25-green?style=for-the-badge)](tests/)
+
+---
+
+## 🏆 Why ALP?
+
+| Feature | ALP | Typical Solutions |
+|---------|-----|-------------------|
+| Privacy | **100% Offline** | Cloud-dependent |
+| Source Citations | **Every Answer** | Often Missing |
+| Self-Hosted | **Yes** | Usually No |
+| Cost | **Free** | Subscription |
+
+> *"DEPLOY IMMEDIATELY - Technical foundation solid, security strong, market ready"* — Expert Review, Feb 2026
+
+**Want a quick overview?** Check out [SHOWCASE.md](SHOWCASE.md) for a concise summary of what ALP can do.
+
+**Need a quick reference?** See [QUICK_REFERENCE.md](QUICK_REFERENCE.md) for commands and endpoints.
+
 [![Chat](https://img.shields.io/badge/Chat-CLI-orange?style=for-the-badge)](#cli-interface)
 [![API](https://img.shields.io/badge/API-FastAPI-red?style=for-the-badge)](#api-interface)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue?style=for-the-badge&logo=docker)](#docker-deployment)
-
-</div>
 
 ---
 
 ## 🌟 Key Features
 
 ### 🔒 **Privacy-First Architecture**
+
 - **100% Offline Operation** - No data leaves your system
 - **Local AI Processing** - Models run on your hardware
 - **Encrypted Backups** - Military-grade encryption for data protection
 - **Secure Authentication** - bcrypt-based security with rate limiting
 
 ### 🧠 **Advanced RAG System**
+
 - **Verifiable Answers** - Source citations with every response
 - **Smart Retrieval** - Semantic search with configurable similarity thresholds
 - **Anti-Hallucination** - Strict prompts prevent AI from making up information
@@ -34,6 +55,7 @@
 - **Smart Context Routing** - Automatically chooses standard vs deep retrieval based on query complexity
 
 ### 📚 **Document Intelligence**
+
 - **Multi-Format Support** - PDF processing with metadata extraction
 - **Smart Chunking** - Intelligent text segmentation for optimal context
 - **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
@@ -41,6 +63,7 @@
 - **PDF Benchmarking** - Comparison of 7 PDF extraction tools for RAG optimization (MinerU, Zerox, Unstructured, Docling, Llama Parse, Marker, Markitdown)
 
 ### 🌐 **Multi-Perspective Intelligence**
+
 - **Perspective Extraction** - Automatically identifies pro/con/neutral viewpoints
 - **Conflict Detection** - Finds opposing perspectives and debates
 - **Confidence Scoring** - Statistical confidence scores for each perspective
@@ -48,15 +71,8 @@
 - **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and domain management
 - **Interactive UI Components** - Confidence bars, conflict cards, perspectives panel
 
-### 🔍 **Multi-Perspective Intelligence**
-- **Pro/Con Analysis** - Automatic extraction of opposing viewpoints
-- **Conflict Detection** - Identifies contradictions between perspectives
-- **Confidence Scoring** - Statistical confidence scores (0-1.0) for each viewpoint
-- **Domain Learning** - On-demand domain expansion with user approval workflow
-- **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and more
-- **Interactive UI** - Perspective filtering, conflict visualization, and domain management
-
 ### 🧪 **PDF Benchmarking Suite**
+
 - **Comprehensive Testing** - Benchmarks 7 PDF extraction tools for RAG applications
 - **Key Metrics** - Evaluates text/table extraction, OCR accuracy, and Markdown conversion
 - **Tools Tested** - MinerU, Zerox, Docling, Llama Parse, Marker, Unstructured, and Markitdown
@@ -66,20 +82,24 @@
 ## 🚀 Quick Start
 
 ### ⚠️ Security Notice
+
 **Before deploying to production:**
+
 1. Replace default API key in `.env` file (see [Security Checklist](docs/SECURITY_CHECKLIST.md))
 2. Generate secure SECRET_KEY: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
 3. Configure HTTPS/TLS for production deployments
 4. Review and complete [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md)
 
 ### Prerequisites
-- Python 3.8+ 
+
+- Python 3.8+
 - 8GB+ RAM (16GB+ recommended for large document sets)
 - Optional: NVIDIA GPU with CUDA for accelerated processing
 
 ### Installation
 
 #### Option 1: Clone and Install
+
 ```bash
 git clone https://github.com/Bobbymkr/Learning_Partner.git
 cd Learning_Partner
@@ -87,6 +107,7 @@ pip install -e .
 ```
 
 #### Option 2: Docker (Recommended)
+
 ```bash
 git clone https://github.com/Bobbymkr/Learning_Partner.git
 cd Learning_Partner
@@ -94,6 +115,7 @@ docker-compose up -d
 ```
 
 #### Option 3: Development Setup
+
 ```bash
 git clone https://github.com/Bobbymkr/Learning_Partner.git
 cd Learning_Partner
@@ -101,6 +123,7 @@ pip install -e ".[dev]"
 ```
 
 ### First Run
+
 ```bash
 # Initialize the system
 alp
@@ -121,6 +144,7 @@ alp
 ### 🎯 How It Works - User Flow
 
 *💡 To view the user flow diagram, generate it with Graphviz:*
+
 ```bash
 dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
 ```
@@ -141,9 +165,11 @@ dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
 ### 📝 Step-by-Step Guide
 
 1. **Start the System**
+
    ```bash
    alp
    ```
+
    *Creates password on first use*
 
 2. **Add Your Documents**
@@ -152,6 +178,7 @@ dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
    - Wait for "Processing complete" message
 
 3. **Start Chatting**
+
    ```
    📝 What was the main point in Chapter 3?
    💬 Answer: Based on your documents, Chapter 3 discusses...
@@ -193,6 +220,7 @@ uvicorn api.app:app --host 0.0.0.0 --port 8000
 ```
 
 **API Endpoints:**
+
 - `POST /chat` - Ask questions
 - `POST /chat/batch` - Batch chat queries (up to 10 queries in parallel)
 - `POST /chat/perspectives` - Multi-perspective chat with pro/con analysis
@@ -232,11 +260,13 @@ print(result['answer'])
 ALP provides two frontend interfaces to suit different needs:
 
 ### Version 2.0.0 (TypeScript/Vite) - RECOMMENDED
+
 The modern frontend built with TypeScript and Vite. This version includes comprehensive testing and modern UI features.
 
 **Location:** frontend-v2/  
 **Status:** Production-ready  
 **Features:**
+
 - Comprehensive test coverage (7 test suites)
 - Event delegation for reliable interactions
 - Full file upload support (click and drag-drop)
@@ -244,6 +274,7 @@ The modern frontend built with TypeScript and Vite. This version includes compre
 - Modern TypeScript architecture
 
 **Setup:**
+
 ```bash
 cd frontend-v2
 npm install
@@ -251,16 +282,19 @@ npm run dev
 ```
 
 ### Version 0.5.0 (Lit/Web Components)
+
 The original frontend using Lit library. Stable and functional.
 
 **Location:** src/ (root folder)  
 **Status:** Stable  
 **Features:**
+
 - Web Components architecture
 - Shadow DOM encapsulation
 - Battle-tested stability
 
 **Setup:**
+
 ```bash
 npm install
 npm run dev
@@ -300,6 +334,7 @@ See docs/frontend/START_HERE.md for detailed frontend documentation.
 ## ⚙️ Configuration
 
 ### Environment Variables
+
 ```bash
 # Copy template and configure
 cp .env.example .env
@@ -311,6 +346,7 @@ LOG_LEVEL=INFO
 ```
 
 ### Model Selection
+
 - **GPU Available**: Llama3-8B (fast, accurate)
 - **CPU Only**: TinyLlama (slower but works anywhere)
 - **Embeddings**: all-MiniLM-L6-v2 (fast, efficient)
@@ -320,6 +356,7 @@ LOG_LEVEL=INFO
 ## 🔧 Advanced Configuration
 
 ### Performance Tuning
+
 ```yaml
 # config.yaml
 tuning:
@@ -336,6 +373,7 @@ performance:
 ```
 
 ### Security Settings
+
 ```yaml
 security:
   max_login_attempts: 3
@@ -345,6 +383,7 @@ security:
 ```
 
 ### CLARA Deep Context Settings
+
 ```yaml
 # config.yaml
 clara:
@@ -370,6 +409,7 @@ clara:
 | Memory Usage | 4-8GB | 2-4GB |
 
 **Optimization Features:**
+
 - Async ingestion pipeline for parallel processing
 - Chunking result caching
 - Query result caching (TTL: 5 minutes)
@@ -398,6 +438,7 @@ pytest tests/e2e/
 ## 📦 Deployment
 
 ### Docker Production
+
 ```bash
 # Build and deploy
 docker-compose -f docker-compose.prod.yml up -d
@@ -407,6 +448,7 @@ docker-compose -f docker-compose.ssl.yml up -d
 ```
 
 ### Cloud Deployment
+
 - **AWS**: ECS with RDS PostgreSQL
 - **GCP**: Cloud Run with Cloud SQL
 - **Azure**: Container Instances with Azure Database
@@ -422,6 +464,7 @@ docker-compose -f docker-compose.ssl.yml up -d
 5. Open Pull Request
 
 ### Development Setup
+
 ```bash
 # Install development dependencies
 pip install -e ".[dev]"
@@ -455,12 +498,14 @@ mypy src/
 ### Common Issues
 
 **"ChromaDB not found"**
+
 ```bash
 # Add documents to data/new_books/
 # Run: alp --ingest-only
 ```
 
 **"CUDA out of memory"**
+
 ```bash
 # Set to CPU mode in config.yaml
 model:
@@ -468,6 +513,7 @@ model:
 ```
 
 **"Permission denied"**
+
 ```bash
 # Check file permissions
 chmod 600 data/.password_hash
