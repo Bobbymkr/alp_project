@@ -1,9 +1,9 @@
 project:
   name: ALP
-  version: 4.0.0
+  version: 4.1.0
 system:
   project_name: Autonomous Learning Partner
-  version: 4.0.0
+  version: 4.1.0
   environment: development
 paths:
   data_folder: ./data
@@ -19,7 +19,7 @@ paths:
 logging:
   log_file: logs/alp.log
   log_level: INFO
-  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
   failed_processing_log: logs/failed_processing.txt
   ingestion_history_file: logs/ingestion_history.json
 logs:
@@ -42,7 +42,7 @@ security:
   require_uppercase: true
   require_lowercase: true
   require_digit: true
-  require_special: false
+  require_special: true
   audit_log_file: logs/security_audit.log
 llm:
   model_name: llama3
@@ -64,16 +64,11 @@ text_processing:
   min_chunk_size: 100
   max_chunk_size: 1000
   separators:
-  - '
-
-
-    '
-  - '
-
-    '
-  - '. '
-  - ' '
-  - ''
+    - "\n\n"
+    - "\n"
+    - ". "
+    - " "
+    - ""
 rag:
   retrieval_top_k: 5
   similarity_threshold: 0.7
@@ -98,7 +93,7 @@ backup:
   compression_enabled: true
 ingestion:
   supported_formats:
-  - .pdf
+    - .pdf
   max_file_size_mb: 100
   skip_existing: true
   pdf_extract_images: false
@@ -123,36 +118,36 @@ features:
 universal_ingestion:
   # Vision Settings - "The Eyes" - Layout-preserving PDF conversion
   vision:
-     enabled: true
-     # Primary loader selection: "auto", "mineru", "deepseek", or "marker"
-     primary_loader: "mineru"
-     # Individual loader configurations
-     loaders:
-       mineru:
-         enabled: true
-         batch_multiplier: 2
-         max_pages: null
-         start_page: null
-         lang: null
-         use_gpu: true
-       deepseek:
-         enabled: true
-         model_name: "deepseek-ai/DeepSeek-OCR-2"
-         device: "auto"  # "cuda", "cpu", or "auto"
-         max_new_tokens: 4096
-         batch_size: 1
-         force_deepseek_cpu: false  # Allow DeepSeek on CPU if true
-         torch_dtype: "float16"
-         cpu_num_workers: 4
-       marker:
-         enabled: false
-         batch_multiplier: 2
-         max_pages: null  # null = all pages, or set to limit (e.g., 100)
-         start_page: null  # null = start from beginning
-         lang: null  # null = auto-detect language
-         extract_images: false
-         force_vision_mode: false
-         use_gpu: true
+    enabled: true
+    # Primary loader selection: "auto", "mineru", "deepseek", or "marker"
+    primary_loader: "mineru"
+    # Individual loader configurations
+    loaders:
+      mineru:
+        enabled: true
+        batch_multiplier: 2
+        max_pages: null
+        start_page: null
+        lang: null
+        use_gpu: true
+      deepseek:
+        enabled: true
+        model_name: "deepseek-ai/DeepSeek-OCR-2"
+        device: "auto" # "cuda", "cpu", or "auto"
+        max_new_tokens: 4096
+        batch_size: 1
+        force_deepseek_cpu: false # Allow DeepSeek on CPU if true
+        torch_dtype: "float16"
+        cpu_num_workers: 4
+      marker:
+        enabled: false
+        batch_multiplier: 2
+        max_pages: null # null = all pages, or set to limit (e.g., 100)
+        start_page: null # null = start from beginning
+        lang: null # null = auto-detect language
+        extract_images: false
+        force_vision_mode: false
+        use_gpu: true
 
   # Audio Settings - "The Ears" - Audio/video transcription
   audio:
@@ -164,12 +159,12 @@ universal_ingestion:
     # large = slowest, most accurate (requires powerful GPU)
     whisper_model: base
     # Processing options
-    language: null  # null = auto-detect, or specify (e.g., "en", "es", "fr")
-    task: transcribe  # Options: transcribe, translate (to English)
+    language: null # null = auto-detect, or specify (e.g., "en", "es", "fr")
+    task: transcribe # Options: transcribe, translate (to English)
     # Download settings
     download_dir: ./data/temp_audio
-    keep_downloads: false  # Keep downloaded YouTube audio files
-    max_duration_seconds: 7200  # Max 2 hours per video (0 = unlimited)
+    keep_downloads: false # Keep downloaded YouTube audio files
+    max_duration_seconds: 7200 # Max 2 hours per video (0 = unlimited)
     # Supported formats
     supported_audio_formats:
       - .mp3
@@ -185,20 +180,20 @@ universal_ingestion:
       - .mov
       - .webm
     # YouTube settings
-    youtube_audio_quality: 192  # Audio bitrate in kbps
-    youtube_max_resolution: 720  # Video resolution for fallback (not used for audio)
+    youtube_audio_quality: 192 # Audio bitrate in kbps
+    youtube_max_resolution: 720 # Video resolution for fallback (not used for audio)
     # Transcription options
-    include_timestamps: true  # Include [MM:SS] timestamps in output
-    segment_length: 30  # Approximate segment length in seconds
+    include_timestamps: true # Include [MM:SS] timestamps in output
+    segment_length: 30 # Approximate segment length in seconds
 tuning:
   chunk_sizes_to_test:
-  - 256
-  - 512
-  - 1024
+    - 256
+    - 512
+    - 1024
   max_tokens_to_test:
-  - 256
-  - 512
-  - 1024
+    - 256
+    - 512
+    - 1024
   test_query: What is this document about?
   target_retrieval_time_seconds: 5.0
   target_generation_time_seconds: 60.0
@@ -220,7 +215,7 @@ api:
   # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
   # Set in your environment: export ALP_API_KEY=your-secure-key
   # Or create a .env file (see .env.example) - NEVER commit .env to version control
-  # 
+  #
   # For development, you can set ALP_API_KEY in your shell:
   #   Windows: set ALP_API_KEY=sk-alp-your-key-here
   #   Linux/Mac: export ALP_API_KEY=sk-alp-your-key-here
@@ -228,10 +223,10 @@ api:
   # api_key is intentionally NOT set here - it must come from environment
   # The application will fail to start if ALP_API_KEY is not set
   allowed_origins:
-  - http://localhost:3000
-  - http://127.0.0.1:3000
-  - http://localhost:3001
-  - http://127.0.0.1:3001
+    - http://localhost:3000
+    - http://127.0.0.1:3000
+    - http://localhost:3001
+    - http://127.0.0.1:3001
   host: 0.0.0.0
   port: 8000
 clara:
@@ -251,16 +246,16 @@ clara:
 # Reduces noise by searching parents (pages/segments) first, then children (chunks)
 pageindex:
   enabled: true
-  top_k_parents: 5         # How many pages/files to search in Step 1
-  top_k_children: 10       # How many chunks to extract from those pages in Step 2
-  fallback_to_flat: true   # Fall back to standard search if no parent data found
-  summarization_strategy: "smart_truncate"  # Options: smart_truncate, full_text
-  summary_max_length: 1000  # Maximum chars for parent summary
+  top_k_parents: 5 # How many pages/files to search in Step 1
+  top_k_children: 10 # How many chunks to extract from those pages in Step 2
+  fallback_to_flat: true # Fall back to standard search if no parent data found
+  summarization_strategy: "smart_truncate" # Options: smart_truncate, full_text
+  summary_max_length: 1000 # Maximum chars for parent summary
 
 # Code Loader Configuration - "Universal Input" for Code Repositories
 code_loader:
   enabled: true
-  include_code_body: false  # If true, reads all code lines. If false, only docstrings/comments.
+  include_code_body: false # If true, reads all code lines. If false, only docstrings/comments.
   ignored_directories:
     - ".git"
     - "__pycache__"
@@ -287,14 +282,14 @@ perspectives:
   max_retries: 3
   retry_delay_seconds: 2
   cache_enabled: true
-  
+
   # Confidence calculation weights (must sum to 1.0)
   confidence:
     weight_vector_similarity: 0.25
     weight_source_authority: 0.30
     weight_extraction_quality: 0.25
     weight_perspective_clarity: 0.20
-  
+
   # Source authority scoring rubric
   source_authority:
     arxiv: 0.90
@@ -306,7 +301,7 @@ perspectives:
     audio: 0.55
     video: 0.55
     code: 0.65
-  
+
   # Conflict detection settings
   conflict_detection:
     similarity_threshold: 0.85
@@ -314,11 +309,10 @@ perspectives:
     min_chunks_per_cluster: 2
     max_clusters_per_domain: 100
     cache_enabled: true
-  
+
   # Domain learning settings
   domains:
     domains_dir: data/domains
     auto_fetch_enabled: true
     approval_required: true
     youtube_channels: []
-
