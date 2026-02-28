@@ -36,7 +36,8 @@ RUN mkdir -p data/{chroma_db,new_books,backups} logs && \
 # Set environment variables
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1
-ENV ALP_API_KEY=${ALP_API_KEY:-sk-alp-prod-secure-default}
+# ALP_API_KEY must be injected at runtime via -e or docker secrets.
+# The application refuses to start if this is not set.
 
 # Expose ports
 EXPOSE 8000 3000
