@@ -26,6 +26,11 @@ jobs:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('**/pyproject.toml') }}
 
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y swig libxml2-dev libxslt1-dev
+
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
@@ -36,10 +41,16 @@ jobs:
           echo "Checking installed packages..."
           pip list
 
-       - name: Suppress TF Warnings
+      - name: Prepare Test Documents
+        run: |
+          echo "Preparing test documents..."
+          mkdir -p data/new_books
+          cp tests/test_documents/*.pdf data/new_books/ || echo "No test PDFs to copy"
+
+      - name: Suppress TF Warnings
         run: |
           echo "Suppressing TensorFlow warnings..."
-          os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+          export TF_CPP_MIN_LOG_LEVEL=3
 
       - name: Run Test Suite
         run: |
@@ -119,7 +130,7 @@ jobs:
           echo "Security scan completed. High-severity issues found:"
           cat bandit-report.json | grep -o "\"severity\": \"HIGH\"" | wc -l || echo "0"
 
-       - name: Check for Known Vulnerabilities
+      - name: Check for Known Vulnerabilities
         run: |
           echo "Checking dependencies for known vulnerabilities..."
           pip freeze > temp-requirements.txt
@@ -176,6 +187,11 @@ jobs:
         with:
           python-version: '3.9'
 
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y swig libxml2-dev libxslt1-dev
+
       - name: Install Dependencies
         run: |
           pip install -e .
@@ -198,7 +214,7 @@ jobs:
           python -c "import yaml; yaml.safe_load(open('config.yaml'))" || exit 1
           echo "Config file is valid!"
 
-   documentation-check:
+  documentation-check:
     name: Documentation Validation
     runs-on: ubuntu-latest
 
