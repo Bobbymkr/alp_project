@@ -35,7 +35,7 @@ router = APIRouter(tags=["Documents"])
 )
 async def upload_file_endpoint(
     file: UploadFile = File(...), api_key: APIKeyModel = Depends(get_api_key)
-):
+) -> UploadResponse:
     """
     Upload a PDF document to the server.
     """
@@ -104,7 +104,7 @@ async def upload_file_endpoint(
     },
     dependencies=[Depends(get_api_key)],
 )
-async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
+async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)) -> DocumentsResponse:
     """
     Retrieve all processed documents from the system with metadata.
     """
@@ -151,13 +151,14 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
         results = collection.get(limit=10000, include=["metadatas"])
 
         seen_files = set()
-        documents_dict = {}
+        documents_dict: dict[str, dict] = {}
 
-        metadatas = results.get("metadatas", [])
+        raw_metadatas = results.get("metadatas")
+        metadatas = raw_metadatas if raw_metadatas else [] # type: ignore
 
-        for idx, metadata in enumerate(metadatas):
+        for idx, metadata in enumerate(metadatas): # type: ignore
             if metadata and "file_path" in metadata:
-                file_path = metadata.get("file_path", "")
+                file_path = str(metadata.get("file_path", ""))
 
                 if file_path in seen_files:
                     continue
@@ -178,9 +179,9 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)):
 
         for metadata in metadatas:
             if metadata and "file_path" in metadata:
-                file_path = metadata.get("file_path", "")
+                file_path = str(metadata.get("file_path", ""))
                 if file_path in documents_dict:
-                    documents_dict[file_path]["chunk_count"] += 1
+                    documents_dict[file_path]["chunk_count"] = int(documents_dict[file_path].get("chunk_count", 0)) + 1
 
         documents = list(documents_dict.values())
         total_count = len(documents)
