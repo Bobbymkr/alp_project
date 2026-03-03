@@ -5,7 +5,7 @@ environment: "colab"
 # Model setup for Google Colab GPU environment
 llm:
   provider: ollama
-  model: llama3.2 # Ensure you `ollama pull llama3:8b` via script
+  model: llama3:8b # Matched to the `ollama pull llama3:8b` script
   temperature: 0.2
   base_url: "http://localhost:11434" # Assuming Ollama daemon runs in Colab background
   system_prompt: |
@@ -20,7 +20,7 @@ embeddings:
 
 # Use local NetworkX graph by default if Colab Neo4j installation is flaky
 knowledge_graph:
-  provider: networkx # or "neo4j" if you successfully start it via setup script
+  provider: neo4j # We fixed Neo4j inside colab_setup.sh!
   uri: "bolt://localhost:7687"
   user: "neo4j"
   password: "ColabTest123"
