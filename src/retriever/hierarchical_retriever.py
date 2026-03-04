@@ -73,7 +73,7 @@ class HierarchicalPageRetriever(BaseRetriever):
             f"top_k_parents={top_k_parents}, top_k_children={top_k_children}"
         )
 
-    def _get_relevant_documents(self, query: str) -> List[Document]:
+    def _get_relevant_documents(self, query: str, *, run_manager: Any = None) -> List[Document]:
         """
         Execute two-step hierarchical retrieval.
 
@@ -107,14 +107,14 @@ class HierarchicalPageRetriever(BaseRetriever):
 
             # Extract parent IDs for Step 2
             parent_ids = [doc.metadata.get("parent_id") for doc in parent_results]
-            parent_ids = [pid for pid in parent_ids if pid]  # Filter out None
+            parent_ids_str: List[str] = [str(pid) for pid in parent_ids if pid]  # Filter out None
 
             self.logger.debug(
-                f"Found {len(parent_ids)} parent containers: {parent_ids}"
+                f"Found {len(parent_ids_str)} parent containers: {parent_ids_str}"
             )
 
             # STEP 2: FINE GRAIN SEARCH - Search for chunks within selected parents
-            child_results = self._search_children(query, parent_ids)
+            child_results = self._search_children(query, parent_ids_str)
 
             self.logger.info(
                 f"Hierarchical retrieval complete: "
@@ -148,7 +148,7 @@ class HierarchicalPageRetriever(BaseRetriever):
         try:
             # Use ChromaDB's similarity_search with metadata filter
             # Only search documents where type == 'parent'
-            parent_results = self.vectorstore.similarity_search(
+            parent_results: List[Document] = self.vectorstore.similarity_search(
                 query,
                 filter={"type": "parent"},
                 k=self.top_k_parents,
@@ -193,7 +193,7 @@ class HierarchicalPageRetriever(BaseRetriever):
             try:
                 # Search for chunks belonging to this specific parent
                 # Use metadata filter: type=child AND parent_id=specific_id
-                children = self.vectorstore.similarity_search(
+                children: List[Document] = self.vectorstore.similarity_search(
                     query,
                     filter={"type": "child", "parent_id": parent_id},
                     k=chunks_per_parent,
@@ -245,7 +245,7 @@ class HierarchicalPageRetriever(BaseRetriever):
         """
         try:
             self.logger.debug("Executing fallback flat search")
-            results = self.vectorstore.similarity_search(query, k=self.top_k_children)
+            results: List[Document] = self.vectorstore.similarity_search(query, k=self.top_k_children)
             self.logger.info(f"Flat fallback returned {len(results)} results")
             return results
         except Exception as e:

@@ -87,9 +87,9 @@ class Retriever:
 
         pageindex_config = config.get("pageindex", {})
         self.pageindex_enabled = pageindex_config.get("enabled", False)
-        self.hierarchical_retriever = None
+        self.hierarchical_retriever: Any = None
 
-        self.fallback_manager = None
+        self.fallback_manager: Any = None
         try:
             from src.clara_fallback import CLARAFallbackManager
 
@@ -404,7 +404,7 @@ class Retriever:
             return []
 
         try:
-            where_filter = None
+            where_filter: Optional[Dict[str, Any]] = None
             if domain or perspective_filter:
                 conditions = []
                 if domain:
