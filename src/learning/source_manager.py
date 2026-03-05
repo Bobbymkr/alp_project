@@ -249,21 +249,21 @@ class SourceManager:
             return None
 
         if name is not None:
-            source.name = name.strip()
+            source.name = name.strip()  # type: ignore
 
         if auto_learn is not None:
-            source.auto_learn = auto_learn
+            source.auto_learn = auto_learn  # type: ignore
 
         if trust_score is not None:
             if trust_score < 0 or trust_score > 1:
                 raise SourceValidationError("Trust score must be between 0 and 1")
-            source.trust_score = trust_score
+            source.trust_score = trust_score  # type: ignore
 
         if domains is not None:
             invalid = set(domains) - self.VALID_DOMAINS
             if invalid:
                 raise SourceValidationError(f"Invalid domains: {invalid}")
-            source.domains = domains
+            source.domains = domains  # type: ignore
 
         await self.session.flush()
         logger.info(f"Updated source {source_id}")
@@ -295,7 +295,7 @@ class SourceManager:
         new_score = float(source.trust_score) + adjustment
         new_score = max(0.0, min(1.0, new_score))
 
-        source.trust_score = new_score
+        source.trust_score = new_score  # type: ignore
         await self.session.flush()
 
         logger.info(
@@ -348,12 +348,12 @@ class SourceManager:
         if not source:
             return None
 
-        source.last_crawled_at = datetime.now(timezone.utc)
+        source.last_crawled_at = datetime.now(timezone.utc)  # type: ignore
 
         if success:
-            source.crawl_error_count = 0
+            source.crawl_error_count = 0  # type: ignore
         else:
-            source.crawl_error_count = (source.crawl_error_count or 0) + 1
+            source.crawl_error_count = (source.crawl_error_count or 0) + 1  # type: ignore
 
         await self.session.flush()
         return source
@@ -410,7 +410,7 @@ class SourceManager:
         Returns:
             Dictionary with counts by type and auto_learn status
         """
-        stats = {
+        stats: Dict[str, Any] = {
             "total": 0,
             "by_type": {},
             "auto_learn_enabled": 0,
@@ -473,7 +473,7 @@ class SourceManager:
         if not source:
             return False
 
-        return source.auto_learn == True
+        return bool(source.auto_learn)
 
     async def get_source_for_resource(
         self,
@@ -512,6 +512,6 @@ class SourceManager:
             .where(ApprovedSource.crawl_error_count > 0)
         )
 
-        count = result.rowcount
+        count = getattr(result, "rowcount", 0)
         logger.info(f"Reset error counts for {count} sources")
         return count

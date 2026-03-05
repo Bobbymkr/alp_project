@@ -287,11 +287,11 @@ Output the JSON only, no other text."""
             raise EvaluationError("No questions found in evaluation session")
 
         # Update status
-        eval_session.status = EvaluationStatus.IN_PROGRESS
+        eval_session.status = EvaluationStatus.IN_PROGRESS  # type: ignore
         await self.session.flush()
 
         # Get goal for context
-        goal = await self._get_goal(eval_session.goal_id)
+        goal = await self._get_goal(str(eval_session.goal_id))
 
         # Answer each question
         recall_scores = []
@@ -307,13 +307,13 @@ Output the JSON only, no other text."""
                 score_result = await self._score_answer(question, answer)
 
                 # Update question with results
-                question.alp_answer = answer
-                question.topics_covered = score_result.get("topics_covered", [])
-                question.topics_missing = score_result.get("topics_missing", [])
-                question.actionables_found = score_result.get("actionables_found", [])
-                question.confidence_score = score_result.get("correctness", 0.5)
-                question.answered_correctly = score_result.get("correctness", 0) >= 0.7
-                question.answered_at = datetime.now(timezone.utc)
+                question.alp_answer = answer  # type: ignore
+                question.topics_covered = score_result.get("topics_covered", [])  # type: ignore
+                question.topics_missing = score_result.get("topics_missing", [])  # type: ignore
+                question.actionables_found = score_result.get("actionables_found", [])  # type: ignore
+                question.confidence_score = score_result.get("correctness", 0.5)  # type: ignore
+                question.answered_correctly = score_result.get("correctness", 0) >= 0.7  # type: ignore
+                question.answered_at = datetime.now(timezone.utc)  # type: ignore
 
                 # Track scores by difficulty
                 correctness = score_result.get("correctness", 0)
@@ -326,8 +326,8 @@ Output the JSON only, no other text."""
 
             except Exception as e:
                 logger.error(f"Failed to evaluate question {question.id}: {e}")
-                question.alp_answer = f"Error: {str(e)}"
-                question.answered_correctly = False
+                question.alp_answer = f"Error: {str(e)}"  # type: ignore
+                question.answered_correctly = False  # type: ignore
 
         await self.session.flush()
 
@@ -355,13 +355,13 @@ Output the JSON only, no other text."""
         passed = overall_score >= self.pass_threshold
 
         # Update session
-        eval_session.recall_score = recall_score
-        eval_session.comprehension_score = comprehension_score
-        eval_session.application_score = application_score
-        eval_session.overall_score = overall_score
-        eval_session.passed = passed
-        eval_session.status = EvaluationStatus.COMPLETED
-        eval_session.completed_at = datetime.now(timezone.utc)
+        eval_session.recall_score = recall_score  # type: ignore
+        eval_session.comprehension_score = comprehension_score  # type: ignore
+        eval_session.application_score = application_score  # type: ignore
+        eval_session.overall_score = overall_score  # type: ignore
+        eval_session.passed = passed  # type: ignore
+        eval_session.status = EvaluationStatus.COMPLETED  # type: ignore
+        eval_session.completed_at = datetime.now(timezone.utc)  # type: ignore
 
         await self.session.flush()
 
@@ -441,7 +441,7 @@ Output the JSON only, no other text."""
             if response:
                 data = self._parse_json_response(response)
                 if data and "questions" in data:
-                    return data["questions"][:num_questions]
+                    return data["questions"][:num_questions]  # type: ignore
         except Exception as e:
             logger.error(f"Question generation failed: {e}")
 
@@ -483,8 +483,8 @@ Output the JSON only, no other text."""
         questions = []
 
         # Collect all insights and actions
-        all_insights = []
-        all_actions = []
+        all_insights: List[str] = []
+        all_actions: List[str] = []
 
         for resource in learned_resources:
             all_insights.extend(resource.key_insights or [])
@@ -538,7 +538,7 @@ Output the JSON only, no other text."""
         if self.learning_processor:
             # Search learned content
             results = await self.learning_processor.search_learned_content(
-                query=question.question,
+                query=str(question.question),
                 goal_id=goal.id if goal else None,
                 n_results=3,
             )
@@ -618,7 +618,7 @@ Provide a clear, comprehensive answer."""
         actionables_found = []
 
         # Check topics
-        for topic in question.expected_topics or []:
+        for topic in question.expected_topics or []:  # type: ignore
             topic_words = topic.lower().split()
             if any(word in answer_lower for word in topic_words if len(word) > 3):
                 topics_covered.append(topic)
@@ -626,7 +626,7 @@ Provide a clear, comprehensive answer."""
                 topics_missing.append(topic)
 
         # Check actionables
-        for action in question.expected_actionables or []:
+        for action in question.expected_actionables or []:  # type: ignore
             action_words = action.lower().split()
             if any(word in answer_lower for word in action_words if len(word) > 3):
                 actionables_found.append(action)
@@ -649,20 +649,20 @@ Provide a clear, comprehensive answer."""
     async def _call_chat_engine(self, prompt: str) -> Optional[str]:
         """Call the chat engine with a prompt."""
         try:
-            if hasattr(self.chat_engine, "generate_async"):
-                return await self.chat_engine.generate_async(prompt)
+            if self.chat_engine and hasattr(self.chat_engine, "generate_async"):
+                return await self.chat_engine.generate_async(prompt)  # type: ignore
 
-            if hasattr(self.chat_engine, "generate_answer"):
-                result = self.chat_engine.generate_answer(prompt)
+            if self.chat_engine and hasattr(self.chat_engine, "generate_answer"):
+                result = self.chat_engine.generate_answer(prompt)  # type: ignore
                 if hasattr(result, "__await__"):
-                    return await result
-                return result
+                    return await result # type: ignore
+                return str(result)
 
             if callable(self.chat_engine):
                 result = self.chat_engine(prompt)
                 if hasattr(result, "__await__"):
-                    return await result
-                return result
+                    return await result # type: ignore
+                return str(result)
 
             return None
 
@@ -678,21 +678,21 @@ Provide a clear, comprehensive answer."""
         response = response.strip()
 
         try:
-            return json.loads(response)
+            return dict(json.loads(response))
         except json.JSONDecodeError:
             pass
 
         code_block = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", response)
         if code_block:
             try:
-                return json.loads(code_block.group(1))
+                return dict(json.loads(code_block.group(1)))
             except json.JSONDecodeError:
                 pass
 
         json_match = re.search(r"\{[\s\S]*\}", response)
         if json_match:
             try:
-                return json.loads(json_match.group())
+                return dict(json.loads(json_match.group()))
             except json.JSONDecodeError:
                 pass
 
@@ -738,7 +738,7 @@ Provide a clear, comprehensive answer."""
             )
         )
 
-        stats = {"by_status": {}, "total": 0, "passed": 0, "failed": 0}
+        stats: Dict[str, Any] = {"by_status": {}, "total": 0, "passed": 0, "failed": 0}
 
         for row in result:
             status = row[0].value if row[0] else "unknown"
@@ -782,7 +782,7 @@ Provide a clear, comprehensive answer."""
         if eval_session.status != EvaluationStatus.IN_PROGRESS:
             return False
 
-        eval_session.status = EvaluationStatus.ABANDONED
+        eval_session.status = EvaluationStatus.ABANDONED  # type: ignore
         await self.session.flush()
 
         logger.info(f"Abandoned evaluation {session_id}")
