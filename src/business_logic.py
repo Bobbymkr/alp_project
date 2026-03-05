@@ -182,6 +182,147 @@ class ALPBusinessLogic:
 
         return success_count > 0
 
+    def ingest_course(self, cli_interface: ALPCLI) -> bool:
+        """
+        Interactive prompt to ingest a structured course (YouTube/Coursera/ZIP).
+        """
+        print("\n" + "=" * 60)
+        print("COURSE INGESTION")
+        print("=" * 60)
+        print("Supported sources:")
+        print("1. YouTube Playlist URL")
+        print("2. Coursera Course Slug (e.g., machine-learning)")
+        print("3. Local ZIP File")
+        
+        choice = input("\nSelect source type (1-3): ").strip()
+        
+        source = ""
+        course_name = ""
+        cookies_path = None
+        source_type = ""
+        
+        if choice == "1":
+            source_type = "youtube"
+            source = input("Enter YouTube Playlist URL: ").strip()
+            course_name = input("Enter a name for this course: ").strip()
+        elif choice == "2":
+            source_type = "coursera"
+            source = input("Enter Coursera slug (e.g. machine-learning): ").strip()
+            course_name = source
+            cookies_path = input("Enter path to cookies.txt: ").strip()
+        elif choice == "3":
+            source_type = "zip"
+            source = input("Enter path to local ZIP file: ").strip()
+            course_name = input("Enter a name for this course: ").strip()
+        else:
+            cli_interface.display_error("Invalid choice.")
+            return False
+
+        if not source:
+            cli_interface.display_error("Source cannot be empty.")
+            return False
+
+        cli_interface.display_info(f"Starting course ingestion for '{course_name}'...")
+        print("=" * 60)
+
+        import time
+        import hashlib
+        from src.ingestion.course_loader import CourseLoader
+        from src.ingest import TextChunker, ChromaDBManager, EmbeddingGenerator
+        from src.retriever.document_tree_builder import DocumentTreeBuilder
+        from src.learning.knowledge_graph import KnowledgeGraphProvider
+        from src.learning.source_manager import SourceManager
+
+        start_time = time.time()
+        course_loader = CourseLoader(self.config)
+        blocks = []
+        
+        try:
+            if source_type == "youtube":
+                blocks = course_loader.ingest_youtube_playlist(source)
+            elif source_type == "coursera":
+                blocks = course_loader.ingest_coursera(source, cookies_path)
+            elif source_type == "zip":
+                blocks = course_loader.ingest_zip(source, course_name)
+                
+            if not blocks:
+                cli_interface.display_error("No valid content extracted from course source.")
+                return False
+
+            videos_data = {}
+            for block in blocks:
+                v_name = block["metadata"].get("video_name", "unknown_video")
+                if v_name not in videos_data:
+                    videos_data[v_name] = []
+                videos_data[v_name].append(block)
+                
+            text_chunker = TextChunker(self.config, self.logger)
+            embedding_generator = EmbeddingGenerator(self.config, self.logger)
+            chroma_manager = ChromaDBManager(self.config, self.logger)
+            source_manager = SourceManager(self.config, self.logger)
+            
+            kg_config = self.config.get("knowledge_graph", {})
+            if kg_config.get("provider", "networkx") == "neo4j":
+                from src.learning.graph_neo4j import GraphNeo4j
+                kg_provider = GraphNeo4j(self.config, self.logger)
+            else:
+                from src.learning.graph_networkx import GraphNetworkX
+                kg_provider = GraphNetworkX(self.config, self.logger)
+            
+            if not kg_provider.is_connected():
+                kg_provider.connect()
+                
+            tree_builder = DocumentTreeBuilder(kg_provider, self.logger)
+            stored_chunks = 0
+            
+            for video_name, video_blocks in videos_data.items():
+                # Extract path from first block's metadata
+                first_block = video_blocks[0] if video_blocks else {}
+                video_path = first_block.get("metadata", {}).get("source", "unknown_source")
+
+                # Track source only if file exists (might be transient in some loaders)
+                if os.path.exists(video_path):
+                    from src.utils import calculate_file_hash
+                    source_manager.track_source(video_path, collection_id=course_name)
+                    file_hash = calculate_file_hash(video_path)
+                else:
+                    file_hash = hashlib.sha256(video_name.encode()).hexdigest()
+                
+                # Log transient processing
+                if not os.path.exists(video_path):
+                    self.logger.info(f"Processing transient video context: {video_name}")
+                
+                video_chunks = []
+                for block in video_blocks:
+                    chunks = text_chunker.chunk_text(block.get("text", ""), block.get("metadata", {}))
+                    video_chunks.extend(chunks)
+                    
+                for chunk in video_chunks:
+                    try:
+                        embedding = embedding_generator.generate_embeddings([chunk])
+                        if embedding:
+                            chroma_manager.add_documents([chunk], embedding, file_hash, chunk.metadata)
+                            stored_chunks += 1
+                    except Exception as e:
+                        self.logger.warning(f"Failed to embed chunk for {video_name}: {e}")
+                        
+                dict_chunks = [{"text": c.page_content, "metadata": c.metadata} for c in video_chunks]
+                tree_builder.build_tree(dict_chunks, source_file=video_name)
+                
+            if kg_provider.is_connected():
+                kg_provider.disconnect()
+                
+            process_time = time.time() - start_time
+            cli_interface.display_success(f"Course Ingestion Complete! {stored_chunks} chunks stored in {process_time:.2f}s")
+            
+        except Exception as e:
+            self.logger.error(f"Course ingestion failed: {e}", exc_info=True)
+            cli_interface.display_error(f"Course ingestion failed: {e}")
+            return False
+
+        cli_interface.prompt_continue()
+        return True
+
     def chat_with_knowledge_base(self, cli_interface: ALPCLI) -> bool:
         """
         Interactive chat with the knowledge base using RAG.

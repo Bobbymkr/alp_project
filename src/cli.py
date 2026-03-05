@@ -39,13 +39,14 @@ class ALPCLI:
         print("MAIN MENU")
         print("=" * 60)
         print("\n1. Ingest New Books (Process PDFs)")
-        print("2. Chat with Knowledge Base")
-        print("3. Run Consistency Check (Audit)")
-        print("4. Create Backup")
-        print("5. Show Dashboard")
-        print("6. Settings")
-        print("7. Manual Auto-Pilot Test")
-        print("8. Performance Tuning (Week 10)")
+        print("2. Ingest Course (YouTube/Coursera/ZIP)")
+        print("3. Chat with Knowledge Base")
+        print("4. Run Consistency Check (Audit)")
+        print("5. Create Backup")
+        print("6. Show Dashboard")
+        print("7. Settings")
+        print("8. Manual Auto-Pilot Test")
+        print("9. Performance Tuning (Week 10)")
         print("0. Exit")
         print()
 
@@ -53,7 +54,7 @@ class ALPCLI:
         """Get and validate user menu choice."""
         while True:
             choice = input("Enter your choice: ").strip()
-            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
+            if choice in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]:
                 return choice
             print("\n[FAIL] Invalid choice. Please enter a number between 0 and 8.")
 

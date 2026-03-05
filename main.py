@@ -136,25 +136,28 @@ class ALPApplication:
                     # Ingest documents
                     self.business_logic.ingest_documents(self.cli)
                 elif choice == "2":
+                    # Ingest course
+                    self.business_logic.ingest_course(self.cli)
+                elif choice == "3":
                     # Chat with knowledge base
                     self.business_logic.chat_with_knowledge_base(self.cli)
-                elif choice == "3":
+                elif choice == "4":
                     # Run audit
                     self.business_logic.run_audit(self.cli)
-                elif choice == "4":
+                elif choice == "5":
                     # Create backup
                     self.business_logic.create_backup(self.cli, self.security_manager)
-                elif choice == "5":
+                elif choice == "6":
                     # Show dashboard
                     self.business_logic.show_dashboard(self.cli)
-                elif choice == "6":
+                elif choice == "7":
                     # Display settings
                     self.cli.display_settings()
                     self.cli.prompt_continue()
-                elif choice == "7":
+                elif choice == "8":
                     # Manual auto-pilot test
                     self.business_logic.manual_auto_pilot_test(self.cli)
-                elif choice == "8":
+                elif choice == "9":
                     # Performance tuning
                     self.performance_tuner.handle_performance_tuning_menu(self.cli)
 

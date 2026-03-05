@@ -47,42 +47,77 @@ class DocumentTreeBuilder:
         )
         self.kg.add_node(doc_node)
 
+        # 1a. Check for Course/Collection hierarchy
+        sample_meta = chunks[0].get("metadata", {})
+        collection_id = sample_meta.get("collection_id")
+        course_name = sample_meta.get("course_name")
+        module_name = sample_meta.get("module_name")
+
+        if collection_id and course_name:
+            course_node_id = f"course_{hashlib.md5(collection_id.encode()).hexdigest()[:8]}"
+            course_node = Node(
+                id=course_node_id,
+                label=course_name,
+                type="Course",
+                properties={"collection_id": collection_id}
+            )
+            self.kg.add_node(course_node)
+
+            if module_name:
+                module_node_id = f"module_{hashlib.md5((collection_id + module_name).encode()).hexdigest()[:8]}"
+                module_node = Node(
+                    id=module_node_id,
+                    label=module_name,
+                    type="Module",
+                    properties={"module_name": module_name}
+                )
+                self.kg.add_node(module_node)
+                
+                # Link Course -> Module -> Document
+                self.kg.add_edge(Edge(source_id=course_node_id, target_id=module_node_id, relationship="HAS_MODULE", properties={}))
+                self.kg.add_edge(Edge(source_id=module_node_id, target_id=doc_node_id, relationship="CONTAINS_VIDEO", properties={}))
+            else:
+                self.kg.add_edge(Edge(source_id=course_node_id, target_id=doc_node_id, relationship="CONTAINS_VIDEO", properties={}))
+
         # 2. Iterate through chunks and build branches
+        last_chunk_id_by_type = {}
         for i, chunk in enumerate(chunks):
             metadata = chunk.get("metadata", {})
+            source_type = metadata.get("source_type", "text")
             
             # Create a Chunk Node
             chunk_node_id = f"chunk_{doc_id}_{i}"
+            content = chunk.get("content", chunk.get("text", ""))
             chunk_node = Node(
                 id=chunk_node_id,
-                label=f"Chunk {i+1}",
+                label=f"Chunk {i+1} ({source_type})",
                 type="Chunk",
                 properties={
                     "page_number": metadata.get("page_number", 1),
-                    "content": chunk.get("content", "")[:200] + "...", # Store snippet
+                    "source_type": source_type,
+                    "content": content[:200] + "...", 
                 }
             )
             self.kg.add_node(chunk_node)
             
-            # Connect Chunk to Document directly (For now, Sections skipped for simplicity unless TOC parsed)
-            link_edge = Edge(
+            # Connect Chunk to Document directly
+            self.kg.add_edge(Edge(
                 source_id=doc_node_id,
                 target_id=chunk_node_id,
-                relationship="CONTAINS_CHUNK",
+                relationship=f"CONTAINS_CHUNK_{source_type.upper()}",
                 properties={"index": i}
-            )
-            self.kg.add_edge(link_edge)
+            ))
 
-            # Sequence links: Chunk_i -> NEXT -> Chunk_i+1
-            if i > 0:
-                prev_chunk_id = f"chunk_{doc_id}_{i-1}"
-                seq_edge = Edge(
+            # Sequence links within the same modality
+            prev_chunk_id = last_chunk_id_by_type.get(source_type)
+            if prev_chunk_id:
+                self.kg.add_edge(Edge(
                     source_id=prev_chunk_id,
                     target_id=chunk_node_id,
                     relationship="NEXT",
                     properties={}
-                )
-                self.kg.add_edge(seq_edge)
+                ))
+            last_chunk_id_by_type[source_type] = chunk_node_id
 
         self.logger.info(f"Built document tree in graph for {source_file} with {len(chunks)} chunks.")
         return True

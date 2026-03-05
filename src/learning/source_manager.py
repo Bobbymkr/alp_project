@@ -43,11 +43,16 @@ class SourceManager:
                         domain TEXT DEFAULT 'global'
                     )
                 ''')
+                # Add collection_id column safely
+                try:
+                    cursor.execute("ALTER TABLE sources ADD COLUMN collection_id TEXT")
+                except sqlite3.OperationalError:
+                    pass
                 conn.commit()
         except sqlite3.Error as e:
             self.logger.error(f"Failed to initialize Sources DB: {e}")
 
-    def track_source(self, filepath: str, domain: str = "global") -> bool:
+    def track_source(self, filepath: str, domain: str = "global", collection_id: Optional[str] = None) -> bool:
         """
         Hash the file to check for duplicates. If new, log it.
         Returns True if the file should be processed, False if duplicate.
@@ -83,8 +88,8 @@ class SourceManager:
                 # Store new source record
                 source_id = f"{filename}_v{version}_{file_hash[:8]}"
                 cursor.execute(
-                    "INSERT INTO sources (id, filename, file_hash, version, domain) VALUES (?, ?, ?, ?, ?)",
-                    (source_id, filename, file_hash, version, domain)
+                    "INSERT INTO sources (id, filename, file_hash, version, domain, collection_id) VALUES (?, ?, ?, ?, ?, ?)",
+                    (source_id, filename, file_hash, version, domain, collection_id)
                 )
                 conn.commit()
                 return True
