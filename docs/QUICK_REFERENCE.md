@@ -22,14 +22,36 @@ python main.py
 ## Menu Options
 
 1. **Ingest New Books** - Process PDFs
-2. **Chat with Knowledge Base** - Ask questions
-3. **Run Consistency Check** - Verify data
-4. **Create Backup** - Protect data
-5. **Show Dashboard** - View status
-6. **Settings** - View config
-7. **Auto-Pilot Test** - Test AI
-8. **Performance Tuning** - Optimize
-9. **Exit** - Quit ALP
+2. **Ingest Course (YouTube/Coursera/ZIP)** - *(NEW)* Download and ingest video courses
+3. **Chat with Knowledge Base** - Ask questions
+4. **Run Consistency Check** - Verify data
+5. **Create Backup** - Protect data
+6. **Show Dashboard** - View status
+7. **Settings** - View config
+8. **Auto-Pilot Test** - Test AI
+9. **Performance Tuning** - Optimize
+10. **Exit** - Quit ALP
+
+## Course Ingestion *(NEW)*
+
+```bash
+# Run directly via test script
+python scripts/test_course_ingest.py --url <youtube-url> --name "My Course"
+```
+
+```bash
+# API call
+curl -X POST http://localhost:8000/ingest_course \
+  -H "X-API-Key: key" \
+  -H "Content-Type: application/json" \
+  -d '{"source_type":"youtube","url":"https://youtu.be/...","course_name":"My Course"}'
+```
+
+**Supported sources:**
+
+- `youtube` — playlist or single video URL
+- `coursera` — course slug + `cookies_path` to `cookies.txt`
+- `zip` — absolute path to a local `.zip` archive of videos
 
 ## Document Ingestion
 
@@ -83,12 +105,14 @@ curl -X POST http://localhost:8000/upload \
 ## Configuration Snippets
 
 **Enable GPU:**
+
 ```yaml
 model:
   embedding_device: "cuda"
 ```
 
 **Reduce memory:**
+
 ```yaml
 text_processing:
   chunk_size: 300
@@ -97,6 +121,7 @@ rag:
 ```
 
 **Change API key:**
+
 ```yaml
 api:
   api_key: "sk-alp-your-new-key"
