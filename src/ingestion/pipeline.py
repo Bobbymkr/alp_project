@@ -96,9 +96,9 @@ class UniversalLoader:
         """Initialize UniversalLoader."""
         self.config = config
         self.logger = logger
-        self.vision_loader = None
-        self.audio_loader = None
-        self.pdf_processor = None
+        self.vision_loader: Any = None
+        self.audio_loader: Any = None
+        self.pdf_processor: Optional[PDFProcessor] = None
 
         self.vision_config = config.get("universal_ingestion", {}).get("vision", {})
         self.audio_config = config.get("universal_ingestion", {}).get("audio", {})
@@ -124,7 +124,7 @@ class UniversalLoader:
         except ValueError:
             return False
 
-    def load(self, source: str, use_vision: bool = False, **kwargs) -> Optional[str]:
+    def load(self, source: str, use_vision: bool = False, **kwargs: Any) -> Optional[str]:
         """
         Load content from any source (URL, file path).
 
@@ -205,7 +205,7 @@ class UniversalLoader:
         raise ValueError(f"Cannot determine source type for: {source}")
 
     def _load_pdf(
-        self, file_path: str, use_vision: bool = False, **kwargs
+        self, file_path: str, use_vision: bool = False, **kwargs: Any
     ) -> Optional[str]:
         """Load PDF file using appropriate loader."""
         if use_vision and VISION_LOADER_AVAILABLE:
@@ -213,7 +213,7 @@ class UniversalLoader:
         else:
             return self._load_with_standard_pdf(file_path, **kwargs)
 
-    def _load_with_vision(self, file_path: str, **kwargs) -> Optional[str]:
+    def _load_with_vision(self, file_path: str, **kwargs: Any) -> Optional[str]:
         """Load PDF using VisionPDFLoader for layout preservation."""
         if not VISION_LOADER_AVAILABLE:
             self.logger.warning("Vision loader not available, falling back to standard")
@@ -226,7 +226,7 @@ class UniversalLoader:
             self.logger.info(f"Loading PDF with vision mode: {file_path}")
             text = self.vision_loader.load_document(file_path)
             self.logger.info(f"Vision mode extracted {len(text) if text else 0} chars")
-            return text
+            return str(text) if text else None
 
         except Exception as e:
             self.logger.error(f"Vision mode failed: {e}")
@@ -236,7 +236,7 @@ class UniversalLoader:
                 return self._load_with_standard_pdf(file_path, **kwargs)
             return None
 
-    def _load_with_standard_pdf(self, file_path: str, **kwargs) -> Optional[str]:
+    def _load_with_standard_pdf(self, file_path: str, **kwargs: Any) -> Optional[str]:
         """Load PDF using standard PDFProcessor."""
         try:
             if self.pdf_processor is None:
@@ -261,7 +261,7 @@ class UniversalLoader:
             self.logger.error(f"Standard PDF processing failed: {e}")
             return None
 
-    def _load_audio_video(self, source: str, **kwargs) -> Optional[str]:
+    def _load_audio_video(self, source: str, **kwargs: Any) -> Optional[str]:
         """Load and transcribe audio/video source."""
         if not AUDIO_LOADER_AVAILABLE:
             error_msg = "Audio loader not available. Install yt-dlp and openai-whisper."
@@ -281,7 +281,7 @@ class UniversalLoader:
                     f"Transcription complete: {len(text)} chars, "
                     f"language: {result.get('language', 'unknown')}"
                 )
-                return text
+                return str(text) if text else None
 
             return None
 
@@ -302,9 +302,9 @@ class CLARADeepCompressor:
         """Initialize CLARA deep compressor."""
         self.config = config
         self.logger = logger
-        self.model = None
-        self.tokenizer = None
-        self.device = None
+        self.model: Any = None
+        self.tokenizer: Any = None
+        self.device: Optional[str] = None
         self.is_loaded = False
 
         clara_config = config.get("clara", {})
@@ -597,7 +597,7 @@ class IngestionPipeline:
             )
 
     def process_directory(
-        self, directory: str, file_types: List[str] = None
+        self, directory: str, file_types: Optional[List[str]] = None
     ) -> IngestionReport:
         """Process all files in a directory."""
         from src.utils import add_processing_record
@@ -632,6 +632,7 @@ class IngestionPipeline:
                         status="success",
                         error_message=None,
                         processing_time=result.processing_time,
+                        config=self.config,
                     )
                 else:
                     failure_count += 1
@@ -642,6 +643,7 @@ class IngestionPipeline:
                         status="failed",
                         error_message=result.error_message,
                         processing_time=result.processing_time,
+                        config=self.config,
                     )
 
             except Exception as e:
