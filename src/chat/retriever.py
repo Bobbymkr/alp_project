@@ -160,3 +160,13 @@ class Retriever:
         """Polyfill. We rely on synthesis engine long-term."""
         self.logger.debug("retrieve_with_perspectives called; routing to hybrid.")
         return self.retrieve_context(question)
+
+    def initialize_deep_collection(self) -> None:
+        """Polyfill for ChatEngine initialization."""
+        self.logger.debug("initialize_deep_collection called; ignoring in new architecture.")
+        pass
+
+    def initialize_hierarchical_retriever(self) -> None:
+        """Polyfill for ChatEngine initialization."""
+        self.logger.debug("initialize_hierarchical_retriever called; ignoring in new architecture.")
+        pass

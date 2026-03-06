@@ -152,10 +152,8 @@ class ChatEngine:
 
         try:
             if not os.path.exists(self.persist_directory):
-                error_msg = f"ChromaDB not found at {self.persist_directory}"
-                self.logger.error(error_msg)
-                print(f"[FAIL] {error_msg}")
-                return False
+                self.logger.info(f"ChromaDB directory not found at {self.persist_directory}. Creating it.")
+                os.makedirs(self.persist_directory, exist_ok=True)
 
             self.chroma_client = chromadb.PersistentClient(
                 path=self.persist_directory,

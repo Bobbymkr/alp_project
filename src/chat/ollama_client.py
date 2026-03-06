@@ -108,6 +108,7 @@ class OllamaClient:
         max_tokens: int = 2048,
         timeout_seconds: int = 120,
         system_prompt: Optional[str] = None,
+        api_key: Optional[str] = None,
     ):
         """
         Initialize Ollama client.
@@ -138,22 +139,26 @@ class OllamaClient:
             "follow logical chains, and clearly distinguish between what you "
             "know from sources, what you infer, and what you don't know."
         )
+        self.api_key = api_key
 
         self._sync_client: Optional[httpx.Client] = None
         self._async_client: Optional[httpx.AsyncClient] = None
 
         logger.info(
             f"OllamaClient initialized: base_url={self.base_url}, "
-            f"model={self.model_name}, embedding_model={self.embedding_model}"
+            f"model={self.model_name}, embedding_model={self.embedding_model}, "
+            f"authenticated={bool(self.api_key)}"
         )
 
     @property
     def sync_client(self) -> "httpx.Client":
         """Lazy-initialized synchronous HTTP client."""
         if self._sync_client is None or self._sync_client.is_closed:
+            headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
             self._sync_client = httpx.Client(
                 base_url=self.base_url,
                 timeout=httpx.Timeout(self.timeout_seconds, connect=10.0),
+                headers=headers
             )
         return self._sync_client
 
@@ -161,9 +166,11 @@ class OllamaClient:
     def async_client(self) -> "httpx.AsyncClient":
         """Lazy-initialized asynchronous HTTP client."""
         if self._async_client is None or self._async_client.is_closed:
+            headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
             self._async_client = httpx.AsyncClient(
                 base_url=self.base_url,
                 timeout=httpx.Timeout(self.timeout_seconds, connect=10.0),
+                headers=headers
             )
         return self._async_client
 
@@ -688,14 +695,16 @@ class OllamaClient:
         llm_config = config.get("llm", {})
         embedding_config = config.get("embeddings", {})
 
+        # The llm config block contains model_name for generation, NOT the root model block.
         return cls(
             base_url=llm_config.get("base_url", "http://localhost:11434"),
-            model_name=llm_config.get("model_name", "llama3:8b"),
+            model_name=llm_config.get("model_name", "phi3:mini"),
             embedding_model=embedding_config.get("model_name", "nomic-embed-text"),
             temperature=llm_config.get("temperature", 0.1),
             max_tokens=llm_config.get("max_tokens", 2048),
             timeout_seconds=llm_config.get("timeout_seconds", 120),
             system_prompt=llm_config.get("system_prompt"),
+            api_key=llm_config.get("api_key")
         )
 
     def __repr__(self) -> str:

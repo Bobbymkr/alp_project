@@ -64,7 +64,7 @@ class OllamaGenerator:
         llm_config = config.get("llm", {})
         self.temperature = llm_config.get("temperature", 0.1)
         self.max_tokens = llm_config.get("max_tokens", 2048)
-        self.model_name = llm_config.get("model_name", "llama3:8b")
+        self.model_name = llm_config.get("model_name", "phi3:mini")
         self._initialized = False
 
     def initialize(self) -> bool:
@@ -77,7 +77,8 @@ class OllamaGenerator:
         try:
             self.client = OllamaClient.from_config(self.config)
 
-            print(f"\n[INFO] Connecting to Ollama at {self.client.base_url}...")
+            mode_text = "CLOUD (Auth)" if self.client.api_key else "LOCAL (No Auth)"
+            print(f"\n[INFO] Connecting to {mode_text} Ollama at {self.client.base_url}...")
 
             if not self.client.health_check():
                 print(
@@ -444,8 +445,17 @@ def create_generator(
                 "Falling back to LegacyGenerator."
             )
             return LegacyGenerator(config, logger)
-        logger.info("Creating OllamaGenerator (provider=ollama)")
-        return OllamaGenerator(config, logger)
+            
+        logger.info("Attempting to connect to OllamaGenerator (provider=ollama)")
+        gen = OllamaGenerator(config, logger)
+        if gen.initialize():
+            return gen
+            
+        logger.warning(
+            "Ollama configured but failed to initialize (e.g., model missing or server down). "
+            "Gracefully falling back to LegacyGenerator."
+        )
+        return LegacyGenerator(config, logger)
 
     elif provider in ("legacy", "transformers", "dialogpt"):
         logger.info(f"Creating LegacyGenerator (provider={provider})")

@@ -89,13 +89,28 @@ class EmbeddingGenerator:
         self.config = config
         self.logger = logger
         self.model = None
+        self.ollama_client = None
 
-        # Load from existing config structure
+        emb_config = config.get("embeddings", {})
+        self.provider = emb_config.get("provider", "sentence-transformers").lower()
+
         model_config = config.get("model", {})
-        self.model_name = model_config.get(
-            "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
-        )
-        self.device = model_config.get("embedding_device", "cuda")
+        
+        if self.provider == "ollama":
+            self.model_name = emb_config.get("model_name", "nomic-embed-text")
+            self.device = "ollama"
+            try:
+                from src.chat.ollama_client import OllamaClient
+                self.ollama_client = OllamaClient.from_config(self.config)
+            except ImportError:
+                self.logger.warning("OllamaClient not available, falling back to local transformers.")
+                self.provider = "sentence-transformers"
+        
+        if self.provider != "ollama":
+            self.model_name = model_config.get(
+                "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
+            )
+            self.device = model_config.get("embedding_device", "cuda")
 
         # Performance settings
         perf_config = config.get("performance", {})
@@ -113,6 +128,32 @@ class EmbeddingGenerator:
         Args:
             warmup: If True, warm up model with test encoding
         """
+        if self.provider == "ollama" and self.ollama_client:
+            if getattr(self, "_ollama_ready", False):
+                return
+            mode = "CLOUD (Auth)" if self.ollama_client.api_key else "LOCAL (No Auth)"
+            self.logger.info(f"Checking {mode} Ollama embedding endpoint for {self.model_name}...")
+            
+            if self.ollama_client.health_check():
+                if self.ollama_client.is_model_available(self.model_name):
+                    self.logger.info(f"Ollama {mode} embedding model {self.model_name} initialized")
+                    self._ollama_ready = True
+                    return
+                else:
+                    self.logger.warning(f"Ollama API is healthy, but model '{self.model_name}' is missing. Falling back to local SentenceTransformers.")
+                    self.provider = "sentence-transformers"
+                    self.model_name = self.config.get("model", {}).get(
+                        "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
+                    )
+                    self.device = self.config.get("model", {}).get("embedding_device", "cuda")
+            else:
+                self.logger.warning("Ollama API unreachable. Falling back to local SentenceTransformers.")
+                self.provider = "sentence-transformers"
+                self.model_name = self.config.get("model", {}).get(
+                    "embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2"
+                )
+                self.device = self.config.get("model", {}).get("embedding_device", "cuda")
+
         if self.model is not None:
             # Model already loaded
             return
@@ -207,17 +248,21 @@ class EmbeddingGenerator:
             return []
 
         # Initialize model if not already loaded
-        if self.model is None:
-            try:
-                self.initialize_model()
-            except Exception as e:
-                error_msg = f"Cannot initialize model for embedding generation: {e}"
-                self.logger.error(error_msg)
-                return []
+        try:
+            self.initialize_model()
+        except Exception as e:
+            error_msg = f"Cannot initialize model for embedding generation: {e}"
+            self.logger.error(error_msg)
+            return []
 
         try:
             # Extract text from chunks
             texts = [chunk.page_content for chunk in chunks]
+
+            if self.provider == "ollama" and getattr(self, "_ollama_ready", False):
+                self.logger.info(f"Generating {len(texts)} embeddings via Ollama ({self.model_name})")
+                embeddings = self.ollama_client.embed(texts, model=self.model_name)
+                return embeddings
 
             # Generate embeddings with batch processing and progress tracking
             if TQDM_AVAILABLE:
@@ -310,6 +355,10 @@ class EmbeddingGenerator:
 
         try:
             texts = [chunk.page_content for chunk in chunks]
+            
+            if self.provider == "ollama" and getattr(self, "_ollama_ready", False):
+                return self.ollama_client.embed(texts, model=self.model_name)
+
             embeddings = []
 
             for i in range(0, len(texts), batch_size):

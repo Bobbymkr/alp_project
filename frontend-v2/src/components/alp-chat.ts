@@ -8,6 +8,9 @@ import { AlpComponent, defineComponent } from './base';
 import { AlpMessage } from './alp-message';
 import type { MessageSource } from './alp-message';
 import { encodeHtml } from '../core/security/index';
+// Import the Advisory component for element registration
+import './alp-advisor';
+import type { AdvisoryData } from './alp-advisor';
 
 export interface ChatMessage {
   id: string;
@@ -15,6 +18,7 @@ export interface ChatMessage {
   type: 'user' | 'assistant';
   timestamp: string;
   sources?: MessageSource[];
+  advisoryData?: AdvisoryData;
 }
 
 // Re-export MessageSource for convenience
@@ -24,6 +28,9 @@ export interface ChatProps {
   messages: ChatMessage[];
   isLoading: boolean;
   title?: string;
+  domain?: string;
+  readinessScore?: number;
+  nodeCount?: number;
 }
 
 /**
@@ -42,9 +49,21 @@ export class AlpChat extends AlpComponent {
     this.setProps({
       messages: [],
       isLoading: false,
-      title: 'Chat'
+      title: 'Mission Control',
+      domain: 'Artificial Intelligence',
+      readinessScore: 0,
+      nodeCount: 0
     });
   }
+
+  get domain(): string { return this.getProp<string>('domain', 'None')!; }
+  set domain(value: string) { this.setProp('domain', value); }
+
+  get readinessScore(): number { return this.getProp<number>('readinessScore', 0)!; }
+  set readinessScore(value: number) { this.setProp('readinessScore', value); }
+
+  get nodeCount(): number { return this.getProp<number>('nodeCount', 0)!; }
+  set nodeCount(value: number) { this.setProp('nodeCount', value); }
 
   /**
    * Set chat messages
@@ -95,9 +114,38 @@ export class AlpChat extends AlpComponent {
         this.updateStatusIndicator();
         break;
       case 'title':
-        this.updateTitle();
+      case 'domain':
+      case 'readinessScore':
+      case 'nodeCount':
+        this.updateDashboard();
         break;
     }
+  }
+
+  private updateDashboard(): void {
+    this.updateTitle();
+    const dashboardEl = this.shadow.querySelector('.chat__dashboard');
+    if (dashboardEl) {
+      dashboardEl.innerHTML = this.getDashboardHTML();
+    }
+  }
+
+  private getDashboardHTML(): string {
+    return `
+      <div class="chat__metric">
+        <span class="chat__metric-pulse"></span>
+        <span class="chat__metric-label">DOMAIN</span>
+        <span class="chat__metric-value">${encodeHtml(this.domain)}</span>
+      </div>
+      <div class="chat__metric">
+        <span class="chat__metric-label">READINESS</span>
+        <span class="chat__metric-value">${this.readinessScore}%</span>
+      </div>
+      <div class="chat__metric">
+        <span class="chat__metric-label">NODES</span>
+        <span class="chat__metric-value">${this.nodeCount.toLocaleString()}</span>
+      </div>
+    `;
   }
 
   protected render(): void {
@@ -183,6 +231,51 @@ export class AlpChat extends AlpComponent {
           background: var(--color-text-tertiary, #94a3b8);
         }
 
+        .chat__dashboard {
+          display: flex;
+          align-items: center;
+          gap: var(--spacing-5, 24px);
+          padding: var(--spacing-2, 8px) var(--spacing-4, 16px);
+          background: linear-gradient(90deg, var(--color-surface, #ffffff), var(--color-background, #f8fafc));
+          border-bottom: 1px solid var(--color-border, #e2e8f0);
+          font-size: var(--font-size-sm, 0.875rem);
+          flex-shrink: 0;
+        }
+
+        .chat__metric {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .chat__metric-label {
+          color: var(--color-text-tertiary, #94a3b8);
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          font-size: 0.7rem;
+        }
+
+        .chat__metric-value {
+          color: var(--color-text-primary, #0f172a);
+          font-weight: 600;
+          font-family: var(--font-mono, monospace);
+        }
+
+        .chat__metric-pulse {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: var(--color-success, #22c55e);
+          box-shadow: 0 0 8px var(--color-success, #22c55e);
+          animation: pulse-breathing 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse-breathing {
+          0%, 100% { transform: scale(0.9); opacity: 0.7; }
+          50% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 12px var(--color-success); }
+        }
+
         .chat__empty {
           display: flex;
           flex-direction: column;
@@ -255,6 +348,9 @@ export class AlpChat extends AlpComponent {
           <span id="status-text">${isLoading ? 'Thinking...' : 'Online'}</span>
         </div>
       </div>
+      <div class="chat__dashboard">
+        ${this.getDashboardHTML()}
+      </div>
       <div class="chat__container" id="message-container">
         <div class="chat__empty" id="empty-state">
           <svg class="chat__empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -303,14 +399,30 @@ export class AlpChat extends AlpComponent {
       const message = messages[i];
       if (!message) continue;
 
-      const messageEl = document.createElement('alp-message') as AlpMessage;
-      messageEl.content = message.content;
-      messageEl.type = message.type;
-      messageEl.timestamp = message.timestamp;
-      if (message.sources) {
-        messageEl.sources = message.sources;
+      if (message.advisoryData) {
+        // Render optional accompanying text
+        if (message.content && message.content.trim().length > 0) {
+          const messageEl = document.createElement('alp-message') as AlpMessage;
+          messageEl.content = message.content;
+          messageEl.type = message.type;
+          messageEl.timestamp = message.timestamp;
+          this.messageContainer.appendChild(messageEl);
+        }
+
+        // Render the Advisory UI Web Component!
+        const advisorEl = document.createElement('alp-advisor') as any;
+        advisorEl.data = message.advisoryData;
+        this.messageContainer.appendChild(advisorEl);
+      } else {
+        const messageEl = document.createElement('alp-message') as AlpMessage;
+        messageEl.content = message.content;
+        messageEl.type = message.type;
+        messageEl.timestamp = message.timestamp;
+        if (message.sources) {
+          messageEl.sources = message.sources;
+        }
+        this.messageContainer.appendChild(messageEl);
       }
-      this.messageContainer.appendChild(messageEl);
     }
 
     this.renderedMessageCount = messages.length;
