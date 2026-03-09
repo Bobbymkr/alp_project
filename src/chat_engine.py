@@ -58,8 +58,8 @@ class ChatEngine:
         """
         self.config = config
         self.logger = logger
-        self.chroma_client = None
-        self.collection = None
+        self.chroma_client: Any = None
+        self.collection: Any = None
 
         rag_config = config.get("rag", {})
         self.retrieval_top_k = rag_config.get("retrieval_top_k", 5)
@@ -143,16 +143,16 @@ class ChatEngine:
                 print(f"[FAIL] {error_msg}")
                 return False
 
-            self.chroma_client = chromadb.PersistentClient(
+            self.chroma_client = chromadb.PersistentClient( # type: ignore
                 path=self.persist_directory,
                 settings=Settings(anonymized_telemetry=False, allow_reset=True),
             )
 
-            self.collection = self.chroma_client.get_collection(
+            self.collection = self.chroma_client.get_collection( # type: ignore
                 name=self.collection_name
             )
 
-            doc_count = self.collection.count()
+            doc_count = self.collection.count() # type: ignore
 
             self.retriever.set_chroma_client(self.chroma_client)
             self.retriever.set_collection(self.collection)
@@ -580,7 +580,7 @@ SYNTHESIS:"""
         question: str,
     ) -> List[Any]:
         """Simple conflict detection based on opposing perspectives."""
-        conflicts = []
+        conflicts: List[Any] = []
 
         if not PERSPECTIVE_AVAILABLE:
             return conflicts
