@@ -94,7 +94,7 @@ class ChatEngine:
 
         self.retriever = Retriever(config, logger)
         self.generator = create_generator(config, logger)
-        
+
         # Advisory Engine components (initialized later in initialize_chromadb)
         self.advisor: Optional[Advisor] = None
 
@@ -152,19 +152,21 @@ class ChatEngine:
 
         try:
             if not os.path.exists(self.persist_directory):
-                self.logger.info(f"ChromaDB directory not found at {self.persist_directory}. Creating it.")
+                self.logger.info(
+                    f"ChromaDB directory not found at {self.persist_directory}. Creating it."
+                )
                 os.makedirs(self.persist_directory, exist_ok=True)
 
-            self.chroma_client = chromadb.PersistentClient( # type: ignore
+            self.chroma_client = chromadb.PersistentClient(  # type: ignore
                 path=self.persist_directory,
                 settings=Settings(anonymized_telemetry=False, allow_reset=True),
             )
 
-            self.collection = self.chroma_client.get_collection( # type: ignore
+            self.collection = self.chroma_client.get_or_create_collection(  # type: ignore
                 name=self.collection_name
             )
 
-            doc_count = self.collection.count() # type: ignore
+            doc_count = self.collection.count()  # type: ignore
 
             self.retriever.set_chroma_client(self.chroma_client)
             self.retriever.set_collection(self.collection)
@@ -174,13 +176,22 @@ class ChatEngine:
 
             if self.pageindex_enabled:
                 self.retriever.initialize_hierarchical_retriever()
-                
+
             # Initialize Advisory Mode
-            if hasattr(self.retriever, "graph_retriever") and self.retriever.graph_retriever:
+            if (
+                hasattr(self.retriever, "graph_retriever")
+                and self.retriever.graph_retriever
+            ):
                 kg = self.retriever.kg_provider
                 synthesis = SynthesisEngine(kg, self.logger)
                 balancer = PerspectiveBalancer(kg, self.logger)
-                self.advisor = Advisor(self.config, self.retriever.graph_retriever, synthesis, balancer, self.logger)
+                self.advisor = Advisor(
+                    self.config,
+                    self.retriever.graph_retriever,
+                    synthesis,
+                    balancer,
+                    self.logger,
+                )
                 self.logger.info("Advisory Engine initialized")
 
             self.logger.info(f"ChromaDB connected: {doc_count} documents")
@@ -199,14 +210,18 @@ class ChatEngine:
         if self.generator.is_initialized():
             # Already initialized (e.g., by create_generator auto-detect)
             model_info = self.generator.get_model_info()
-            self.device = model_info.get("device") or model_info.get("provider", "unknown")
+            self.device = model_info.get("device") or model_info.get(
+                "provider", "unknown"
+            )
             self.model_name = model_info.get("model_name", "unknown")
             return True
 
         result = self.generator.initialize()
         if result:
             model_info = self.generator.get_model_info()
-            self.device = model_info.get("device") or model_info.get("provider", "unknown")
+            self.device = model_info.get("device") or model_info.get(
+                "provider", "unknown"
+            )
             self.model_name = model_info.get("model_name", "unknown")
         return result
 
@@ -271,7 +286,9 @@ ANSWER:"""
         """Asynchronous answer generation."""
         return await self.generator.generate_answer_async(prompt)
 
-    def ask_question(self, question: str, domain: Optional[str] = None) -> Dict[str, Any]:
+    def ask_question(
+        self, question: str, domain: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Ask a question based on retrieved knowledge.
         Supports '/advise' prefix to route to the Advisory Engine.
@@ -282,31 +299,40 @@ ANSWER:"""
                 "answer": "Error: ChatEngine not fully initialized.",
                 "sources": [],
             }
-            
+
         if question.strip().lower().startswith("/advise"):
             if not self.advisor:
                 return {
                     "question": question,
                     "answer": "Advisory mode is not available (GraphRetriever disabled).",
-                    "sources": []
+                    "sources": [],
                 }
             claim = question.strip()[7:].strip()
             self.logger.info(f"Routing to Advisory Engine for claim: {claim}")
             adv_result = self.advisor.analyze_decision(claim, domain or "")
-            
+
             # Format advisory response to match ChatEngine expectations
             tier = adv_result.get("evaluation_tier", "UNKNOWN")
             conclusion = adv_result.get("conclusion", "")
             evidence = adv_result.get("evidence", [])
-            
-            formatted_answer = f"[ADVISORY: {tier}]\n{conclusion}\n\nEvidence Points:\n" + "\n".join([f"- {e}" for e in evidence])
-            
+
+            formatted_answer = (
+                f"[ADVISORY: {tier}]\n{conclusion}\n\nEvidence Points:\n"
+                + "\n".join([f"- {e}" for e in evidence])
+            )
+
             return {
                 "question": question,
                 "answer": formatted_answer,
-                "sources": [{"file": "Advisory Engine Synthesis", "page": tier, "similarity": 1.0}],
+                "sources": [
+                    {
+                        "file": "Advisory Engine Synthesis",
+                        "page": tier,
+                        "similarity": 1.0,
+                    }
+                ],
                 "chunks_used": len(evidence),
-                "success": True
+                "success": True,
             }
 
         start_time = time.time()
@@ -738,8 +764,10 @@ def create_chat_engine(
 
         engine_initialized = engine.initialize()
         if not engine_initialized:
-            logger.warning("ChatEngine initialization failed or partially failed. Returning uninitialized engine.")
-        
+            logger.warning(
+                "ChatEngine initialization failed or partially failed. Returning uninitialized engine."
+            )
+
         return engine
 
     except Exception as e:

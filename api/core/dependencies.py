@@ -145,7 +145,22 @@ def get_chat_engine():
     """
     from api.core.state import app_state
 
+    needs_reinit = False
+
     if app_state.chat_engine is None:
+        needs_reinit = True
+    else:
+        # Check if ChromaDB is connected
+        engine = app_state.chat_engine
+        if hasattr(engine, "retriever"):
+            retriever = engine.retriever
+            if retriever and not getattr(retriever, "collection", None):
+                needs_reinit = True
+                app_state.logger.info(
+                    "Chat engine needs reinitialization (ChromaDB not connected)"
+                )
+
+    if needs_reinit:
         try:
             from src.chat import create_chat_engine
 
