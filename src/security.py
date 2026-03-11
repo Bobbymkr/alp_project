@@ -94,31 +94,37 @@ def verify_password(plain_password: str, hashed: str) -> bool:
         return False
 
 
-def derive_key(password: str) -> str:
+def derive_key(password: str, legacy: bool = False) -> str:
     """
     Derive an encryption key from a password.
 
     Day 7: Key derivation function for backup encryption.
-    Uses SHA256 to create a deterministic key from the password.
-    This key will be used to encrypt backup files.
+    Week 2 Upgrade: Replaced plain SHA256 with PBKDF2HMAC-SHA256 for brute-force resistance.
 
     Args:
         password: Plain text password
+        legacy: If True, uses the old insecure SHA256 method to decrypt old backups.
 
     Returns:
-        SHA256 hash of the password as hexadecimal string (64 characters)
-
-    Example:
-        >>> key = derive_key("mypassword")
-        >>> len(key) == 64  # SHA256 produces 64 hex characters
-        True
-        >>> key == derive_key("mypassword")  # Deterministic
-        True
+        Hexadecimal string (64 characters)
     """
-    # Use SHA256 to hash the password
-    # This creates a deterministic 256-bit key
-    key_hash = hashlib.sha256(password.encode("utf-8"))
-    return key_hash.hexdigest()
+    if legacy:
+        # Legacy insecure method (for decrypting older backups)
+        key_hash = hashlib.sha256(password.encode("utf-8"))
+        return key_hash.hexdigest()
+    
+    # Modern PBKDF2HMAC implementation
+    # Note: We use a static system salt here because Fernet requires the exact same key 
+    # for decryption, and the v1.0 architecture didn't store per-backup salts.
+    system_salt = b"alp_system_static_salt_v2"
+    key = hashlib.pbkdf2_hmac(
+        hash_name='sha256',
+        password=password.encode('utf-8'),
+        salt=system_salt,
+        iterations=600_000,
+        dklen=32
+    )
+    return key.hex()
 
 
 def encrypt_data(data_bytes: bytes, password_key: str) -> bytes:
