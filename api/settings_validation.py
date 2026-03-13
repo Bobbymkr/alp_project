@@ -1,14 +1,14 @@
-/**
- * ALP Settings Validation Middleware
- * Backend middleware for validating settings updates
- * 
- * Features:
- * - Request body validation
- * - Security level enforcement
- * - Batch change validation
- * - Error aggregation
- * - Rate limiting for settings changes
- */
+"""
+ALP Settings Validation Middleware
+Backend middleware for validating settings updates
+
+Features:
+- Request body validation
+- Security level enforcement
+- Batch change validation
+- Error aggregation
+- Rate limiting for settings changes
+"""
 
 from fastapi import Request, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -71,7 +71,7 @@ class SettingChange(BaseModel):
     category: str = Field(..., min_length=1, description="Setting category (e.g., 'model')")
     
     @validator('category')
-    def validate_category(cls, v):
+    def validate_category(cls, v: str) -> str:
         allowed_categories = [
             'model', 'rag', 'text_processing', 
             'features', 'ui', 'security'
@@ -84,8 +84,8 @@ class SettingsUpdateRequest(BaseModel):
     """Batch settings update request"""
     changes: List[SettingChange] = Field(
         ..., 
-        min_items=1, 
-        max_items=50,
+        min_length=1, 
+        max_length=50,
         description="List of setting changes to apply"
     )
 
@@ -312,7 +312,7 @@ def validate_security_level(
 class SettingsValidationMiddleware:
     """Middleware for validating settings update requests"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         # Rate limiting storage
         self.rate_limit_store: Dict[str, List[float]] = {}
         self.max_requests = 10  # Max 10 requests per minute

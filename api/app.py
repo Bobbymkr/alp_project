@@ -19,7 +19,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any, Callable, Dict, Optional, Set
+from typing import Any, Dict, Set, AsyncGenerator
 
 import uvicorn
 from fastapi import (
@@ -58,8 +58,20 @@ except ImportError as e:
 # ============================================================================
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Handle application startup and shutdown events."""
+    # --- Security Gate: Validate API Key ---
+    _KNOWN_DEFAULTS = {"sk-alp-prod-secure-default", "", "changeme"}
+    api_key = os.environ.get("ALP_API_KEY", "")
+    if api_key in _KNOWN_DEFAULTS:
+        raise RuntimeError(
+            "FATAL: ALP_API_KEY is not set or is using an insecure default.\n"
+            "Generate a secure key:\n"
+            '  python -c "import secrets; print(\'sk-alp-\' + secrets.token_urlsafe(32))"\n'
+            "Then set it:\n"
+            "  export ALP_API_KEY=<generated-key>"
+        )
+
     print("Starting ALP system initialization...")
     try:
         result = initialize_system()
@@ -247,7 +259,7 @@ connection_device_ids: Dict[WebSocket, str] = {}
 message_sequence = 0
 
 
-async def broadcast_message(message: dict):
+async def broadcast_message(message: dict) -> None:
     """Broadcast a message to all connected WebSocket clients."""
     global message_sequence
     message_sequence += 1
@@ -271,7 +283,7 @@ async def broadcast_message(message: dict):
             del connection_device_ids[conn]
 
 
-async def broadcast_settings_change(key: str, value: Any, category: str):
+async def broadcast_settings_change(key: str, value: Any, category: str) -> None:
     """Broadcast settings change to all connected clients."""
     await broadcast_message(
         {
@@ -286,10 +298,10 @@ async def broadcast_settings_change(key: str, value: Any, category: str):
     )
 
 
-async def send_heartbeat(websocket: WebSocket):
-    """Send periodic heartbeat pings to client."""
-    try:
-        while True:
+async def send_heartbeat(websocket: WebSocket) -> None:
+    """Send periodic heartbeat to WebSocket client."""
+    while True:
+        try:
             await asyncio.sleep(30)
             try:
                 await websocket.send_json(
@@ -307,7 +319,7 @@ async def websocket_endpoint(
     api_key: str = Query(..., description="API key for authentication"),
     device_id: str = Query(default="unknown", description="Client device ID"),
     last_seq: int = Query(default=0, description="Last received sequence number"),
-):
+) -> None:
     """
     WebSocket endpoint for real-time updates.
 

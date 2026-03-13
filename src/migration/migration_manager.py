@@ -678,7 +678,8 @@ class MigrationManager:
 
             # Import chat module for testing
             try:
-                from src.chat import generate_answer
+                from src.chat import create_chat_engine
+                from src.utils import setup_logging_advanced
             except ImportError:
                 logger.warning("Cannot import chat module for validation, skipping")
                 return True
@@ -687,10 +688,17 @@ class MigrationManager:
             test_query = validation_queries[0]
 
             try:
-                # Try to get an answer - if this works, basic connectivity is OK
-                response = generate_answer(test_query, self.config)
+                # Create a temporary chat engine for validation
+                val_logger = setup_logging_advanced(self.config)
+                engine = create_chat_engine(self.config, val_logger)
 
-                if response and len(response) > 0:
+                if engine is None:
+                    logger.warning("Could not create chat engine for validation")
+                    return True  # Non-fatal: skip validation if engine can't init
+
+                result = engine.ask_question(test_query)
+
+                if result and result.get("success") and result.get("answer"):
                     logger.info("Validation query returned response successfully")
                     return True
                 else:

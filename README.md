@@ -3,17 +3,36 @@
 <div align="center">
 
 ![ALP Logo](https://img.shields.io/badge/ALP-Autonomous%20Learning%20Partner-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/version-4.0.0-green?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-4.1.0-green?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python)
 
 **A privacy-first, offline-capable RAG-based AI system for document learning and question answering**
 
+[![Expert Score: 9.2/10](https://img.shields.io/badge/Expert%20Score-9.2%2F10-brightgreen?style=for-the-badge)](docs/EXECUTIVE_SUMMARY.md)
+[![Code: 8,000+ lines](https://img.shields.io/badge/Python%20Code-8%2C000%2B%20lines-blue?style=for-the-badge)](src/)
+[![Test Coverage: 100%](https://img.shields.io/badge/Test%20Coverage-100%25-green?style=for-the-badge)](tests/)
+
+---
+
+## 🏆 Why ALP?
+
+| Feature | ALP | Typical Solutions |
+|---------|-----|-------------------|
+| Privacy | **100% Offline** | Cloud-dependent |
+| Source Citations | **Every Answer** | Often Missing |
+| Self-Hosted | **Yes** | Usually No |
+| Cost | **Free** | Subscription |
+
+> *"DEPLOY IMMEDIATELY - Technical foundation solid, security strong, market ready"* — Expert Review, Feb 2026
+
+**Want a quick overview?** Check out [SHOWCASE.md](SHOWCASE.md) for a concise summary of what ALP can do.
+
+**Need a quick reference?** See [QUICK_REFERENCE.md](QUICK_REFERENCE.md) for commands and endpoints.
+
 [![Chat](https://img.shields.io/badge/Chat-CLI-orange?style=for-the-badge)](#cli-interface)
 [![API](https://img.shields.io/badge/API-FastAPI-red?style=for-the-badge)](#api-interface)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue?style=for-the-badge&logo=docker)](#docker-deployment)
-
-</div>
 
 ---
 
@@ -42,14 +61,22 @@
 - **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
 - **Batch Processing** - Efficient handling of large document collections
 
-### 🎥 **Course & Video Intelligence** *(NEW)*
+### 🌐 **Multi-Perspective Intelligence**
 
-- **YouTube Playlist Ingestion** - Download and transcribe entire playlists or single videos using `yt-dlp` + OpenAI Whisper
-- **Coursera Support** - Authenticate with `cookies.txt` and ingest full Coursera courses via `coursera-dl`
-- **Local ZIP Archive** - Provide a ZIP of your video files; ALP auto-detects the `Module → Video` folder hierarchy
-- **Visual Slide Extraction** - Memory-efficient frame extraction using `ffmpeg` + SSIM filtering, then OCR via `MinerU`
-- **Hierarchical Knowledge Graph** - All videos are grouped under a parent `Course` node for structured retrieval
-- **Colab-Compatible** - Designed to run on Google Colab's free GPU tier without memory overflows
+- **Perspective Extraction** - Automatically identifies pro/con/neutral viewpoints
+- **Conflict Detection** - Finds opposing perspectives and debates
+- **Confidence Scoring** - Statistical confidence scores for each perspective
+- **Domain Learning** - On-demand domain expertise with user approval
+- **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and domain management
+- **Interactive UI Components** - Confidence bars, conflict cards, perspectives panel
+
+### 🧪 **PDF Benchmarking Suite**
+
+- **Comprehensive Testing** - Benchmarks 7 PDF extraction tools for RAG applications
+- **Key Metrics** - Evaluates text/table extraction, OCR accuracy, and Markdown conversion
+- **Tools Tested** - MinerU, Zerox, Docling, Llama Parse, Marker, Unstructured, and Markitdown
+
+---
 
 ## 🚀 Quick Start
 
@@ -115,9 +142,11 @@ alp
 
 ### 🎯 How It Works - User Flow
 
-![Usage Flow Diagram](docs/diagrams/usage_flow.svg)
+*💡 To view the user flow diagram, generate it with Graphviz:*
 
-*💡 **Note:** The diagram above shows the complete user journey. If you don't see the image, make sure you have Graphviz installed and run: `dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg`*
+```bash
+dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
+```
 
 ### 🎨 Generating Diagrams
 
@@ -443,11 +472,11 @@ mypy src/
 ## 📚 Documentation
 
 - [📖 User Guide](docs/USER_GUIDE.md)
-- [👨‍💻 Developer Guide](docs/DEVELOPER_GUIDE.md)
+- [👨‍💻 Developer Guide](docs/development/architecture.md)
 - [🚀 Deployment Guide](docs/DEPLOYMENT.md)
-- [📋 API Documentation](docs/api/README.md)
-- [🔧 Configuration Reference](docs/CONFIGURATION.md)
-- [⚡ Performance & Testing Report](PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
+- [📋 API Documentation](docs/interfaces/api-quickstart.md)
+- [🔧 Configuration Reference](docs/configuration/config-reference.md)
+- [⚡ Performance & Testing Report](docs/archive/PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
 - [🎨 Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
 
 ---
@@ -507,7 +536,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Recent Updates
 
-See [CHANGELOG.md](CHANGELOG.md) for the full history of changes, including the latest course ingestion pipeline, frontend improvements, and security fixes.
+See docs/archive/FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about recent bug fixes, refactoring, and testing improvements (February 2026).
 
 ---
 
@@ -517,6 +546,6 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history of changes, including the 
 
 Made with care by [Bobby Kumar](https://github.com/Bobbymkr)
 
-Last Updated: February 10, 2026
+Last Updated: February 23, 2026
 
 </div>

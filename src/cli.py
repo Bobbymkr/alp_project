@@ -26,7 +26,7 @@ class ALPCLI:
     Separated from main application logic for better maintainability.
     """
 
-    def __init__(self, config: Dict[str, Any], logger, security_manager):
+    def __init__(self, config: Dict[str, Any], logger: Any, security_manager: Any) -> None:
         """Initialize CLI interface with dependencies."""
         self.config = config
         self.logger = logger
@@ -235,6 +235,38 @@ class ALPCLI:
 
         return response in ["y", "yes"]
 
+    # Aliases and helpers for service module compatibility
+    show_error = display_error
+    show_success = display_success
+    show_info = display_info
+    
+    def display_warning(self, message: str) -> None:
+        """Display warning message."""
+        if self.console and RICH_AVAILABLE:
+            self.console.print(f"\n[bold yellow]WARNING:[/bold yellow] [yellow]{message}[/yellow]")
+        else:
+            print(f"\n[WARN] {message}")
+    show_warning = display_warning
+
+    def display_header(self, message: str) -> None:
+        """Display a header message."""
+        if self.console and RICH_AVAILABLE:
+            from rich.panel import Panel
+            self.console.print("\n")
+            self.console.print(Panel(f"[bold]{message}[/bold]", style="cyan"))
+        else:
+            print("\n" + "=" * 60)
+            print(message)
+            print("=" * 60)
+    show_header = display_header
+
+    def input_prompt(self, message: str) -> str:
+        """Get input from user."""
+        if self.console and RICH_AVAILABLE:
+            self.console.print(message, end="")
+            return input().strip()
+        return input(message).strip()
+
     def select_document_from_list(self, docs: list) -> tuple:
         """
         Allow user to select a document from a list.
@@ -323,7 +355,7 @@ class ALPCLI:
         choice = input("Enter your choice: ").strip()
         return choice
 
-    def prompt_config_change(self, config_key: str, new_value: any) -> None:
+    def prompt_config_change(self, config_key: str, new_value: Any) -> None:
         """
         Prompt user to make a configuration change.
 

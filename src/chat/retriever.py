@@ -73,13 +73,35 @@ class Retriever:
         
         rag_config = config.get("rag", {})
         self.retrieval_top_k = rag_config.get("retrieval_top_k", 5)
-        
-        # Initialize Backend Connectors
-        self.kg_provider = self._init_kg_provider()
-        self.graph_retriever = None
-        
-        if self.collection:
-            self.init_graph_retriever()
+        self.similarity_threshold = rag_config.get("similarity_threshold", 0.7)
+
+        chroma_config = config.get("chromadb", {})
+        self.collection_name = chroma_config.get(
+            "collection_name", "alp_knowledge_base"
+        )
+        self.persist_directory = chroma_config.get(
+            "persist_directory", "data/chroma_db"
+        )
+
+        clara_config = config.get("clara", {})
+        self.clara_enabled = clara_config.get("enabled", False)
+        self.deep_collection_name = clara_config.get(
+            "deep_collection_name", "alp_deep_knowledge_base"
+        )
+        self.deep_collection = None
+
+        pageindex_config = config.get("pageindex", {})
+        self.pageindex_enabled = pageindex_config.get("enabled", False)
+        self.hierarchical_retriever: Any = None
+
+        self.fallback_manager: Any = None
+        try:
+            from src.clara_fallback import CLARAFallbackManager
+
+            if self.clara_enabled:
+                self.fallback_manager = CLARAFallbackManager(config, logger)
+        except ImportError:
+            pass
 
     def set_collection(self, collection: Any) -> None:
         """Set ChromaDB collection and initialize the intelligent graph retriever."""
@@ -166,7 +188,66 @@ class Retriever:
         self.logger.debug("initialize_deep_collection called; ignoring in new architecture.")
         pass
 
-    def initialize_hierarchical_retriever(self) -> None:
-        """Polyfill for ChatEngine initialization."""
-        self.logger.debug("initialize_hierarchical_retriever called; ignoring in new architecture.")
-        pass
+        Returns:
+            List of chunks with perspective metadata
+        """
+        if self.collection is None:
+            self.logger.error("ChromaDB collection not initialized")
+            return []
+
+        try:
+            where_filter: Optional[Dict[str, Any]] = None
+            if domain or perspective_filter:
+                conditions = []
+                if domain:
+                    conditions.append({"domain_tags": {"$contains": domain}})
+                if perspective_filter:
+                    if len(perspective_filter) == 1:
+                        conditions.append({"perspective_type": perspective_filter[0]})
+                    else:
+                        conditions.append(
+                            {"perspective_type": {"$in": perspective_filter}}
+                        )
+                if len(conditions) == 1:
+                    where_filter = conditions[0]
+                elif conditions:
+                    where_filter = {"$and": conditions}
+
+            results = self.collection.query(
+                query_texts=[question],
+                n_results=self.retrieval_top_k * 2,
+                where=where_filter,
+                include=["documents", "metadatas", "distances"],
+            )
+
+            chunks = []
+            if results and results["documents"] and len(results["documents"]) > 0:
+                documents = results["documents"][0]
+                metadatas = results["metadatas"][0] if results["metadatas"] else []
+                distances = results["distances"][0] if results["distances"] else []
+
+                for idx, doc in enumerate(documents):
+                    metadata = metadatas[idx] if idx < len(metadatas) else {}
+                    distance = distances[idx] if idx < len(distances) else 1.0
+                    similarity = 1.0 - distance
+
+                    chunk = {
+                        "content": doc,
+                        "metadata": metadata,
+                        "similarity": similarity,
+                        "chunk_id": metadata.get("chunk_id", f"chunk_{idx}"),
+                    }
+
+                    chunk["perspective_type"] = metadata.get(
+                        "perspective_type", "unclassified"
+                    )
+                    chunks.append(chunk)
+
+            self.logger.info(
+                f"Retrieved {len(chunks)} chunks with perspective filtering"
+            )
+            return chunks
+
+        except Exception as e:
+            self.logger.error(f"Error in retrieve_with_perspectives: {e}")
+            return self.retrieve_context(question)
