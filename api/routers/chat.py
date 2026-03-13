@@ -57,19 +57,6 @@ async def chat_endpoint(
     try:
         engine = get_chat_engine()
 
-        # Ensure ChromaDB is connected before retrieving
-        if hasattr(engine, "retriever") and engine.retriever:
-            chromadb_client = getattr(engine.retriever, "chroma_client", None)
-            collection = getattr(engine.retriever, "collection", None)
-            if chromadb_client and collection:
-                # Already initialized
-                pass
-            else:
-                # Re-initialize ChromaDB connection
-                logger.info("Re-initializing ChromaDB connection for chat...")
-                if hasattr(engine, "_initialize_chromadb"):
-                    engine._initialize_chromadb()
-
         chunks = engine.retrieve_context(request.query)
 
         if not chunks:
