@@ -4,7 +4,6 @@ from typing import Dict, Any, Optional
 from src.cli import ALPCLI
 from src.chat import create_chat_engine
 
-
 class ChatService:
     """
     Handles interactive chat logic for ALP.
@@ -15,7 +14,7 @@ class ChatService:
         self.config = config
         self.logger = logger
         # Single canonical chat engine (v2.0 composition-based architecture)
-        self.engine = create_chat_engine(config, logger)
+        self.engine = create_chat_engine(config)
 
     def chat_with_knowledge_base(self, cli_interface: ALPCLI) -> bool:
         """
@@ -55,10 +54,10 @@ class ChatService:
                         "[bold cyan]Thinking and searching knowledge base..."
                     ):
                         self.logger.info(f"Processing question: {question}")
-
+                        
                         # Use the new v2.0 ChatEngine API
                         response = self.engine.ask_question(question)
-
+                        
                         # The new engine returns a dict with 'answer', 'sources', 'metadata'
                         answer = response.get("answer", "No answer generated.")
                         sources = response.get("sources", [])
@@ -69,9 +68,7 @@ class ChatService:
 
                     # Display sources if available
                     if sources:
-                        cli_interface.console.print(
-                            "\n[bold yellow]Sources:[/bold yellow]"
-                        )
+                        cli_interface.console.print("\n[bold yellow]Sources:[/bold yellow]")
                         for idx, source in enumerate(sources, 1):
                             # The v2.0 engine returns SourceDocument objects
                             doc_id = getattr(source, "id", "Unknown")
@@ -79,14 +76,12 @@ class ChatService:
                             source_file = metadata.get("source_file", "Unknown Source")
                             page = metadata.get("page_number", "N/A")
                             score = getattr(source, "score", 0.0)
-
+                            
                             cli_interface.console.print(
                                 f"  [dim]{idx}. {source_file} (Page {page}) - Match: {score:.2f}[/dim]"
                             )
 
-                    self.logger.info(
-                        f"Answer provided successfully with {len(sources)} sources"
-                    )
+                    self.logger.info(f"Answer provided successfully with {len(sources)} sources")
 
                 except Exception as e:
                     self.logger.error(f"Error processing question: {e}")
@@ -98,9 +93,7 @@ class ChatService:
 
         except KeyboardInterrupt:
             # Handle Ctrl+C gracefully
-            cli_interface.show_info(
-                "\nChat interrupted by user. Returning to main menu."
-            )
+            cli_interface.show_info("\nChat interrupted by user. Returning to main menu.")
             return True
         except Exception as e:
             self.logger.error(f"Chat session failed: {e}")
