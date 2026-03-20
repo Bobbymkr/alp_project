@@ -42,6 +42,23 @@ async def export_knowledge_graph(
     try:
         if hasattr(chat_engine, "retriever") and chat_engine.retriever:
             kg_provider = getattr(chat_engine.retriever, "kg_provider", None)
+
+            # If kg_provider is None, try to re-initialize it
+            if kg_provider is None:
+                logger.info("kg_provider not initialized, attempting to initialize...")
+                retriever = chat_engine.retriever
+                if hasattr(retriever, "collection") and retriever.collection:
+                    retriever.init_graph_retriever()
+                    kg_provider = getattr(retriever, "kg_provider", None)
+                elif hasattr(retriever, "chroma_client") and retriever.chroma_client:
+                    try:
+                        collection = retriever.chroma_client.get_collection(
+                            retriever.collection_name
+                        )
+                        retriever.set_collection(collection)
+                        kg_provider = getattr(retriever, "kg_provider", None)
+                    except Exception as coll_err:
+                        logger.warning(f"Could not get collection: {coll_err}")
     except Exception as e:
         logger.warning(f"Could not access retriever.kg_provider: {e}")
 

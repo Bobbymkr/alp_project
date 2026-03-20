@@ -82,6 +82,8 @@ from src.learning.scraping import (
     ContentQuality,
 )
 
+from src.learning.kg_populator import KnowledgeGraphPopulator, create_kg_populator
+
 __all__ = [
     # Models
     "Goal",
@@ -127,4 +129,7 @@ __all__ = [
     "ScrapedContent",
     "ScrapingError",
     "ContentQuality",
+    # Knowledge Graph
+    "KnowledgeGraphPopulator",
+    "create_kg_populator",
 ]
