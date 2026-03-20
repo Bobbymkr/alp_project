@@ -50,13 +50,13 @@ export class AlpChat extends AlpComponent {
       messages: [],
       isLoading: false,
       title: 'Mission Control',
-      domain: 'Artificial Intelligence',
+      domain: 'No Knowledge',
       readinessScore: 0,
       nodeCount: 0
     });
   }
 
-  get domain(): string { return this.getProp<string>('domain', 'None')!; }
+  get domain(): string { return this.getProp<string>('domain', 'No Knowledge')!; }
   set domain(value: string) { this.setProp('domain', value); }
 
   get readinessScore(): number { return this.getProp<number>('readinessScore', 0)!; }

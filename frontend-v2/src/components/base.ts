@@ -106,7 +106,9 @@ export abstract class AlpComponent extends HTMLElement {
    */
   protected onPropChange(_key: string, _newValue: unknown, _oldValue: unknown): void {
     // Override in subclass to handle prop changes
-    this.render();
+    if (this.componentConnected) {
+      this.render();
+    }
   }
   
   /**

@@ -10,6 +10,7 @@ import { eventBus } from './core/events/bus';
 import { getWebSocketManager } from './core/websocket-manager';
 import { getCurrentTheme } from './design-system/tokens/colors';
 import { initializeAccessibility } from './core/utils/accessibility';
+import { navigationStore, type ViewType } from './core/state/navigation-store';
 
 // Import design system
 import type { ColorTheme } from './design-system/tokens/colors';
@@ -30,6 +31,9 @@ import { AlpConflictCard } from './components/alp-conflict-card';
 import { AlpPerspectivesPanel } from './components/alp-perspectives-panel';
 import { AlpDomainManager } from './components/alp-domain-manager';
 import { AlpGraphView } from './components/alp-graph-view';
+import { AlpDashboard } from './components/alp-dashboard';
+import { AlpSettings } from './components/alp-settings';
+import { AlpMaintenance } from './components/alp-maintenance';
 import AlpHeader from './components/alp-header';
 import { AlpMenu } from './components/alp-menu';
 import { defineComponent } from './components/base';
@@ -68,6 +72,13 @@ let inputComponent: AlpInput | null = null;
 let universalIngestComponent: AlpUniversalIngest | null = null;
 let headerComponent: AlpHeader | null = null;
 let menuComponent: AlpMenu | null = null;
+
+// View containers
+let mainGrid: HTMLElement | null = null;
+let chatViewContainer: HTMLElement | null = null;
+let dashboardViewContainer: HTMLElement | null = null;
+let settingsViewContainer: HTMLElement | null = null;
+let maintenanceViewContainer: HTMLElement | null = null;
 
 /**
  * Initialize the application
@@ -145,19 +156,44 @@ function createChatLayout(): void {
   // Create menu component
   menuComponent = document.createElement('alp-menu') as AlpMenu;
 
-  // Create main app grid
-  const mainGrid = document.createElement('div');
+  // Create main app grid (view container)
+  mainGrid = document.createElement('div');
+  mainGrid.id = 'main-view-container';
   mainGrid.style.cssText = `
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-    height: calc(100vh - 64px); /* assuming header is 64px */
+    display: block;
+    height: calc(100vh - 64px);
     width: 100%;
     max-width: 1800px;
     margin: 0 auto;
     padding: 1.5rem;
     background: var(--color-background, #f8fafc);
   `;
+
+  // Create view containers
+  chatViewContainer = document.createElement('div');
+  chatViewContainer.id = 'chat-view';
+  chatViewContainer.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; height: 100%; width: 100%;';
+
+  // Create Dashboard component
+  const dashboardComponent = document.createElement('alp-dashboard') as AlpDashboard;
+  dashboardViewContainer = document.createElement('div');
+  dashboardViewContainer.id = 'dashboard-view';
+  dashboardViewContainer.style.cssText = 'display: none; height: 100%; width: 100%; overflow: auto;';
+  dashboardViewContainer.appendChild(dashboardComponent);
+
+  // Create Settings component
+  const settingsComponent = document.createElement('alp-settings') as AlpSettings;
+  settingsViewContainer = document.createElement('div');
+  settingsViewContainer.id = 'settings-view';
+  settingsViewContainer.style.cssText = 'display: none; height: 100%; width: 100%; overflow: auto;';
+  settingsViewContainer.appendChild(settingsComponent);
+
+  // Create Maintenance component
+  const maintenanceComponent = document.createElement('alp-maintenance') as AlpMaintenance;
+  maintenanceViewContainer = document.createElement('div');
+  maintenanceViewContainer.id = 'maintenance-view';
+  maintenanceViewContainer.style.cssText = 'display: none; height: 100%; width: 100%; overflow: auto;';
+  maintenanceViewContainer.appendChild(maintenanceComponent);
 
   // Create Universal Graph View
   const graphComponent = document.createElement('alp-graph-view') as any;
@@ -179,6 +215,9 @@ function createChatLayout(): void {
   chatComponent.style.minHeight = '0';
   chatComponent.style.marginBottom = '1rem';
 
+  // Update domain based on document count
+  updateDomainFromDocuments();
+
   // Create input component
   inputComponent = document.createElement('alp-input') as AlpInput;
   inputComponent.placeholder = 'Type your message... (Ctrl+Enter to send)';
@@ -190,21 +229,80 @@ function createChatLayout(): void {
   // Wire up events
   setupChatEvents();
   setupUniversalIngestEvents();
+  setupNavigationEvents();
 
-  // Assemble layout
+  // Assemble layout - add chat view with graph
   chatWrapper.appendChild(chatComponent);
   chatWrapper.appendChild(inputComponent);
 
-  mainGrid.appendChild(chatWrapper);
-  mainGrid.appendChild(graphComponent);
+  // Add views to main grid
+  mainGrid.appendChild(chatViewContainer);
+  mainGrid.appendChild(dashboardViewContainer);
+  mainGrid.appendChild(settingsViewContainer);
+  mainGrid.appendChild(maintenanceViewContainer);
+
+  // Add chat + graph to chat view container
+  chatViewContainer.appendChild(chatWrapper);
+  chatViewContainer.appendChild(graphComponent);
 
   appContainer.appendChild(headerComponent!);
   appContainer.appendChild(menuComponent!);
   appContainer.appendChild(mainGrid);
   appContainer.appendChild(universalIngestComponent);
 
+  // Set initial view
+  switchToView(navigationStore.currentView);
+
   // Focus input
   setTimeout(() => inputComponent?.focus(), 100);
+}
+
+/**
+ * Switch between views based on navigation
+ */
+function switchToView(view: ViewType): void {
+  if (!chatViewContainer || !dashboardViewContainer || !settingsViewContainer || !maintenanceViewContainer) {
+    return;
+  }
+
+  // Hide all views first
+  chatViewContainer.style.display = 'none';
+  dashboardViewContainer.style.display = 'none';
+  settingsViewContainer.style.display = 'none';
+  maintenanceViewContainer.style.display = 'none';
+
+  // Show the requested view
+  switch (view) {
+    case 'chat':
+      chatViewContainer.style.display = 'grid';
+      // Focus input when switching to chat
+      setTimeout(() => inputComponent?.focus(), 100);
+      break;
+    case 'dashboard':
+      dashboardViewContainer.style.display = 'block';
+      break;
+    case 'settings':
+      settingsViewContainer.style.display = 'block';
+      break;
+    case 'maintenance':
+      maintenanceViewContainer.style.display = 'block';
+      break;
+  }
+
+  console.log(`[Navigation] Switched to view: ${view}`);
+}
+
+/**
+ * Setup navigation event listeners
+ */
+function setupNavigationEvents(): void {
+  // Subscribe to view changes from navigation store
+  navigationStore.subscribe('viewChanged', (data: unknown) => {
+    const navData = data as { view: ViewType; prevView: ViewType };
+    switchToView(navData.view);
+  });
+
+  console.log('[Navigation] Navigation events setup complete');
 }
 
 /**
@@ -342,6 +440,32 @@ function showNotification(type: 'success' | 'error' | 'info', message: string): 
 }
 
 /**
+ * Update domain display based on document count
+ * Shows "Active Knowledge Base" when documents exist, "No Knowledge" when empty
+ */
+async function updateDomainFromDocuments(): Promise<void> {
+  if (!chatComponent) return;
+
+  try {
+    const apiClient = getAPIClient();
+    const response = await apiClient.listDocuments();
+    const docCount = response.total_count;
+
+    if (docCount > 0) {
+      chatComponent.domain = 'Active Knowledge Base';
+    } else {
+      chatComponent.domain = 'No Knowledge';
+    }
+
+    store.set('documents', response.documents);
+    eventBus.emit('DOCUMENTS_UPDATED', response.documents);
+  } catch (error) {
+    console.warn('Failed to fetch document count, using fallback:', error);
+    chatComponent.domain = 'System Ready';
+  }
+}
+
+/**
  * Refresh the document list
  */
 async function refreshDocumentList(): Promise<void> {
@@ -353,6 +477,15 @@ async function refreshDocumentList(): Promise<void> {
     store.set('documents', response.documents);
 
     console.log(`Document list refreshed: ${response.total_count} documents`);
+
+    // Update domain display based on document count
+    if (chatComponent) {
+      if (response.total_count > 0) {
+        chatComponent.domain = 'Active Knowledge Base';
+      } else {
+        chatComponent.domain = 'No Knowledge';
+      }
+    }
 
     eventBus.emit('LOADING_COMPLETE');
     eventBus.emit('DOCUMENTS_UPDATED', response.documents);

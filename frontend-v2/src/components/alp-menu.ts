@@ -145,6 +145,8 @@ class AlpMenu extends AlpComponent {
           cursor: pointer;
           transition: all 0.2s ease;
           touch-action: manipulation;
+          pointer-events: auto;
+          z-index: 10;
         }
 
         .close-btn:hover {
@@ -415,24 +417,34 @@ class AlpMenu extends AlpComponent {
     // Event delegation on shadow root - survives innerHTML replacement
     if (!this.delegatedListenersAttached) {
       this.shadow.addEventListener('click', (e: Event) => {
-        const target = e.target as Element;
+        const rawTarget = e.target as Node;
+        // Safely resolve the element, handling text nodes explicitly
+        const element = rawTarget.nodeType === Node.TEXT_NODE ? rawTarget.parentElement : (rawTarget as Element);
+        
+        if (!element || typeof element.closest !== 'function') return;
+        
+        console.log('[Menu] Clicked on:', element.className || element.tagName);
 
-        // Close button
-        if (target.closest('.close-btn')) {
+        // Close button - safely check closest element
+        if (element.closest('.close-btn')) {
+          console.log('[Menu] Close button clicked');
           navigationStore.closeMenu();
+          e.stopPropagation();
           return;
         }
 
         // Backdrop click
-        if (target.closest('.backdrop')) {
+        if (element.closest('.backdrop')) {
+          console.log('[Menu] Backdrop clicked');
           navigationStore.closeMenu();
           return;
         }
 
         // Menu items
-        const menuItem = target.closest('.menu-item');
+        const menuItem = element.closest('.menu-item');
         if (menuItem) {
           const view = menuItem.getAttribute('data-view');
+          console.log('[Menu] Menu item clicked, view:', view);
           if (view === 'export-modal') {
             navigationStore.openModal('export');
           } else if (view) {

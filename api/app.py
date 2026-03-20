@@ -47,6 +47,7 @@ from api.core.state import app_state
 # Import utilities
 try:
     from src.utils import load_config, setup_logging_advanced
+
     _utils_available = True
 except ImportError as e:
     _utils_available = False
@@ -56,6 +57,7 @@ except ImportError as e:
 # ============================================================================
 # LIFESPAN
 # ============================================================================
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -67,7 +69,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         raise RuntimeError(
             "FATAL: ALP_API_KEY is not set or is using an insecure default.\n"
             "Generate a secure key:\n"
-            '  python -c "import secrets; print(\'sk-alp-\' + secrets.token_urlsafe(32))"\n'
+            "  python -c \"import secrets; print('sk-alp-' + secrets.token_urlsafe(32))\"\n"
             "Then set it:\n"
             "  export ALP_API_KEY=<generated-key>"
         )
@@ -143,10 +145,12 @@ try:
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 except ImportError:
+
     class SimpleLimiter:
         def limit(self, rate: str):
             def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
                 return func
+
             return decorator
 
     limiter = SimpleLimiter()
@@ -183,6 +187,7 @@ app.add_middleware(
 # SYSTEM INITIALIZATION
 # ============================================================================
 
+
 def initialize_system() -> bool:
     """
     Initialize ALP system — populate the shared app_state singleton.
@@ -218,6 +223,7 @@ def initialize_system() -> bool:
     except Exception as e:
         print(f"Failed to initialize system: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
@@ -235,18 +241,18 @@ from api.routers import (
     metrics_router,
     perspectives_router,
     settings_router,
-    graph_export_router
+    graph_export_router,
 )
 
-app.include_router(general_router)      # GET /, GET /health, GET /status
-app.include_router(chat_router)         # POST /chat, POST /chat/batch
-app.include_router(documents_router)    # POST /upload, GET /documents, GET /stats/*
-app.include_router(ingest_router)       # POST /ingest, POST /ingest_media
-app.include_router(backup_router)       # POST /backup
-app.include_router(metrics_router)      # GET /metrics
-app.include_router(perspectives_router) # Perspective analysis endpoints
-app.include_router(settings_router)     # GET|PATCH /settings, GET /config
-app.include_router(graph_export_router.router) # GET /api/graph/export
+app.include_router(general_router)  # GET /, GET /health, GET /status
+app.include_router(chat_router)  # POST /chat, POST /chat/batch
+app.include_router(documents_router)  # POST /upload, GET /documents, GET /stats/*
+app.include_router(ingest_router)  # POST /ingest, POST /ingest_media
+app.include_router(backup_router)  # POST /backup
+app.include_router(metrics_router)  # GET /metrics
+app.include_router(perspectives_router)  # Perspective analysis endpoints
+app.include_router(settings_router)  # GET|PATCH /settings, GET /config
+app.include_router(graph_export_router.router)  # GET /api/graph/export
 
 
 # ============================================================================
@@ -309,8 +315,8 @@ async def send_heartbeat(websocket: WebSocket) -> None:
                 )
             except Exception:
                 break
-    except asyncio.CancelledError:
-        pass
+        except asyncio.CancelledError:
+            break
 
 
 @app.websocket("/ws/status")
@@ -424,7 +430,7 @@ async def websocket_endpoint(
             app_state.logger.error(f"WebSocket error: {e}")
 
     finally:
-        if 'heartbeat_task' in locals():
+        if "heartbeat_task" in locals():
             heartbeat_task.cancel()
         active_connections.discard(websocket)
         if websocket in connection_device_ids:

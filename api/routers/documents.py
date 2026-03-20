@@ -15,7 +15,7 @@ from api.models.documents import (
     FailedDocumentsResponse,
 )
 from api.models.common import APIKeyModel
-from api.core.dependencies import get_api_key, get_config, get_logger
+from api.core.dependencies import get_api_key, get_config, get_logger, get_chat_engine
 
 router = APIRouter(tags=["Documents"])
 
@@ -104,7 +104,9 @@ async def upload_file_endpoint(
     },
     dependencies=[Depends(get_api_key)],
 )
-async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)) -> DocumentsResponse:
+async def list_documents_endpoint(
+    api_key: APIKeyModel = Depends(get_api_key),
+) -> DocumentsResponse:
     """
     Retrieve all processed documents from the system with metadata.
     """
@@ -125,20 +127,21 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)) -
             return DocumentsResponse(documents=[], total_count=0)
 
         try:
-            from api.core.dependencies import get_chat_engine
-            
-            # Since this is an endpoint, we can access the global initialized engine
-            # but we have to get it through the dependency
-            from api.core.state import app_state
-            
-            engine = app_state.chat_engine
-            if not engine or not hasattr(engine, 'chroma_client') or not engine.chroma_client:
-                # If engine isn't ready or doesn't have chroma attached
+            engine = get_chat_engine()
+            if (
+                not engine
+                or not hasattr(engine, "chroma_client")
+                or not engine.chroma_client
+            ):
                 if logger:
-                    logger.warning("ChatEngine or Chroma client not initialized for documents listing.")
+                    logger.warning(
+                        "ChatEngine or Chroma client not initialized for documents listing."
+                    )
                 return DocumentsResponse(documents=[], total_count=0)
-                
+
             client = engine.chroma_client
+        except HTTPException:
+            raise
         except Exception as e:
             if logger:
                 logger.error(f"Failed to access shared ChromaDB client: {e}")
@@ -160,11 +163,11 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)) -
         documents_dict: dict[str, dict] = {}
 
         raw_metadatas = results.get("metadatas")
-        metadatas = raw_metadatas if raw_metadatas else [] # type: ignore
+        metadatas = raw_metadatas if raw_metadatas else []  # type: ignore
 
-        for idx, metadata in enumerate(metadatas): # type: ignore
-            if metadata and "file_path" in metadata:
-                file_path = str(metadata.get("file_path", ""))
+        for idx, metadata in enumerate(metadatas):  # type: ignore
+            if metadata and "source" in metadata:
+                file_path = str(metadata.get("source", ""))
 
                 if file_path in seen_files:
                     continue
@@ -184,10 +187,12 @@ async def list_documents_endpoint(api_key: APIKeyModel = Depends(get_api_key)) -
                 documents_dict[file_path] = doc_info
 
         for metadata in metadatas:
-            if metadata and "file_path" in metadata:
-                file_path = str(metadata.get("file_path", ""))
+            if metadata and "source" in metadata:
+                file_path = str(metadata.get("source", ""))
                 if file_path in documents_dict:
-                    documents_dict[file_path]["chunk_count"] = int(documents_dict[file_path].get("chunk_count", 0)) + 1
+                    documents_dict[file_path]["chunk_count"] = (
+                        int(documents_dict[file_path].get("chunk_count", 0)) + 1
+                    )
 
         documents = list(documents_dict.values())
         total_count = len(documents)
@@ -247,9 +252,9 @@ async def get_document_stats(api_key: APIKeyModel = Depends(get_api_key)):
 
         try:
             from api.core.state import app_state
-            
+
             engine = app_state.chat_engine
-            if engine and hasattr(engine, 'chroma_client') and engine.chroma_client:
+            if engine and hasattr(engine, "chroma_client") and engine.chroma_client:
                 collection = engine.chroma_client.get_collection("alp_knowledge_base")
                 if collection:
                     document_count = max(document_count, collection.count())
@@ -303,7 +308,11 @@ async def get_failed_documents(api_key: APIKeyModel = Depends(get_api_key)):
                         parts = line.split(" - ", 2)
                         if len(parts) >= 3:
                             failed_docs.append(
-                                {"timestamp": parts[0], "filename": parts[1], "error": parts[2]}
+                                {
+                                    "timestamp": parts[0],
+                                    "filename": parts[1],
+                                    "error": parts[2],
+                                }
                             )
                             if last_failed is None or parts[0] > last_failed:
                                 last_failed = parts[0]

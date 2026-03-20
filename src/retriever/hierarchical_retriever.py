@@ -2,7 +2,7 @@
 Hierarchical Tree Retriever for ALP.
 
 Navigates the Document Tree (Document -> Chunk) stored in the Knowledge Graph.
-Uses the LLM to evaluate chunk summaries and determine relevance BEFORE 
+Uses the LLM to evaluate chunk summaries and determine relevance BEFORE
 pulling full text vectors, optimizing context window usage and precision.
 
 Author: Priya (Retrieval & Reasoning Engineer)
@@ -12,6 +12,7 @@ Phase: 4 — Retrieval + Synthesis
 import logging
 from typing import Any, Dict, List, Optional
 
+from langchain_core.documents import Document
 from src.chat.generator import create_generator
 from src.learning.knowledge_graph import KnowledgeGraphProvider
 
@@ -25,18 +26,20 @@ class TreeReasoningRetriever:
         self,
         config: Dict[str, Any],
         kg_provider: KnowledgeGraphProvider,
-        logger: logging.Logger
+        logger: logging.Logger,
     ):
         self.config = config
         self.kg = kg_provider
         self.logger = logger
-        
+
         # We need an LLM to reason about tree nodes
         self.generator = create_generator(config, logger)
         if not self.generator.initialize():
             self.logger.error("TreeRetriever failed to initialize generator.")
 
-    def retrieve(self, query: str, top_k_docs: int = 3, top_k_chunks: int = 5) -> List[Dict[str, Any]]:
+    def retrieve(
+        self, query: str, top_k_docs: int = 3, top_k_chunks: int = 5
+    ) -> List[Dict[str, Any]]:
         """
         Initialize the hierarchical retriever.
 
@@ -58,7 +61,9 @@ class TreeReasoningRetriever:
             f"top_k_parents={top_k_parents}, top_k_children={top_k_children}"
         )
 
-    def _get_relevant_documents(self, query: str, *, run_manager: Any = None) -> List[Document]:
+    def _get_relevant_documents(
+        self, query: str, *, run_manager: Any = None
+    ) -> List[Document]:
         """
         Execute two-step hierarchical retrieval.
 
@@ -78,21 +83,23 @@ class TreeReasoningRetriever:
         if not self.kg.is_connected():
             self.logger.warning("Graph not connected, TreeRetriever returning empty.")
             return []
-            
+
         self.logger.info(f"TreeReasoning search for: '{query}'")
-        
+
         try:
             # Step 1: Broad Document Selection (Mocked text search for now)
             # In Neo4j this would be FullText index or vector search on the Document nodes
             doc_nodes = self._find_candidate_documents(query, limit=top_k_docs)
-            
+
             if not doc_nodes:
                 self.logger.warning("No candidate documents found in tree.")
                 return []
 
             # Extract parent IDs for Step 2
             parent_ids = [doc.metadata.get("parent_id") for doc in parent_results]
-            parent_ids_str: List[str] = [str(pid) for pid in parent_ids if pid]  # Filter out None
+            parent_ids_str: List[str] = [
+                str(pid) for pid in parent_ids if pid
+            ]  # Filter out None
 
             self.logger.debug(
                 f"Found {len(parent_ids_str)} parent containers: {parent_ids_str}"
@@ -115,7 +122,7 @@ class TreeReasoningRetriever:
     def _find_candidate_documents(self, query: str, limit: int) -> List[Dict[str, Any]]:
         """Find the top N document nodes relevant to the query."""
         # Note: This requires full text search index on Neo4j.
-        # For simplicity in this codebase, we pull all Document nodes 
+        # For simplicity in this codebase, we pull all Document nodes
         # and do a naive keyword match or rely on VectorStore fallback.
         try:
             # Use ChromaDB's similarity_search with metadata filter
@@ -141,12 +148,14 @@ class TreeReasoningRetriever:
             for edge in edges:
                 chunk_node = self.kg.get_node(edge.target_id)
                 if chunk_node:
-                    chunks.append({
-                        "id": chunk_node.id,
-                        "label": chunk_node.label,
-                        "content": chunk_node.properties.get("content", ""),
-                        "page_number": chunk_node.properties.get("page_number", 1)
-                    })
+                    chunks.append(
+                        {
+                            "id": chunk_node.id,
+                            "label": chunk_node.label,
+                            "content": chunk_node.properties.get("content", ""),
+                            "page_number": chunk_node.properties.get("page_number", 1),
+                        }
+                    )
             return chunks
         except Exception as e:
             self.logger.error(f"Failed to get chunks for {doc_id}: {e}")
@@ -179,12 +188,16 @@ class TreeReasoningRetriever:
             except Exception as e:
                 self.logger.warning(f"Error searching children for {parent_id}: {e}")
                 continue
-                
+
             prompt = f"Query: {query}\n\nSnippet: {content}\n\nIs this highly relevant? Reply ONLY 'YES' or 'NO'."
-            
+
             try:
                 if hasattr(self.generator, "generate_answer"):
-                    ans = self.generator.generate_answer(prompt, sys_prompt).strip().upper()
+                    ans = (
+                        self.generator.generate_answer(prompt, sys_prompt)
+                        .strip()
+                        .upper()
+                    )
                     if "YES" in ans:
                         # Add simulated relevance score based on basic mechanics
                         chunk["relevance_score"] = 0.85
@@ -212,7 +225,9 @@ class TreeReasoningRetriever:
         """
         try:
             self.logger.debug("Executing fallback flat search")
-            results: List[Document] = self.vectorstore.similarity_search(query, k=self.top_k_children)
+            results: List[Document] = self.vectorstore.similarity_search(
+                query, k=self.top_k_children
+            )
             self.logger.info(f"Flat fallback returned {len(results)} results")
             return results
         except Exception as e:
@@ -269,7 +284,7 @@ def create_hierarchical_retriever(
     vectorstore: Any,
     config: Optional[Dict[str, Any]] = None,
     logger: Optional[logging.Logger] = None,
-) -> HierarchicalPageRetriever:
+) -> Any:
     """
     Factory function to create a hierarchical retriever with configuration.
 

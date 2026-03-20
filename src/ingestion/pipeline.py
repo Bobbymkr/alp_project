@@ -117,7 +117,9 @@ class UniversalLoader:
         except ValueError:
             return False
 
-    def load(self, source: str, use_vision: bool = False, **kwargs: Any) -> Optional[str]:
+    def load(
+        self, source: str, use_vision: bool = False, **kwargs: Any
+    ) -> Optional[str]:
         """
         Load content from any source (URL, file path).
 
@@ -435,8 +437,9 @@ class IngestionPipeline:
         self.chromadb_manager = ChromaDBManager(config, logger)
         self.universal_loader = UniversalLoader(config, logger)
         self.clara_compressor = CLARADeepCompressor(config, logger)
-        
+
         from src.learning.learning_processor import LearningProcessor
+
         self.learning_processor = LearningProcessor(config, logger)
 
         self.skip_existing = config.get("processing", {}).get("skip_existing", False)
@@ -525,13 +528,32 @@ class IngestionPipeline:
                                 chunks, embeddings, file_hash, page_metadata
                             )
                             total_chunks += len(chunks)
-                            
+
                             # Fact Extraction Step
                             try:
-                                formatted_chunks = [{"content": c.page_content if hasattr(c, 'page_content') else str(c), "metadata": {**page_metadata, **(c.metadata if hasattr(c, 'metadata') else {})}} for c in chunks]
-                                self.learning_processor.process_document(file_path, formatted_chunks)
+                                formatted_chunks = [
+                                    {
+                                        "content": c.page_content
+                                        if hasattr(c, "page_content")
+                                        else str(c),
+                                        "metadata": {
+                                            **page_metadata,
+                                            **(
+                                                c.metadata
+                                                if hasattr(c, "metadata")
+                                                else {}
+                                            ),
+                                        },
+                                    }
+                                    for c in chunks
+                                ]
+                                self.learning_processor.process_document(
+                                    file_path, formatted_chunks
+                                )
                             except Exception as le:
-                                self.logger.error(f"Error during learning extraction for {file_path}: {le}")
+                                self.logger.error(
+                                    f"Error during learning extraction for {file_path}: {le}"
+                                )
 
                 except Exception as page_error:
                     self.logger.warning(
@@ -604,7 +626,6 @@ class IngestionPipeline:
                         chunks_created=result.chunks_created,
                         error_message=None,
                         processing_time=result.processing_time,
-                        config=self.config,
                     )
                 else:
                     failure_count += 1
@@ -616,7 +637,6 @@ class IngestionPipeline:
                         chunks_created=0,
                         error_message=result.error_message,
                         processing_time=result.processing_time,
-                        config=self.config,
                     )
 
             except Exception as e:
