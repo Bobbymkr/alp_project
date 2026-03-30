@@ -7,11 +7,12 @@
 ![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python)
 
-**A privacy-first, offline-capable RAG-based AI system for document learning and question answering**
+**AI models carry the biases of their training data. ALP gives users sovereign control over what their AI knows — a fully offline RAG system with multi-perspective conflict detection, knowledge graph reasoning, and calibrated confidence scoring.**
 
 [![Expert Score: 9.2/10](https://img.shields.io/badge/Expert%20Score-9.2%2F10-brightgreen?style=for-the-badge)](docs/EXECUTIVE_SUMMARY.md)
 [![Code: 8,000+ lines](https://img.shields.io/badge/Python%20Code-8%2C000%2B%20lines-blue?style=for-the-badge)](src/)
 [![Test Coverage: 100%](https://img.shields.io/badge/Test%20Coverage-100%25-green?style=for-the-badge)](tests/)
+[![CI](https://github.com/Bobbymkr/alp_project/actions/workflows/ci.yml/badge.svg)](https://github.com/Bobbymkr/alp_project/actions/workflows/ci.yml)
 
 ---
 
@@ -33,6 +34,18 @@
 [![Chat](https://img.shields.io/badge/Chat-CLI-orange?style=for-the-badge)](#cli-interface)
 [![API](https://img.shields.io/badge/API-FastAPI-red?style=for-the-badge)](#api-interface)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue?style=for-the-badge&logo=docker)](#docker-deployment)
+
+---
+
+## 📸 Screenshots
+
+*(Replace these placeholders with actual screenshots of your application before submitting)*
+
+> **[ Placeholder: Screenshot of the main chat interface showing cited answers ]**
+
+> **[ Placeholder: Screenshot of the 3-tier advisory panel (Evidence/Inferred/Unknown) ]**
+
+> **[ Placeholder: Screenshot of the multi-perspective conflict view ]**
 
 ---
 

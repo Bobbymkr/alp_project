@@ -44,7 +44,7 @@ data/backups/*.enc
 data/backups/*.key
 data/new_books/*.pdf
 
-# Day 7: Secret key file (password hash)
+# Secret key file
 .env
 
 # OS
@@ -91,7 +91,7 @@ site/
 *.backup
 *.backup.*
 
-# Frontend (VULNERABILITY 4: NODE_MODULES SIZE)
+# Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
@@ -137,3 +137,16 @@ coverage.xml
 
 # Ignore nul file on Windows
 nul
+node_modules/
+
+# Debug and Junk files
+mypy_output*.txt
+out.txt
+Copy_of_*.ipynb
+config.colab.yaml
+
+# Internal Dev Archives
+docs/archive/
+essential_docs/
+scripts/WEEK5_SERVER_README.md
+scripts/run_week5_ingest.py

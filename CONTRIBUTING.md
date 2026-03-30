@@ -12,8 +12,8 @@
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/your-org/alp.git
-   cd alp
+   git clone https://github.com/Bobbymkr/alp_project.git
+   cd alp_project
    ```
 
 2. Create virtual environment:
@@ -73,20 +73,20 @@ pre-commit run --all-files
 ```
 src/
 ├── __init__.py
-├── core/           # Core utilities and configuration
-├── security.py     # Security and authentication
-├── chat.py         # Chat engine
-├── ingest.py       # Document ingestion
-├── analytics.py    # Analytics and metrics
-└── utils/          # Helper functions
+├── chat/           # Chat engine, LLM integration, prompts
+├── ingestion/      # Document ingestion pipeline and loaders
+├── learning/       # Graph agents, knowledge graph, evaluation
+├── perspective/    # Multi-perspective intelligence system
+├── retriever/      # Hierarchical and graph-based retrieval
+├── security.py     # Security, encryption, audit logs
+└── business_logic.py # Core business orchestration
 
 api/
-├── __init__.py
 ├── app.py          # FastAPI application
-├── routers/        # API endpoint routers
-├── middleware/     # Request/response middleware
-├── core/           # API core utilities
-└── services/       # Business logic services
+├── routers/        # learning, advisory, and correction endpoints
+├── middleware/     # Rate limiting and request tracking
+├── models/         # Pydantic data schemas
+└── security.py     # API authentication and authorization
 ```
 
 ## Commit Guidelines
@@ -156,7 +156,7 @@ pytest tests/ --cov=src --cov=api --cov-report=html
 
 ## Security Reporting
 
-Report security vulnerabilities to security@example.com
+Report security vulnerabilities to the repository owner via private vulnerability reporting on GitHub.
 
 Do NOT open public issues for security problems.
 
