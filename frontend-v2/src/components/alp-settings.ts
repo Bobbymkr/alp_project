@@ -5,6 +5,8 @@
 
 import { AlpComponent, defineComponent } from './base';
 import { store } from '../core/state/store';
+import { getAPIClient } from '../core/api/client';
+import { getWebSocketManager } from '../core/websocket-manager';
 
 interface AppSettings {
   apiUrl: string;
@@ -35,13 +37,18 @@ class AlpSettings extends AlpComponent {
   private saveMessage = '';
 
   protected initialize(): void {
-    this.loadSettings();
+    // Defer loading settings until the component is initialized by constructor
+  }
+
+  connectedCallback(): void {
+    this.loadSettings(); // update this.settings before rendering
+    super.connectedCallback(); // super.connectedCallback() calls render() and attachEventListeners()
   }
 
   private loadSettings(): void {
     this.settings.apiUrl = store.get('apiUrl') as string || 'http://localhost:8000';
     this.settings.apiKey = store.get('apiKey') as string || '';
-    this.render();
+    // Note: Do not call this.render() here anymore, because super.connectedCallback() handles it.
   }
 
   private async saveSettings(): Promise<void> {
@@ -52,6 +59,25 @@ class AlpSettings extends AlpComponent {
     try {
       store.set('apiUrl', this.settings.apiUrl);
       store.set('apiKey', this.settings.apiKey);
+      
+      try {
+        const apiClient = getAPIClient();
+        apiClient.updateConfig({ 
+          baseUrl: this.settings.apiUrl,
+          apiKey: this.settings.apiKey 
+        });
+        
+        const wsManager = getWebSocketManager();
+        wsManager.updateConfig({ 
+          url: this.settings.apiUrl.replace(/^http/, 'ws') + '/ws/status',
+          apiKey: this.settings.apiKey 
+        });
+        wsManager.disconnect();
+        wsManager.connect();
+      } catch (err) {
+        console.warn('Could not update live API configurations:', err);
+      }
+
       this.saveMessage = 'Settings saved successfully!';
     } catch (error) {
       this.saveMessage = 'Failed to save settings';
@@ -316,7 +342,7 @@ class AlpSettings extends AlpComponent {
     this.attachEventListeners();
   }
 
-  private attachEventListeners(): void {
+  protected attachEventListeners(): void {
     const apiUrlInput = this.$('#apiUrl') as HTMLInputElement;
     const apiKeyInput = this.$('#apiKey') as HTMLInputElement;
     const timeoutInput = this.$('#timeout') as HTMLInputElement;
