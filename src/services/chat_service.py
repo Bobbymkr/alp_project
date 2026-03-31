@@ -14,7 +14,7 @@ class ChatService:
         self.config = config
         self.logger = logger
         # Single canonical chat engine (v2.0 composition-based architecture)
-        self.engine = create_chat_engine(config)
+        self.engine = create_chat_engine(config, logger)
 
     def chat_with_knowledge_base(self, cli_interface: ALPCLI) -> bool:
         """
