@@ -19,7 +19,7 @@ paths:
 logging:
   log_file: logs/alp.log
   log_level: INFO
-  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
   failed_processing_log: logs/failed_processing.txt
   ingestion_history_file: logs/ingestion_history.json
 logs:
@@ -45,26 +45,27 @@ security:
   require_special: true
   audit_log_file: logs/security_audit.log
 llm:
-  provider: ollama # "ollama" (recommended) or "legacy" (DialoGPT fallback)
-  api_key: "" # Leave empty for local phi3:mini execution
-  model_name: phi3:mini # or phi3:mini for low-RAM
+  provider: ollama
+  api_key: ''
+  model_name: phi3:mini
   base_url: http://localhost:11434
   temperature: 0.1
   max_tokens: 2048
-  timeout_seconds: 120
-  system_prompt: |
-    You are a domain expert reasoning system. You analyze evidence,
-    follow logical chains, and clearly distinguish between what you
-    know from sources, what you infer, and what you don't know.
+  timeout_seconds: 300
+  system_prompt: 'You are a domain expert reasoning system. You analyze evidence,
 
+    follow logical chains, and clearly distinguish between what you
+
+    know from sources, what you infer, and what you don''t know.
+
+    '
 embeddings:
   provider: ollama
   model_name: nomic-embed-text
   fallback_model: sentence-transformers/all-MiniLM-L6-v2
-
 domain:
   active: defi
-  isolation: strict # one domain at a time
+  isolation: strict
 model:
   llm_model_name: microsoft/DialoGPT-medium
   llm_temperature: 0.1
@@ -76,16 +77,21 @@ chromadb:
   persist_directory: data/chroma_db
   distance_metric: cosine
 text_processing:
-  chunk_size: 500
+  chunk_size: 1024
   chunk_overlap: 50
   min_chunk_size: 100
   max_chunk_size: 1000
   separators:
-    - "\n\n"
-    - "\n"
-    - ". "
-    - " "
-    - ""
+  - '
+
+
+    '
+  - '
+
+    '
+  - '. '
+  - ' '
+  - ''
 rag:
   retrieval_top_k: 5
   similarity_threshold: 0.7
@@ -110,7 +116,7 @@ backup:
   compression_enabled: true
 ingestion:
   supported_formats:
-    - .pdf
+  - .pdf
   max_file_size_mb: 100
   skip_existing: true
   pdf_extract_images: false
@@ -128,16 +134,10 @@ features:
   vision_enabled: true
   audio_enabled: true
   universal_ingestion: true
-
-# Universal Ingestion - "The Eyes and Ears" Upgrade
-# Configures the vision (marker/deepseek) and audio (whisper) loaders
 universal_ingestion:
-  # Vision Settings - "The Eyes" - Layout-preserving PDF conversion
   vision:
     enabled: true
-    # Primary loader selection: "auto", "mineru", "deepseek", or "marker"
-    primary_loader: "mineru"
-    # Individual loader configurations
+    primary_loader: mineru
     loaders:
       mineru:
         enabled: true
@@ -148,68 +148,56 @@ universal_ingestion:
         use_gpu: true
       deepseek:
         enabled: true
-        model_name: "deepseek-ai/DeepSeek-OCR-2"
-        device: "auto" # "cuda", "cpu", or "auto"
+        model_name: deepseek-ai/DeepSeek-OCR-2
+        device: auto
         max_new_tokens: 4096
         batch_size: 1
-        force_deepseek_cpu: false # Allow DeepSeek on CPU if true
-        torch_dtype: "float16"
+        force_deepseek_cpu: false
+        torch_dtype: float16
         cpu_num_workers: 4
       marker:
         enabled: false
         batch_multiplier: 2
-        max_pages: null # null = all pages, or set to limit (e.g., 100)
-        start_page: null # null = start from beginning
-        lang: null # null = auto-detect language
+        max_pages: null
+        start_page: null
+        lang: null
         extract_images: false
         force_vision_mode: false
         use_gpu: true
-
-  # Audio Settings - "The Ears" - Audio/video transcription
   audio:
     enabled: true
-    # Whisper model configuration
-    # Options: tiny, base, small, medium, large
-    # tiny = fastest, least accurate
-    # base = balanced (recommended)
-    # large = slowest, most accurate (requires powerful GPU)
     whisper_model: base
-    # Processing options
-    language: null # null = auto-detect, or specify (e.g., "en", "es", "fr")
-    task: transcribe # Options: transcribe, translate (to English)
-    # Download settings
+    language: null
+    task: transcribe
     download_dir: ./data/temp_audio
-    keep_downloads: false # Keep downloaded YouTube audio files
-    max_duration_seconds: 7200 # Max 2 hours per video (0 = unlimited)
-    # Supported formats
+    keep_downloads: false
+    max_duration_seconds: 7200
     supported_audio_formats:
-      - .mp3
-      - .wav
-      - .m4a
-      - .flac
-      - .aac
-      - .ogg
+    - .mp3
+    - .wav
+    - .m4a
+    - .flac
+    - .aac
+    - .ogg
     supported_video_formats:
-      - .mp4
-      - .avi
-      - .mkv
-      - .mov
-      - .webm
-    # YouTube settings
-    youtube_audio_quality: 192 # Audio bitrate in kbps
-    youtube_max_resolution: 720 # Video resolution for fallback (not used for audio)
-    # Transcription options
-    include_timestamps: true # Include [MM:SS] timestamps in output
-    segment_length: 30 # Approximate segment length in seconds
+    - .mp4
+    - .avi
+    - .mkv
+    - .mov
+    - .webm
+    youtube_audio_quality: 192
+    youtube_max_resolution: 720
+    include_timestamps: true
+    segment_length: 30
 tuning:
   chunk_sizes_to_test:
-    - 256
-    - 512
-    - 1024
+  - 256
+  - 512
+  - 1024
   max_tokens_to_test:
-    - 256
-    - 512
-    - 1024
+  - 256
+  - 512
+  - 1024
   test_query: What is this document about?
   target_retrieval_time_seconds: 5.0
   target_generation_time_seconds: 60.0
@@ -227,22 +215,11 @@ audit:
     max_context_length: 4000
     warning_threshold: 1
 api:
-  # WARNING: API key must be set via environment variable in production!
-  # Generate a secure key: python -c "import secrets; print('sk-alp-' + secrets.token_urlsafe(32))"
-  # Set in your environment: export ALP_API_KEY=your-secure-key
-  # Or create a .env file (see .env.example) - NEVER commit .env to version control
-  #
-  # For development, you can set ALP_API_KEY in your shell:
-  #   Windows: set ALP_API_KEY=sk-alp-your-key-here
-  #   Linux/Mac: export ALP_API_KEY=sk-alp-your-key-here
-  #
-  # api_key is intentionally NOT set here - it must come from environment
-  # The application will fail to start if ALP_API_KEY is not set
   allowed_origins:
-    - http://localhost:3000
-    - http://127.0.0.1:3000
-    - http://localhost:3001
-    - http://127.0.0.1:3001
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+  - http://localhost:3001
+  - http://127.0.0.1:3001
   host: 0.0.0.0
   port: 8000
 clara:
@@ -257,40 +234,32 @@ clara:
   compression_quality: 0.85
   auto_switch_threshold: 8192
   use_hybrid_mode: true
-
-# PageIndex Configuration - Hierarchical Retrieval System
-# Reduces noise by searching parents (pages/segments) first, then children (chunks)
 pageindex:
   enabled: true
-  top_k_parents: 5 # How many pages/files to search in Step 1
-  top_k_children: 10 # How many chunks to extract from those pages in Step 2
-  fallback_to_flat: true # Fall back to standard search if no parent data found
-  summarization_strategy: "smart_truncate" # Options: smart_truncate, full_text
-  summary_max_length: 1000 # Maximum chars for parent summary
-
-# Code Loader Configuration - "Universal Input" for Code Repositories
+  top_k_parents: 5
+  top_k_children: 10
+  fallback_to_flat: true
+  summarization_strategy: smart_truncate
+  summary_max_length: 1000
 code_loader:
   enabled: true
-  include_code_body: false # If true, reads all code lines. If false, only docstrings/comments.
+  include_code_body: false
   ignored_directories:
-    - ".git"
-    - "__pycache__"
-    - "venv"
-    - ".venv"
-    - "node_modules"
-    - ".idea"
-    - ".vscode"
-    - "dist"
-    - "build"
+  - .git
+  - __pycache__
+  - venv
+  - .venv
+  - node_modules
+  - .idea
+  - .vscode
+  - dist
+  - build
   supported_extensions:
-    - ".py"
-    - ".js"
-    - ".ts"
-    - ".java"
-    - ".md"
-
-# Multi-Perspective Intelligence System Configuration
-# Extracts pro/con/neutral perspectives and detects conflicts
+  - .py
+  - .js
+  - .ts
+  - .java
+  - .md
 perspectives:
   enabled: true
   extraction_batch_size: 10
@@ -298,35 +267,27 @@ perspectives:
   max_retries: 3
   retry_delay_seconds: 2
   cache_enabled: true
-
-  # Confidence calculation weights (must sum to 1.0)
   confidence:
     weight_vector_similarity: 0.25
-    weight_source_authority: 0.30
+    weight_source_authority: 0.3
     weight_extraction_quality: 0.25
-    weight_perspective_clarity: 0.20
-
-  # Source authority scoring rubric
+    weight_perspective_clarity: 0.2
   source_authority:
-    arxiv: 0.90
+    arxiv: 0.9
     youtube_verified: 0.75
-    youtube_general: 0.60
-    pdf_academic: 0.80
-    pdf_general: 0.70
-    web: 0.50
+    youtube_general: 0.6
+    pdf_academic: 0.8
+    pdf_general: 0.7
+    web: 0.5
     audio: 0.55
     video: 0.55
     code: 0.65
-
-  # Conflict detection settings
   conflict_detection:
     similarity_threshold: 0.85
     min_confidence: 0.7
     min_chunks_per_cluster: 2
     max_clusters_per_domain: 100
     cache_enabled: true
-
-  # Domain learning settings
   domains:
     domains_dir: data/domains
     auto_fetch_enabled: true
