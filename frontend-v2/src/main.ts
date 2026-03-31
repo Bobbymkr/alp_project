@@ -87,6 +87,9 @@ function initializeApp(): void {
   // Explicitly register custom elements before use
   defineComponent('alp-header', AlpHeader);
   defineComponent('alp-menu', AlpMenu);
+  defineComponent('alp-dashboard', AlpDashboard);
+  defineComponent('alp-settings', AlpSettings);
+  defineComponent('alp-maintenance', AlpMaintenance);
   // Web components registered via decorators internally should be fine or defined in their files
 
 

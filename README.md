@@ -16,7 +16,7 @@
 
 ---
 
-## 🏆 Why ALP?
+## Why ALP?
 
 | Feature | ALP | Typical Solutions |
 |---------|-----|-------------------|
@@ -37,7 +37,7 @@
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
 *(Replace these placeholders with actual screenshots of your application before submitting)*
 
@@ -49,16 +49,16 @@
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
-### 🔒 **Privacy-First Architecture**
+### **Privacy-First Architecture**
 
 - **100% Offline Operation** - No data leaves your system
 - **Local AI Processing** - Models run on your hardware
 - **Encrypted Backups** - Military-grade encryption for data protection
 - **Secure Authentication** - bcrypt-based security with rate limiting
 
-### 🧠 **Advanced RAG System**
+### **Advanced RAG System**
 
 - **Verifiable Answers** - Source citations with every response
 - **Smart Retrieval** - Semantic search with configurable similarity thresholds
@@ -67,14 +67,14 @@
 - **Deep Context via CLARA** - Dual-collection architecture for 50+ page documents
 - **Smart Context Routing** - Automatically chooses standard vs deep retrieval based on query complexity
 
-### 📚 **Document Intelligence**
+### **Document Intelligence**
 
 - **Multi-Format Support** - PDF processing with metadata extraction
 - **Smart Chunking** - Intelligent text segmentation for optimal context
 - **Duplicate Detection** - SHA256-based file hashing prevents reprocessing
 - **Batch Processing** - Efficient handling of large document collections
 
-### 🌐 **Multi-Perspective Intelligence**
+### **Multi-Perspective Intelligence**
 
 - **Perspective Extraction** - Automatically identifies pro/con/neutral viewpoints
 - **Conflict Detection** - Finds opposing perspectives and debates
@@ -83,7 +83,7 @@
 - **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and domain management
 - **Interactive UI Components** - Confidence bars, conflict cards, perspectives panel
 
-### 🧪 **PDF Benchmarking Suite**
+### **PDF Benchmarking Suite**
 
 - **Comprehensive Testing** - Benchmarks 7 PDF extraction tools for RAG applications
 - **Key Metrics** - Evaluates text/table extraction, OCR accuracy, and Markdown conversion
@@ -91,9 +91,9 @@
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### ⚠️ Security Notice
+### Security Notice
 
 **Before deploying to production:**
 
@@ -151,17 +151,17 @@ alp
 
 ---
 
-## 📖 Usage
+## Usage
 
-### 🎯 How It Works - User Flow
+### How It Works - User Flow
 
-*💡 To view the user flow diagram, generate it with Graphviz:*
+*To view the user flow diagram, generate it with Graphviz:*
 
 ```bash
 dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
 ```
 
-### 🎨 Generating Diagrams
+### Generating Diagrams
 
 To generate the SVG diagram from the .dot source:
 
@@ -174,7 +174,7 @@ chmod +x scripts/generate_diagrams.sh
 dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
 ```
 
-### 📝 Step-by-Step Guide
+### Step-by-Step Guide
 
 1. **Start the System**
 
@@ -192,14 +192,14 @@ dot -Tsvg docs/diagrams/usage_flow.dot -o docs/diagrams/usage_flow.svg
 3. **Start Chatting**
 
    ```
-   📝 What was the main point in Chapter 3?
-   💬 Answer: Based on your documents, Chapter 3 discusses...
-      📄 Source: book1.pdf (page 45)
+   What was the main point in Chapter 3?
+   Answer: Based on your documents, Chapter 3 discusses...
+      Source: book1.pdf (page 45)
    
-   📝 Compare the theories from document A and B
-   💬 Answer: According to your documents...
-      📄 Source: docA.pdf (page 12)
-      📄 Source: docB.pdf (page 8)
+   Compare the theories from document A and B
+   Answer: According to your documents...
+      Source: docA.pdf (page 12)
+      Source: docB.pdf (page 8)
    ```
 
 ### CLI Interface
@@ -308,33 +308,33 @@ See docs/frontend/START_HERE.md for detailed frontend documentation.
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   CLI/Web UI   │────│  Application   │────│   Data Layer    │
-│   Interface    │    │    Layer       │    │   (ChromaDB)   │
+│   CLI/Web UI    │────│  Application    │────│   Data Layer    │
+│   Interface     │    │    Layer        │    │   (ChromaDB)    │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │                       │
          ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Rich UI      │    │ Business Logic │    │ Vector Storage  │
-│  FastAPI Web   │    │  (Chat/Ingest) │    │ + Metadata     │
+│   Rich UI       │    │ Business Logic  │    │ Vector Storage  │
+│  FastAPI Web    │    │  (Chat/Ingest)  │    │ + Metadata      │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
 ### Core Components
 
-- **🧠 Chat Engine** (`src/chat.py`) - RAG-based question answering
-- **📚 Ingestion Pipeline** (`src/ingest.py`) - Document processing
-- **🔐 Security Manager** (`src/security.py`) - Authentication & encryption
-- **📊 Analytics** (`src/analytics.py`) - Performance monitoring
-- **🧬 CLARA Deep Context** (`src/ingest.py`, `src/chat.py`) - Deep compression and dual-collection retrieval for long-context questions
-- **🛠️ Utilities** (`src/utils.py`) - Configuration & helpers
+- **Chat Engine** (`src/chat.py`) - RAG-based question answering
+- **Ingestion Pipeline** (`src/ingest.py`) - Document processing
+- **Security Manager** (`src/security.py`) - Authentication & encryption
+- **Analytics** (`src/analytics.py`) - Performance monitoring
+- **CLARA Deep Context** (`src/ingest.py`, `src/chat.py`) - Deep compression and dual-collection retrieval for long-context questions
+- **Utilities** (`src/utils.py`) - Configuration & helpers
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
 ### Environment Variables
 
@@ -356,7 +356,7 @@ LOG_LEVEL=INFO
 
 ---
 
-## 🔧 Advanced Configuration
+## Advanced Configuration
 
 ### Performance Tuning
 
@@ -400,7 +400,7 @@ clara:
 
 ---
 
-## 📊 Performance Metrics
+## Performance Metrics
 
 **With Recent Optimizations (v4.0.0+):**
 
@@ -421,7 +421,7 @@ clara:
 
 ---
 
-## 🧪 Testing
+## Testing
 
 ```bash
 # Run all tests
@@ -438,7 +438,7 @@ pytest tests/e2e/
 
 ---
 
-## 📦 Deployment
+## Deployment
 
 ### Docker Production
 
@@ -458,7 +458,7 @@ docker-compose -f docker-compose.ssl.yml up -d
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create feature branch (`git checkout -b feature/amazing-feature`)
@@ -482,19 +482,19 @@ mypy src/
 
 ---
 
-## 📚 Documentation
+## Documentation
 
-- [📖 User Guide](docs/USER_GUIDE.md)
-- [👨‍💻 Developer Guide](docs/development/architecture.md)
-- [🚀 Deployment Guide](docs/DEPLOYMENT.md)
-- [📋 API Documentation](docs/interfaces/api-quickstart.md)
-- [🔧 Configuration Reference](docs/configuration/config-reference.md)
-- [⚡ Performance & Testing Report](docs/archive/PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
-- [🎨 Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
+- [User Guide](docs/USER_GUIDE.md)
+- [Developer Guide](docs/development/architecture.md)
+- [Deployment Guide](docs/DEPLOYMENT.md)
+- [API Documentation](docs/interfaces/api-quickstart.md)
+- [Configuration Reference](docs/configuration/config-reference.md)
+- [Performance & Testing Report](docs/archive/PERFORMANCE_TESTING_REPORT.md) - Recent optimizations
+- [Frontend-v2 Guide](frontend-v2/README.md) - New frontend with React/Vite
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### Common Issues
 
@@ -522,13 +522,13 @@ chmod 600 data/.password_hash
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - [ChromaDB](https://github.com/chroma-core/chroma) - Vector database
 - [LangChain](https://github.com/langchain-ai/langchain) - RAG framework
@@ -539,11 +539,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-## 📞 Support
+## Support
 
 - [Bug Reports](https://github.com/Bobbymkr/Learning_Partner/issues)
 - [Discussions](https://github.com/Bobbymkr/Learning_Partner/discussions)
-- [Email](mailto:bobby@example.com)
+- [Email](mailto:bobbym9189@gmail.com)
 
 ---
 
@@ -557,8 +557,8 @@ See docs/archive/FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about
 
 **[Star this repo if it helped you!]**
 
-Made with care by [Bobby Kumar](https://github.com/Bobbymkr)
+Made with care by [Bobby](https://github.com/Bobbymkr)
 
-Last Updated: February 23, 2026
+Last Updated: March 30, 2026
 
 </div>
