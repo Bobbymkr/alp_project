@@ -241,12 +241,20 @@ class NavigationStore {
 
   // Navigation Actions
   navigateTo(view: ViewType): void {
-    if (this.state.currentView === view) return;
+    if (this.state.currentView === view) {
+      if (this.state.isMenuOpen) {
+        this.closeMenu();
+      }
+      return;
+    }
 
     const prevState = { ...this.state };
     this.state.currentView = view;
     this.state.viewHistory = [...this.state.viewHistory, view].slice(-10);
-    this.state.isMenuOpen = false;
+    
+    if (this.state.isMenuOpen) {
+      this.closeMenu();
+    }
 
     this.notifyListeners('viewChanged', { view, prevView: prevState.currentView });
     this.persistNavigation();
@@ -285,7 +293,11 @@ class NavigationStore {
   openModal(type: 'settings' | 'export'): void {
     this.state.isModalOpen = true;
     this.state.modalType = type;
-    this.state.isMenuOpen = false;
+    
+    if (this.state.isMenuOpen) {
+      this.closeMenu();
+    }
+    
     this.notifyListeners('modalOpened', { type });
   }
 
