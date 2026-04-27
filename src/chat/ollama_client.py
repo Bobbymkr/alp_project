@@ -21,6 +21,8 @@ import logging
 import time
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
+from src.runtime_policy import require_local_url
+
 try:
     import httpx
 
@@ -109,6 +111,7 @@ class OllamaClient:
         timeout_seconds: int = 120,
         system_prompt: Optional[str] = None,
         api_key: Optional[str] = None,
+        local_only_mode: bool = True,
     ):
         """
         Initialize Ollama client.
@@ -129,6 +132,12 @@ class OllamaClient:
             )
 
         self.base_url = base_url.rstrip("/")
+        self.local_only_mode = local_only_mode
+        require_local_url(
+            {"privacy": {"local_only_mode": self.local_only_mode}},
+            self.base_url,
+            "Remote LLM endpoint",
+        )
         self.model_name = model_name
         self.embedding_model = embedding_model
         self.temperature = temperature
@@ -704,7 +713,8 @@ class OllamaClient:
             max_tokens=llm_config.get("max_tokens", 2048),
             timeout_seconds=llm_config.get("timeout_seconds", 120),
             system_prompt=llm_config.get("system_prompt"),
-            api_key=llm_config.get("api_key")
+            api_key=llm_config.get("api_key"),
+            local_only_mode=config.get("privacy", {}).get("local_only_mode", True),
         )
 
     def __repr__(self) -> str:

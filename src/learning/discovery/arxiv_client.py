@@ -18,6 +18,7 @@ from .base import (
     NetworkError,
     RateLimitError,
 )
+from src.source_taxonomy import ContentSourceType
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +208,7 @@ class ArxivClient(DiscoveryClientBase):
     ) -> DiscoveredResource:
         return DiscoveredResource(
             id=f"arxiv:{paper.id}",
-            source_type="arxiv",
+            source_type=ContentSourceType.ARXIV.value,
             title=paper.title,
             url=paper.pdf_url or paper.arxiv_url,
             author_or_channel=", ".join(paper.authors[:3])

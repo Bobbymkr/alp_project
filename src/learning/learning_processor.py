@@ -62,6 +62,7 @@ from src.learning.models import (
     DeletionLog,
     SourceType,
 )
+from src.source_taxonomy import get_extraction_kind_for_discovery_source
 
 logger = logging.getLogger(__name__)
 
@@ -328,26 +329,10 @@ Output the JSON only, no other text."""
 
         Handles different source types appropriately.
         """
-        source_type = resource.source_type
-
-        if source_type in [SourceType.ARXIV_CATEGORY, SourceType.ARXIV_AUTHOR]:
-            return await self._extract_from_url(resource.url, "pdf")
-
-        elif source_type in [SourceType.YOUTUBE_CHANNEL, SourceType.YOUTUBE_PLAYLIST]:
-            return await self._extract_from_url(resource.url, "video")
-
-        elif source_type == SourceType.PODCAST_RSS:
-            return await self._extract_from_url(resource.url, "audio")
-
-        elif source_type in [SourceType.BLOG_RSS, SourceType.WEB_DOMAIN]:
-            return await self._extract_from_url(resource.url, "web")
-
-        elif source_type == SourceType.MANUAL_UPLOAD:
-            return await self._extract_from_url(resource.url, "auto")
-
-        else:
-            logger.warning(f"Unknown source type: {source_type}")
-            return None
+        content_type = get_extraction_kind_for_discovery_source(resource.source_type)
+        if content_type == "auto" and resource.source_type != SourceType.MANUAL_UPLOAD:
+            logger.warning(f"Unknown source type: {resource.source_type}")
+        return await self._extract_from_url(resource.url, content_type)
 
     async def _extract_from_url(
         self,

@@ -23,7 +23,7 @@ Usage:
 
 import logging
 from datetime import datetime
-from typing import Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,11 +35,17 @@ from src.learning.models import (
     DiscoveredResource as DBResource,
     ResourceStatus,
 )
+from src.runtime_policy import require_network_opt_in
+from src.source_taxonomy import ContentSourceType
 
 from .base import DiscoveredResource
 from .arxiv_client import ArxivClient
 from .youtube_client import YouTubeClient
-from .podcast_client import PodcastClient
+
+try:
+    from .podcast_client import PodcastClient
+except ImportError:
+    PodcastClient = Any  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +171,7 @@ class ResourceFinder:
                 for paper in papers:
                     resource = DiscoveredResource(
                         id=f"arxiv:{paper.id}",
-                        source_type="arxiv",
+                        source_type=ContentSourceType.ARXIV.value,
                         title=paper.title,
                         url=paper.pdf_url or paper.arxiv_url,
                         author_or_channel=", ".join(paper.authors[:3]),
@@ -208,7 +214,7 @@ class ResourceFinder:
                 for video in videos:
                     resource = DiscoveredResource(
                         id=f"youtube:{video.video_id}",
-                        source_type="youtube",
+                        source_type=ContentSourceType.YOUTUBE.value,
                         title=video.title,
                         url=video.video_url,
                         author_or_channel=video.channel_title,
@@ -239,7 +245,7 @@ class ResourceFinder:
                     for video in videos:
                         resource = DiscoveredResource(
                             id=f"youtube:{video.video_id}",
-                            source_type="youtube",
+                            source_type=ContentSourceType.YOUTUBE.value,
                             title=video.title,
                             url=video.video_url,
                             author_or_channel=video.channel_title,
@@ -288,7 +294,7 @@ class ResourceFinder:
                         for episode in episodes:
                             resource = DiscoveredResource(
                                 id=f"podcast:{episode.id}",
-                                source_type="podcast",
+                                source_type=ContentSourceType.AUDIO.value,
                                 title=f"{episode.podcast_name}: {episode.title}",
                                 url=episode.audio_url,
                                 author_or_channel=episode.author
@@ -326,6 +332,8 @@ class ResourceFinder:
         Returns:
             List of discovered resources
         """
+        require_network_opt_in(self.config, "Remote discovery")
+
         # Get decomposition
         decomposition = goal.decomposition
         if not decomposition:
@@ -425,6 +433,8 @@ class ResourceFinder:
         Returns:
             List of discovered resources
         """
+        require_network_opt_in(self.config, "Remote discovery")
+
         source_types = source_types or ["arxiv", "youtube", "podcast"]
 
         all_resources = []

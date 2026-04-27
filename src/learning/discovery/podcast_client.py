@@ -30,6 +30,7 @@ from .base import (
     DiscoveredResource,
     NetworkError,
 )
+from src.source_taxonomy import ContentSourceType
 
 logger = logging.getLogger(__name__)
 
@@ -411,7 +412,7 @@ class PodcastClient(DiscoveryClientBase):
         """Convert PodcastEpisode to generic DiscoveredResource."""
         return DiscoveredResource(
             id=f"podcast:{episode.id}",
-            source_type="podcast",
+            source_type=ContentSourceType.AUDIO.value,
             title=f"{episode.podcast_name}: {episode.title}",
             url=episode.audio_url,
             author_or_channel=episode.author or episode.podcast_name,

@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
+from src.runtime_policy import require_local_url
+
 logger = logging.getLogger(__name__)
 
 # Try to import yt-dlp for YouTube downloading
@@ -136,6 +138,8 @@ class AudioVideoLoader:
 
         # Determine source type
         source_type = self._detect_source_type(source)
+        if source_type in {"youtube", "url"}:
+            require_local_url(self.config, source, "Remote audio/video ingestion")
 
         # Get audio file
         if source_type == "youtube":

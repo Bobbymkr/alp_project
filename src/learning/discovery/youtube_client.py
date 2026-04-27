@@ -30,6 +30,7 @@ from .base import (
     NetworkError,
     RateLimitError,
 )
+from src.source_taxonomy import ContentSourceType
 
 logger = logging.getLogger(__name__)
 
@@ -394,7 +395,7 @@ class YouTubeClient(DiscoveryClientBase):
         """Convert YouTubeVideo to generic DiscoveredResource."""
         return DiscoveredResource(
             id=f"youtube:{video.video_id}",
-            source_type="youtube",
+            source_type=ContentSourceType.YOUTUBE.value,
             title=video.title,
             url=video.video_url,
             author_or_channel=video.channel_title,

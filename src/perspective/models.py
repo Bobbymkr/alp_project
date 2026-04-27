@@ -16,6 +16,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional, Union
 
+from src.source_taxonomy import ContentSourceType, detect_content_source_type
+
 
 class PerspectiveType(str, Enum):
     """Perspective classification types for content analysis."""
@@ -37,19 +39,7 @@ class StanceType(str, Enum):
     NEUTRAL = "neutral"
 
 
-class SourceType(str, Enum):
-    """Source types for authority scoring."""
-
-    ARXIV = "arxiv"
-    YOUTUBE = "youtube"
-    YOUTUBE_VERIFIED = "youtube_verified"
-    PDF = "pdf"
-    PDF_ACADEMIC = "pdf_academic"
-    WEB = "web"
-    CODE = "code"
-    AUDIO = "audio"
-    VIDEO = "video"
-    UNKNOWN = "unknown"
+SourceType = ContentSourceType
 
 
 class DomainStatus(str, Enum):
@@ -281,33 +271,7 @@ class SourceAuthority:
         Returns:
             Detected source type string
         """
-        if metadata:
-            explicit_type = metadata.get("source_type", "")
-            if explicit_type:
-                return explicit_type
-
-        path_lower = source_path.lower()
-
-        if "arxiv.org" in path_lower:
-            return SourceType.ARXIV.value
-        elif "youtube.com" in path_lower or "youtu.be" in path_lower:
-            if metadata and metadata.get("channel_verified"):
-                return SourceType.YOUTUBE_VERIFIED.value
-            return SourceType.YOUTUBE.value
-        elif path_lower.endswith(".pdf"):
-            if metadata and metadata.get("publisher_type") == "academic":
-                return SourceType.PDF_ACADEMIC.value
-            return SourceType.PDF.value
-        elif path_lower.startswith(("http://", "https://")):
-            return SourceType.WEB.value
-        elif any(path_lower.endswith(ext) for ext in [".mp3", ".wav", ".m4a", ".flac"]):
-            return SourceType.AUDIO.value
-        elif any(path_lower.endswith(ext) for ext in [".mp4", ".avi", ".mkv", ".mov"]):
-            return SourceType.VIDEO.value
-        elif any(path_lower.endswith(ext) for ext in [".py", ".js", ".ts", ".java"]):
-            return SourceType.CODE.value
-
-        return SourceType.UNKNOWN.value
+        return detect_content_source_type(source_path, metadata).value
 
 
 @dataclass
