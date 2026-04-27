@@ -31,6 +31,10 @@ from src.cli import ALPCLI
 from src.ingest import IngestionOrchestrator
 from src.security import SecurityManager
 from src.utils import calculate_file_hash
+from src.learning.graph_factory import (
+    connect_legacy_knowledge_graph_provider,
+    create_legacy_knowledge_graph_provider,
+)
 from src.services.ingest_service import IngestService
 from src.services.chat_service import ChatService
 from src.services.audit_service import AuditService
@@ -142,9 +146,9 @@ class ALPBusinessLogic:
         import time
         import hashlib
         from src.ingestion.course_loader import CourseLoader
-        from src.ingest import TextChunker, ChromaDBManager, EmbeddingGenerator
+        from src.ingest import TextChunker, EmbeddingGenerator
+        from src.interfaces.factories import create_vector_store_from_config
         from src.retriever.document_tree_builder import DocumentTreeBuilder
-        from src.learning.knowledge_graph import KnowledgeGraphProvider
         from src.learning.source_manager import SourceManager
 
         start_time = time.time()
@@ -172,19 +176,12 @@ class ALPBusinessLogic:
                 
             text_chunker = TextChunker(self.config, self.logger)
             embedding_generator = EmbeddingGenerator(self.config, self.logger)
-            chroma_manager = ChromaDBManager(self.config, self.logger)
+            chroma_manager = create_vector_store_from_config(self.config, self.logger)
             source_manager = SourceManager(self.config, self.logger)
             
-            kg_config = self.config.get("knowledge_graph", {})
-            if kg_config.get("provider", "networkx") == "neo4j":
-                from src.learning.graph_neo4j import GraphNeo4j
-                kg_provider = GraphNeo4j(self.config, self.logger)
-            else:
-                from src.learning.graph_networkx import GraphNetworkX
-                kg_provider = GraphNetworkX(self.config, self.logger)
-            
-            if not kg_provider.is_connected():
-                kg_provider.connect()
+            kg_provider = connect_legacy_knowledge_graph_provider(
+                create_legacy_knowledge_graph_provider(self.config, self.logger)
+            )
                 
             tree_builder = DocumentTreeBuilder(kg_provider, self.logger)
             stored_chunks = 0

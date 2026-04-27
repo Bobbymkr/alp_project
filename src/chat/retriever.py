@@ -9,64 +9,12 @@ Phase: 4 — Retrieval + Synthesis
 import logging
 from typing import Any, Dict, List, Optional
 
+from src.interfaces.factories import (
+    create_fallback_manager,
+    create_knowledge_graph_provider,
+    create_vector_store_from_collection,
+)
 from src.retriever.graph_retriever import GraphRetriever
-from src.retriever.vector_store import VectorStore
-from src.learning.knowledge_graph import KnowledgeGraphProvider
-
-try:
-    from src.learning.graph_neo4j import GraphNeo4j
-    from src.learning.graph_networkx import GraphNetworkX
-except ImportError:
-    pass
-
-
-class SimpleVectorStoreWrapper(VectorStore):
-    """Wraps ChromaDB to match VectorStore interface expectations."""
-
-    def __init__(self, collection):
-        self.collection = collection
-
-    def similarity_search(self, query: str, k: int = 4) -> List[Dict[str, Any]]:
-        results = self.collection.query(
-            query_texts=[query],
-            n_results=k,
-            include=["documents", "metadatas", "distances"],
-        )
-        out = []
-        if results and results.get("documents"):
-            for i, doc in enumerate(results["documents"][0]):
-                out.append(
-                    {
-                        "page_content": doc,
-                        "metadata": results["metadatas"][0][i]
-                        if results.get("metadatas")
-                        else {},
-                        "score": 1.0
-                        - (
-                            results["distances"][0][i]
-                            if results.get("distances")
-                            else 0.0
-                        ),
-                    }
-                )
-        return out
-
-    def add_texts(
-        self,
-        texts: List[str],
-        metadatas: Optional[List[Dict[str, Any]]] = None,
-        ids: Optional[List[str]] = None,
-    ) -> List[str]:
-        raise NotImplementedError("Wrapper is read-only for retrieval")
-
-    def connect(self) -> bool:
-        return True
-
-    def delete_by_metadata(self, filter_dict: Dict[str, Any]) -> bool:
-        raise NotImplementedError("Wrapper is read-only for retrieval")
-
-    def get_collection_stats(self) -> Dict[str, Any]:
-        return {"documents": self.collection.count()}
 
 
 class Retriever:
@@ -114,13 +62,11 @@ class Retriever:
         self.fallback_manager: Any = None
         self.kg_provider: Any = None
         self.graph_retriever: Any = None
-        try:
-            from src.clara_fallback import CLARAFallbackManager
-
-            if self.clara_enabled:
-                self.fallback_manager = CLARAFallbackManager(config, logger)
-        except ImportError:
-            pass
+        if self.clara_enabled:
+            try:
+                self.fallback_manager = create_fallback_manager(config, logger)
+            except ImportError:
+                pass
 
     def set_collection(self, collection: Any) -> None:
         """Set ChromaDB collection and initialize the intelligent graph retriever."""
@@ -130,20 +76,27 @@ class Retriever:
     def set_chroma_client(self, client: Any) -> None:
         self.chroma_client = client
 
-    def _init_kg_provider(self) -> KnowledgeGraphProvider:
+    def _init_kg_provider(self) -> Any:
         """Initialize the configured Knowledge Graph provider."""
-        kg_config = self.config.get("knowledge_graph", {})
-        provider_type = kg_config.get("provider", "networkx")
-
         try:
-            if provider_type == "neo4j":
-                return GraphNeo4j(self.config, self.logger)
-            else:
-                return GraphNetworkX(self.config, self.logger)
+            return create_knowledge_graph_provider(
+                self.config,
+                self.logger,
+                connect=True,
+            )
         except Exception as e:
             self.logger.error(f"Failed to initialize KG provider: {e}")
-            # Fallback to pure mock/empty provider gracefully
-            return GraphNetworkX(self.config, self.logger)
+            return create_knowledge_graph_provider(
+                {
+                    **self.config,
+                    "knowledge_graph": {
+                        **self.config.get("knowledge_graph", {}),
+                        "provider": "networkx",
+                    },
+                },
+                self.logger,
+                connect=True,
+            )
 
     def init_graph_retriever(self):
         """Build the three-tier retriever once the collection is available."""
@@ -151,7 +104,11 @@ class Retriever:
             return
 
         self.kg_provider = self._init_kg_provider()
-        vector_store = SimpleVectorStoreWrapper(self.collection)
+        vector_store = create_vector_store_from_collection(
+            self.collection,
+            client=self.chroma_client,
+            collection_name=self.collection_name,
+        )
         self.graph_retriever = GraphRetriever(
             self.config, self.kg_provider, vector_store, self.logger
         )

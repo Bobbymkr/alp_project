@@ -17,6 +17,9 @@ import logging
 import time
 from typing import Any, Dict, Optional
 
+from src.interfaces.factories import create_llm_client
+from src.interfaces.llm_client import ABCLLMClient, LLMConfig
+
 try:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
@@ -26,7 +29,7 @@ except ImportError:
     TRANSFORMERS_AVAILABLE = False
 
 try:
-    from src.chat.ollama_client import OllamaClient, OllamaClientError
+    from src.chat.ollama_client import OllamaClientError
 
     OLLAMA_AVAILABLE = True
 except ImportError:
@@ -59,7 +62,7 @@ class OllamaGenerator:
         """
         self.config = config
         self.logger = logger
-        self.client: Optional[OllamaClient] = None
+        self.client: Optional[ABCLLMClient] = None
 
         llm_config = config.get("llm", {})
         self.temperature = llm_config.get("temperature", 0.1)
@@ -75,17 +78,22 @@ class OllamaGenerator:
             True if Ollama is reachable and the model is ready.
         """
         try:
-            self.client = OllamaClient.from_config(self.config)
+            self.client = create_llm_client(self.config)
 
-            mode_text = "CLOUD (Auth)" if self.client.api_key else "LOCAL (No Auth)"
-            print(f"\n[INFO] Connecting to {mode_text} Ollama at {self.client.base_url}...")
+            mode_text = (
+                "CLOUD (Auth)"
+                if getattr(self.client, "api_key", None)
+                else "LOCAL (No Auth)"
+            )
+            base_url = getattr(self.client, "base_url", "unknown")
+            print(f"\n[INFO] Connecting to {mode_text} Ollama at {base_url}...")
 
-            if not self.client.health_check():
+            if not getattr(self.client, "health_check", lambda: False)():
                 print(
-                    f"[FAIL] Cannot connect to Ollama at {self.client.base_url}\n"
+                    f"[FAIL] Cannot connect to Ollama at {base_url}\n"
                     f"  Please ensure Ollama is running: ollama serve"
                 )
-                self.logger.error(f"Ollama health check failed at {self.client.base_url}")
+                self.logger.error(f"Ollama health check failed at {base_url}")
                 return False
 
             print("[PASS] Ollama connection verified")
@@ -93,18 +101,16 @@ class OllamaGenerator:
             # Check if model is available
             if not self.client.is_model_available():
                 print(
-                    f"[WARN] Model '{self.client.model_name}' not found.\n"
-                    f"  Pull it with: ollama pull {self.client.model_name}"
+                    f"[WARN] Model '{self.model_name}' not found.\n"
+                    f"  Pull it with: ollama pull {self.model_name}"
                 )
-                self.logger.warning(f"Model {self.client.model_name} not available")
+                self.logger.warning(f"Model {self.model_name} not available")
                 # Don't fail — model can be pulled later
                 # But mark as initialized since Ollama itself is working
 
             self._initialized = True
-            self.logger.info(
-                f"OllamaGenerator initialized: model={self.client.model_name}"
-            )
-            print(f"[PASS] OllamaGenerator ready (model: {self.client.model_name})\n")
+            self.logger.info(f"OllamaGenerator initialized: model={self.model_name}")
+            print(f"[PASS] OllamaGenerator ready (model: {self.model_name})\n")
             return True
 
         except Exception as e:
@@ -136,10 +142,16 @@ class OllamaGenerator:
         try:
             start_time = time.time()
 
-            answer = self.client.generate(
+            response = self.client.generate(
                 prompt=prompt,
+                config=LLMConfig(
+                    model=self.model_name,
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                ),
                 system_prompt=system_prompt,
             )
+            answer = response.text
 
             generation_time = time.time() - start_time
             self.logger.info(f"Answer generated via Ollama in {generation_time:.2f}s")
@@ -176,10 +188,22 @@ class OllamaGenerator:
         try:
             start_time = time.time()
 
-            answer = await self.client.generate_async(
-                prompt=prompt,
-                system_prompt=system_prompt,
-            )
+            if hasattr(self.client, "generate_async"):
+                answer = await self.client.generate_async(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                )
+            else:
+                response = self.client.generate(
+                    prompt=prompt,
+                    config=LLMConfig(
+                        model=self.model_name,
+                        temperature=self.temperature,
+                        max_tokens=self.max_tokens,
+                    ),
+                    system_prompt=system_prompt,
+                )
+                answer = response.text
 
             generation_time = time.time() - start_time
             self.logger.info(f"Answer generated via Ollama (async) in {generation_time:.2f}s")
@@ -205,7 +229,7 @@ class OllamaGenerator:
         return {
             "provider": "ollama",
             "model_name": self.model_name,
-            "base_url": self.client.base_url if self.client else None,
+            "base_url": getattr(self.client, "base_url", None) if self.client else None,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "initialized": self.is_initialized(),

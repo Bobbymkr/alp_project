@@ -16,9 +16,10 @@ import logging
 from typing import Any, Dict, List
 
 from src.chat.generator import create_generator
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider
+from src.interfaces.vector_store import ABCVectorStore
 from src.retriever.hierarchical_retriever import TreeReasoningRetriever
-from src.retriever.vector_store import VectorStore
 
 
 class GraphRetriever:
@@ -27,16 +28,19 @@ class GraphRetriever:
     def __init__(
         self,
         config: Dict[str, Any],
-        kg_provider: KnowledgeGraphProvider,
-        vector_store: VectorStore,
-        logger: logging.Logger
+        kg_provider: Any,
+        vector_store: ABCVectorStore,
+        logger: logging.Logger,
     ):
         self.config = config
-        self.kg = kg_provider
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.vector_store = vector_store
         self.logger = logger
         
-        self.tree_retriever = TreeReasoningRetriever(config, kg_provider, logger)
+        self.tree_retriever = TreeReasoningRetriever(config, self.kg, logger)
+        self.tree_retriever.vectorstore = vector_store
         self.generator = create_generator(config, logger)
         
         if not self.generator.initialize():
@@ -127,19 +131,15 @@ Output ONLY the exact category name in lowercase."""
 
     def _query_vector_store(self, query: str, k: int) -> List[Dict[str, Any]]:
         """Query the underlying embedding database."""
-        if not hasattr(self.vector_store, "similarity_search"):
-            self.logger.warning("VectorStore interface missing similarity_search.")
-            return []
-            
         try:
-            # Assumes vector store returns list of dicts with 'content' and 'metadata'
-            docs = self.vector_store.similarity_search(query, k=k)
+            docs = self.vector_store.search_by_text(query, k=k)
             # Format to unified output structure
             return [
                 {
-                    "content": d.get("page_content", ""), 
-                    "metadata": d.get("metadata", {}), 
-                    "source": "vector"
+                    "content": d.text,
+                    "metadata": d.metadata or {},
+                    "source": "vector",
+                    "score": 1.0 - d.score,
                 } 
                 for d in docs
             ]

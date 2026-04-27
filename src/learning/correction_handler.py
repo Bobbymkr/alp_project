@@ -11,14 +11,17 @@ Phase: 7 — User Interaction & Continuous Learning
 import logging
 from typing import Any, Dict, List
 
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider
 
 
 class CorrectionHandler:
     """Manages fact corrections, soft deletions, and cascading inference invalidation."""
 
-    def __init__(self, kg_provider: KnowledgeGraphProvider, logger: logging.Logger):
-        self.kg = kg_provider
+    def __init__(self, kg_provider: Any, logger: logging.Logger):
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.logger = logger
 
     def mark_fact_incorrect(self, fact_id: str, reason: str, user_id: str = "human") -> bool:

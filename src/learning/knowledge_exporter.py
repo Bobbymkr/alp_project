@@ -14,7 +14,8 @@ import os
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider
 from src.learning.synthesis_engine import SynthesisEngine
 from src.learning.domain_readiness import DomainReadiness
 from src.learning.perspective_balancer import PerspectiveBalancer
@@ -25,13 +26,15 @@ class KnowledgeExporter:
 
     def __init__(
         self,
-        kg_provider: KnowledgeGraphProvider,
+        kg_provider: Any,
         synthesis: SynthesisEngine,
         readiness: DomainReadiness,
         balancer: PerspectiveBalancer,
         logger: logging.Logger
     ):
-        self.kg = kg_provider
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.synthesis = synthesis
         self.readiness = readiness
         self.balancer = balancer
@@ -74,7 +77,7 @@ class KnowledgeExporter:
         else:
             for i, p in enumerate(insights, 1):
                 doc.append(f"### 2.{i} {p.get('type')}")
-                doc.append(f"> {p.get('description', '')}")
+                doc.append(f"> {p.get('insight') or p.get('description', '')}")
                 doc.append(f"*(Confidence: {p.get('confidence', 0.0) * 100:.0f}%)*")
         doc.append("")
         

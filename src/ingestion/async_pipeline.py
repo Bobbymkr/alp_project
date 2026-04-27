@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional
 from src.ingestion.pdf_processor import PDFProcessor
 from src.ingestion.text_chunker import TextChunker
 from src.ingestion.embedding_generator import EmbeddingGenerator
-from src.ingestion.chromadb_manager import ChromaDBManager
+from src.interfaces.factories import create_vector_store_from_config
 from src.ingestion.pipeline import (
     UniversalLoader,
     CLARADeepCompressor,
@@ -106,7 +106,7 @@ class AsyncIngestionPipeline:
         self.pdf_processor = PDFProcessor(config, logger)
         self.text_chunker = TextChunker(config, logger)
         self.embedding_generator = EmbeddingGenerator(config, logger)
-        self.chromadb_manager = ChromaDBManager(config, logger)
+        self.chromadb_manager = create_vector_store_from_config(config, logger)
         self.universal_loader = AsyncUniversalLoader(config, logger)
         self.clara_compressor = CLARADeepCompressor(config, logger)
 

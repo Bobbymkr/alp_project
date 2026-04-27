@@ -12,10 +12,13 @@ Usage:
 """
 
 import logging
-import os
 from typing import Any, Dict, List, Optional
 
-from src.learning.knowledge_graph import Edge, KnowledgeGraphProvider, Node
+from src.learning.graph_factory import (
+    connect_legacy_knowledge_graph_provider,
+    create_legacy_knowledge_graph_provider,
+)
+from src.learning.graph_contracts import Edge, KnowledgeGraphProvider, Node
 from src.learning.fact_extractor import FactExtractor
 
 
@@ -45,12 +48,9 @@ class KnowledgeGraphPopulator:
             return self.kg_provider is not None
 
         try:
-            from src.learning.graph_networkx import GraphNetworkX
-
-            self.kg_provider = GraphNetworkX(self.config, self.logger)
-
-            if not self.kg_provider.is_connected():
-                self.kg_provider.connect()
+            self.kg_provider = connect_legacy_knowledge_graph_provider(
+                create_legacy_knowledge_graph_provider(self.config, self.logger)
+            )
 
             if self.generator:
                 self.fact_extractor = FactExtractor(self.generator, self.logger)

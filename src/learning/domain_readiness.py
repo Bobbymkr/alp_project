@@ -11,14 +11,17 @@ Phase: 5 — Evaluation
 import logging
 from typing import Any, Dict, List, Optional
 
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider, KnowledgeGraphStats
 
 
 class DomainReadiness:
     """Evaluates how thoroughly the system understands a topic domain."""
 
-    def __init__(self, kg_provider: KnowledgeGraphProvider, logger: logging.Logger):
-        self.kg = kg_provider
+    def __init__(self, kg_provider: Any, logger: logging.Logger):
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.logger = logger
 
     def assess(self, domain_filter: Optional[str] = None) -> Dict[str, Any]:
@@ -31,10 +34,10 @@ class DomainReadiness:
             return self._empty_report()
             
         # Get raw stats from knowledge graph
-        stats = self.kg.get_graph_stats()
-        node_count = stats.get("nodes", 0)
-        edge_count = stats.get("edges", 0)
-        density = stats.get("density", 0.0)
+        stats = self.kg.get_stats()
+        node_count = stats.node_count
+        edge_count = stats.edge_count
+        density = self._calculate_density(stats)
         
         if node_count == 0:
             return self._empty_report()
@@ -70,11 +73,13 @@ class DomainReadiness:
         
         return report
 
-    def _identify_structural_gaps(self, stats: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def _identify_structural_gaps(
+        self, stats: KnowledgeGraphStats
+    ) -> List[Dict[str, Any]]:
         """Identify what the graph needs to reach 'mature' understanding."""
         gaps = []
-        nodes = stats.get("nodes", 0)
-        edges = stats.get("edges", 0)
+        nodes = stats.node_count
+        edges = stats.edge_count
         
         if nodes < 10:
             gaps.append({
@@ -117,3 +122,9 @@ class DomainReadiness:
             "gaps": [{"type": "Disconnected", "recommendation": "Connect to Graph Database"}],
             "status": "SPARSE"
         }
+
+    def _calculate_density(self, stats: KnowledgeGraphStats) -> float:
+        """Estimate directed density from interface stats."""
+        if stats.node_count <= 1:
+            return 0.0
+        return stats.edge_count / (stats.node_count * (stats.node_count - 1))

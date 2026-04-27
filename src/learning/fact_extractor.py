@@ -15,7 +15,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
-from src.learning.knowledge_graph import Edge, Node
+from src.learning.graph_contracts import Edge, Node
 
 
 class FactExtractor:

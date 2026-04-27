@@ -12,14 +12,21 @@ import hashlib
 import logging
 from typing import Any, Dict, List
 
-from src.learning.knowledge_graph import Edge, KnowledgeGraphProvider, Node
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import (
+    ABCKnowledgeGraphProvider,
+    EdgeData,
+    NodeData,
+)
 
 
 class DocumentTreeBuilder:
     """Builds a hierarchical document index in the Knowledge Graph."""
 
-    def __init__(self, kg_provider: KnowledgeGraphProvider, logger: logging.Logger):
-        self.kg = kg_provider
+    def __init__(self, kg_provider: Any, logger: logging.Logger):
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.logger = logger
 
     def build_tree(self, chunks: List[Dict[str, Any]], source_file: str) -> bool:
@@ -39,13 +46,14 @@ class DocumentTreeBuilder:
         doc_node_id = f"doc_{doc_id}"
         
         # 1. Add Document Node
-        doc_node = Node(
-            id=doc_node_id,
-            label=source_file.split("/")[-1].split("\\")[-1], # Basename
-            type="Document",
-            properties={"filepath": source_file, "total_chunks": len(chunks)}
+        self.kg.add_node(
+            doc_node_id,
+            NodeData(
+                label=source_file.split("/")[-1].split("\\")[-1],
+                node_type="Document",
+                metadata={"filepath": source_file, "total_chunks": len(chunks)},
+            ),
         )
-        self.kg.add_node(doc_node)
 
         # 1a. Check for Course/Collection hierarchy
         sample_meta = chunks[0].get("metadata", {})
@@ -55,29 +63,31 @@ class DocumentTreeBuilder:
 
         if collection_id and course_name:
             course_node_id = f"course_{hashlib.md5(collection_id.encode()).hexdigest()[:8]}"
-            course_node = Node(
-                id=course_node_id,
-                label=course_name,
-                type="Course",
-                properties={"collection_id": collection_id}
+            self.kg.add_node(
+                course_node_id,
+                NodeData(
+                    label=course_name,
+                    node_type="Course",
+                    metadata={"collection_id": collection_id},
+                ),
             )
-            self.kg.add_node(course_node)
 
             if module_name:
                 module_node_id = f"module_{hashlib.md5((collection_id + module_name).encode()).hexdigest()[:8]}"
-                module_node = Node(
-                    id=module_node_id,
-                    label=module_name,
-                    type="Module",
-                    properties={"module_name": module_name}
+                self.kg.add_node(
+                    module_node_id,
+                    NodeData(
+                        label=module_name,
+                        node_type="Module",
+                        metadata={"module_name": module_name},
+                    ),
                 )
-                self.kg.add_node(module_node)
                 
                 # Link Course -> Module -> Document
-                self.kg.add_edge(Edge(source_id=course_node_id, target_id=module_node_id, relationship="HAS_MODULE", properties={}))
-                self.kg.add_edge(Edge(source_id=module_node_id, target_id=doc_node_id, relationship="CONTAINS_VIDEO", properties={}))
+                self._add_edge(course_node_id, module_node_id, "HAS_MODULE")
+                self._add_edge(module_node_id, doc_node_id, "CONTAINS_VIDEO")
             else:
-                self.kg.add_edge(Edge(source_id=course_node_id, target_id=doc_node_id, relationship="CONTAINS_VIDEO", properties={}))
+                self._add_edge(course_node_id, doc_node_id, "CONTAINS_VIDEO")
 
         # 2. Iterate through chunks and build branches
         last_chunk_id_by_type = {}
@@ -88,36 +98,56 @@ class DocumentTreeBuilder:
             # Create a Chunk Node
             chunk_node_id = f"chunk_{doc_id}_{i}"
             content = chunk.get("content", chunk.get("text", ""))
-            chunk_node = Node(
-                id=chunk_node_id,
-                label=f"Chunk {i+1} ({source_type})",
-                type="Chunk",
-                properties={
-                    "page_number": metadata.get("page_number", 1),
-                    "source_type": source_type,
-                    "content": content[:200] + "...", 
-                }
+            self.kg.add_node(
+                chunk_node_id,
+                NodeData(
+                    label=f"Chunk {i+1} ({source_type})",
+                    node_type="Chunk",
+                    metadata={
+                        "page_number": metadata.get("page_number", 1),
+                        "source_type": source_type,
+                        "content": content[:200] + "...",
+                    },
+                ),
             )
-            self.kg.add_node(chunk_node)
             
             # Connect Chunk to Document directly
-            self.kg.add_edge(Edge(
-                source_id=doc_node_id,
-                target_id=chunk_node_id,
-                relationship=f"CONTAINS_CHUNK_{source_type.upper()}",
-                properties={"index": i}
-            ))
+            self._add_edge(
+                doc_node_id,
+                chunk_node_id,
+                "CONTAINS_CHUNK",
+                metadata={"index": i, "source_type": source_type},
+            )
 
             # Sequence links within the same modality
             prev_chunk_id = last_chunk_id_by_type.get(source_type)
             if prev_chunk_id:
-                self.kg.add_edge(Edge(
-                    source_id=prev_chunk_id,
-                    target_id=chunk_node_id,
-                    relationship="NEXT",
-                    properties={}
-                ))
+                self._add_edge(prev_chunk_id, chunk_node_id, "NEXT")
             last_chunk_id_by_type[source_type] = chunk_node_id
 
         self.logger.info(f"Built document tree in graph for {source_file} with {len(chunks)} chunks.")
         return True
+
+    def _add_edge(
+        self,
+        source_id: str,
+        target_id: str,
+        relation: str,
+        *,
+        metadata: Dict[str, Any] | None = None,
+    ) -> None:
+        """Add a graph edge through the interface contract."""
+        edge_id = f"{source_id}:{relation}:{target_id}"
+        _ = metadata
+        self.kg.add_edge(
+            edge_id,
+            EdgeData(
+                source=source_id,
+                target=target_id,
+                relation=relation,
+                confidence=1.0,
+                weight=1.0,
+                source_file=None,
+                source_location=None,
+            ),
+        )
