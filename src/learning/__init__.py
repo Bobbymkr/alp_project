@@ -1,135 +1,74 @@
 """
-ALP Autonomous Learning Module
+ALP Autonomous Learning Module.
 
-This module transforms ALP into an autonomous learning partner that:
-- Discovers relevant content from approved sources
-- Processes content locally (transcription, chunking, embedding)
-- Extracts actionable insights
-- Evaluates learning through benchmark testing
-- Maintains zero-retention (only title + source + embeddings stored)
-
-Architecture:
-- Goal Engine: State machine for learning goals
-- Source Manager: Approved source tracking with trust scores
-- Queue Manager: Resource approval workflow
-- Learning Processor: Content processing pipeline
-- Evaluator: Benchmark-based knowledge assessment
-
-Usage:
-    from src.learning import GoalEngine, SourceManager, LearningProcessor
-
-    engine = GoalEngine(db_session)
-    goal = await engine.create_goal(
-        description="Master DeFi yield strategies",
-        deadline=datetime.now() + timedelta(days=30),
-        domains=["finance"]
-    )
+This package now exposes its public surface lazily so lightweight imports such
+as ``src.learning.cli`` do not eagerly initialize the entire learning stack.
 """
+
+from importlib import import_module
+from typing import Any
 
 __version__ = "1.0.0"
 __author__ = "ALP Team"
 
-from src.learning.models import (
-    Goal,
-    GoalStatus,
-    GoalDecomposition,
-    ApprovedSource,
-    SourceType,
-    DiscoveredResource,
-    ResourceStatus,
-    ProcessingJob,
-    JobStatus,
-    LearnedResource,
-    EvaluationSession,
-    EvaluationStatus,
-    BenchmarkQuestion,
-)
+_EXPORT_MAP = {
+    "Goal": ("src.learning.models", "Goal"),
+    "GoalStatus": ("src.learning.models", "GoalStatus"),
+    "GoalDecomposition": ("src.learning.models", "GoalDecomposition"),
+    "ApprovedSource": ("src.learning.models", "ApprovedSource"),
+    "SourceType": ("src.learning.models", "SourceType"),
+    "DiscoveredResource": ("src.learning.models", "DiscoveredResource"),
+    "ResourceStatus": ("src.learning.models", "ResourceStatus"),
+    "ProcessingJob": ("src.learning.models", "ProcessingJob"),
+    "JobStatus": ("src.learning.models", "JobStatus"),
+    "LearnedResource": ("src.learning.models", "LearnedResource"),
+    "EvaluationSession": ("src.learning.models", "EvaluationSession"),
+    "EvaluationStatus": ("src.learning.models", "EvaluationStatus"),
+    "BenchmarkQuestion": ("src.learning.models", "BenchmarkQuestion"),
+    "GoalEngine": ("src.learning.goal_engine", "GoalEngine"),
+    "GoalDecomposer": ("src.learning.goal_decomposer", "GoalDecomposer"),
+    "SourceManager": ("src.learning.source_manager", "SourceManager"),
+    "QueueManager": ("src.learning.queue_manager", "QueueManager"),
+    "LearningProcessor": ("src.learning.learning_processor", "LearningProcessor"),
+    "LearningEvaluator": ("src.learning.evaluator", "LearningEvaluator"),
+    "TranscriptionService": ("src.learning.transcription", "TranscriptionService"),
+    "WhisperTranscriber": ("src.learning.transcription", "WhisperTranscriber"),
+    "AudioDownloader": ("src.learning.transcription", "AudioDownloader"),
+    "TranscriptionResult": ("src.learning.transcription", "TranscriptionResult"),
+    "TranscriptionError": ("src.learning.transcription", "TranscriptionError"),
+    "AudioSourceType": ("src.learning.transcription", "SourceType"),
+    "ActionableExtractor": ("src.learning.extraction", "ActionableExtractor"),
+    "BatchExtractor": ("src.learning.extraction", "BatchExtractor"),
+    "ExtractionResult": ("src.learning.extraction", "ExtractionResult"),
+    "ExtractionError": ("src.learning.extraction", "ExtractionError"),
+    "KeyInsight": ("src.learning.extraction", "KeyInsight"),
+    "ActionItem": ("src.learning.extraction", "ActionItem"),
+    "DecisionFramework": ("src.learning.extraction", "DecisionFramework"),
+    "CrossReference": ("src.learning.extraction", "CrossReference"),
+    "ContentType": ("src.learning.extraction", "ContentType"),
+    "WebScraper": ("src.learning.scraping", "WebScraper"),
+    "RateLimitedScraper": ("src.learning.scraping", "RateLimitedScraper"),
+    "ScrapedContent": ("src.learning.scraping", "ScrapedContent"),
+    "ScrapingError": ("src.learning.scraping", "ScrapingError"),
+    "ContentQuality": ("src.learning.scraping", "ContentQuality"),
+    "KnowledgeGraphPopulator": ("src.learning.kg_populator", "KnowledgeGraphPopulator"),
+    "create_kg_populator": ("src.learning.kg_populator", "create_kg_populator"),
+}
 
-from src.learning.goal_engine import GoalEngine
-from src.learning.goal_decomposer import GoalDecomposer
-from src.learning.source_manager import SourceManager
-from src.learning.queue_manager import QueueManager
-from src.learning.learning_processor import LearningProcessor
-from src.learning.evaluator import LearningEvaluator
+__all__ = list(_EXPORT_MAP)
 
-# Phase 3 modules
-from src.learning.transcription import (
-    TranscriptionService,
-    WhisperTranscriber,
-    AudioDownloader,
-    TranscriptionResult,
-    TranscriptionError,
-    SourceType as AudioSourceType,
-)
 
-from src.learning.extraction import (
-    ActionableExtractor,
-    BatchExtractor,
-    ExtractionResult,
-    ExtractionError,
-    KeyInsight,
-    ActionItem,
-    DecisionFramework,
-    CrossReference,
-    ContentType,
-)
+def __getattr__(name: str) -> Any:
+    """Load public learning exports on demand."""
+    if name not in _EXPORT_MAP:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-from src.learning.scraping import (
-    WebScraper,
-    RateLimitedScraper,
-    ScrapedContent,
-    ScrapingError,
-    ContentQuality,
-)
+    module_name, attribute_name = _EXPORT_MAP[name]
+    value = getattr(import_module(module_name), attribute_name)
+    globals()[name] = value
+    return value
 
-from src.learning.kg_populator import KnowledgeGraphPopulator, create_kg_populator
 
-__all__ = [
-    # Models
-    "Goal",
-    "GoalStatus",
-    "GoalDecomposition",
-    "ApprovedSource",
-    "SourceType",
-    "DiscoveredResource",
-    "ResourceStatus",
-    "ProcessingJob",
-    "JobStatus",
-    "LearnedResource",
-    "EvaluationSession",
-    "EvaluationStatus",
-    "BenchmarkQuestion",
-    # Engines
-    "GoalEngine",
-    "GoalDecomposer",
-    "SourceManager",
-    "QueueManager",
-    "LearningProcessor",
-    "LearningEvaluator",
-    # Phase 3 - Transcription
-    "TranscriptionService",
-    "WhisperTranscriber",
-    "AudioDownloader",
-    "TranscriptionResult",
-    "TranscriptionError",
-    "AudioSourceType",
-    # Phase 3 - Extraction
-    "ActionableExtractor",
-    "BatchExtractor",
-    "ExtractionResult",
-    "ExtractionError",
-    "KeyInsight",
-    "ActionItem",
-    "DecisionFramework",
-    "CrossReference",
-    "ContentType",
-    # Phase 3 - Web Scraping
-    "WebScraper",
-    "RateLimitedScraper",
-    "ScrapedContent",
-    "ScrapingError",
-    "ContentQuality",
-    # Knowledge Graph
-    "KnowledgeGraphPopulator",
-    "create_kg_populator",
-]
+def __dir__() -> list[str]:
+    """Expose lazy exports to interactive tooling."""
+    return sorted(list(globals().keys()) + __all__)
