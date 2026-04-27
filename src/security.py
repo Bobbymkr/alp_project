@@ -13,7 +13,6 @@ Day 7: Foundational Security Functions
 - decrypt_data: Decrypt data using Fernet
 """
 
-import hashlib
 import logging
 import os
 import re
@@ -21,9 +20,16 @@ import zipfile
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
-
-import bcrypt
-from cryptography.fernet import Fernet
+from src.security_primitives import (
+    decrypt_bytes_with_key,
+    decrypt_data as primitive_decrypt_data,
+    derive_key as primitive_derive_key,
+    encrypt_bytes_with_key,
+    encrypt_data as primitive_encrypt_data,
+    generate_encryption_key as primitive_generate_encryption_key,
+    hash_password as primitive_hash_password,
+    verify_password as primitive_verify_password,
+)
 
 # ============================================================================
 # DAY 7: FOUNDATIONAL SECURITY FUNCTIONS
@@ -48,16 +54,7 @@ def hash_password(plain_password: str) -> str:
         >>> len(hashed) > 50  # bcrypt hashes are long
         True
     """
-    # Convert password to bytes
-    password_bytes = plain_password.encode("utf-8")
-
-    # Generate salt and hash using bcrypt
-    # bcrypt.gensalt() automatically generates a secure random salt
-    salt = bcrypt.gensalt()
-    hashed_bytes = bcrypt.hashpw(password_bytes, salt)
-
-    # Return as string (bcrypt hash is base64 encoded)
-    return hashed_bytes.decode("utf-8")
+    return primitive_hash_password(plain_password)
 
 
 def verify_password(plain_password: str, hashed: str) -> bool:
@@ -81,17 +78,7 @@ def verify_password(plain_password: str, hashed: str) -> bool:
         >>> verify_password("wrongpassword", hashed)
         False
     """
-    try:
-        # Convert inputs to bytes
-        password_bytes = plain_password.encode("utf-8")
-        hashed_bytes = hashed.encode("utf-8")
-
-        # Use bcrypt to verify password
-        # bcrypt.checkpw automatically handles salt extraction
-        return bcrypt.checkpw(password_bytes, hashed_bytes)
-    except Exception:
-        # If anything goes wrong, return False (fail-secure)
-        return False
+    return primitive_verify_password(plain_password, hashed)
 
 
 def derive_key(password: str, legacy: bool = False) -> str:
@@ -108,23 +95,7 @@ def derive_key(password: str, legacy: bool = False) -> str:
     Returns:
         Hexadecimal string (64 characters)
     """
-    if legacy:
-        # Legacy insecure method (for decrypting older backups)
-        key_hash = hashlib.sha256(password.encode("utf-8"))
-        return key_hash.hexdigest()
-    
-    # Modern PBKDF2HMAC implementation
-    # Note: We use a static system salt here because Fernet requires the exact same key 
-    # for decryption, and the v1.0 architecture didn't store per-backup salts.
-    system_salt = b"alp_system_static_salt_v2"
-    key = hashlib.pbkdf2_hmac(
-        hash_name='sha256',
-        password=password.encode('utf-8'),
-        salt=system_salt,
-        iterations=600_000,
-        dklen=32
-    )
-    return key.hex()
+    return primitive_derive_key(password, legacy=legacy)
 
 
 def encrypt_data(data_bytes: bytes, password_key: str) -> bytes:
@@ -148,28 +119,7 @@ def encrypt_data(data_bytes: bytes, password_key: str) -> bytes:
         >>> encrypted != data  # Data is encrypted
         True
     """
-    # Fernet requires a URL-safe base64-encoded 32-byte key
-    # We need to convert the hex key to bytes and then to base64
-    import base64
-
-    # Convert hex key to bytes (32 bytes for Fernet)
-    key_bytes = bytes.fromhex(password_key)
-
-    # Fernet needs exactly 32 bytes, pad or truncate if needed
-    if len(key_bytes) > 32:
-        key_bytes = key_bytes[:32]
-    elif len(key_bytes) < 32:
-        # Pad with zeros if needed (shouldn't happen with SHA256)
-        key_bytes = key_bytes + b"\x00" * (32 - len(key_bytes))
-
-    # Encode to URL-safe base64 (Fernet requirement)
-    fernet_key = base64.urlsafe_b64encode(key_bytes)
-
-    # Create Fernet cipher and encrypt
-    fernet = Fernet(fernet_key)
-    encrypted = fernet.encrypt(data_bytes)
-
-    return encrypted
+    return primitive_encrypt_data(data_bytes, password_key)
 
 
 def decrypt_data(encrypted_bytes: bytes, password_key: str) -> bytes:
@@ -197,27 +147,7 @@ def decrypt_data(encrypted_bytes: bytes, password_key: str) -> bytes:
         >>> decrypted == data
         True
     """
-    # Fernet requires a URL-safe base64-encoded 32-byte key
-    import base64
-
-    # Convert hex key to bytes (32 bytes for Fernet)
-    key_bytes = bytes.fromhex(password_key)
-
-    # Fernet needs exactly 32 bytes, pad or truncate if needed
-    if len(key_bytes) > 32:
-        key_bytes = key_bytes[:32]
-    elif len(key_bytes) < 32:
-        # Pad with zeros if needed (shouldn't happen with SHA256)
-        key_bytes = key_bytes + b"\x00" * (32 - len(key_bytes))
-
-    # Encode to URL-safe base64 (Fernet requirement)
-    fernet_key = base64.urlsafe_b64encode(key_bytes)
-
-    # Create Fernet cipher and decrypt
-    fernet = Fernet(fernet_key)
-    decrypted = fernet.decrypt(encrypted_bytes)
-
-    return decrypted
+    return primitive_decrypt_data(encrypted_bytes, password_key)
 
 
 # ============================================================================
@@ -344,13 +274,7 @@ class SecurityManager:
         Returns:
             Hashed password as bytes
         """
-        # Convert password to bytes
-        password_bytes = password.encode("utf-8")
-
-        # Generate salt and hash
-        salt = bcrypt.gensalt(rounds=12)  # 12 rounds is secure and fast
-        hashed = bcrypt.hashpw(password_bytes, salt)
-
+        hashed = primitive_hash_password(password).encode("utf-8")
         self.logger.info("Password hashed successfully")
         return hashed
 
@@ -366,8 +290,10 @@ class SecurityManager:
             True if password matches, False otherwise
         """
         try:
-            password_bytes = password.encode("utf-8")
-            result = bcrypt.checkpw(password_bytes, hashed_password)
+            result = primitive_verify_password(
+                password,
+                hashed_password.decode("utf-8"),
+            )
 
             if result:
                 self.logger.info("Password verification successful")
@@ -578,7 +504,7 @@ class SecurityManager:
         Returns:
             Encryption key as bytes
         """
-        return Fernet.generate_key()
+        return primitive_generate_encryption_key()
 
     def encrypt_file(self, input_path: str, output_path: str, key: bytes) -> bool:
         """
@@ -593,16 +519,10 @@ class SecurityManager:
             True if successful, False otherwise
         """
         try:
-            fernet = Fernet(key)
-
-            # Read input file
             with open(input_path, "rb") as f:
                 data = f.read()
 
-            # Encrypt
-            encrypted_data = fernet.encrypt(data)
-
-            # Write encrypted file
+            encrypted_data = encrypt_bytes_with_key(data, key)
             with open(output_path, "wb") as f:
                 f.write(encrypted_data)
 
@@ -625,16 +545,10 @@ class SecurityManager:
             True if successful, False otherwise
         """
         try:
-            fernet = Fernet(key)
-
-            # Read encrypted file
             with open(input_path, "rb") as f:
                 encrypted_data = f.read()
 
-            # Decrypt
-            decrypted_data = fernet.decrypt(encrypted_data)
-
-            # Write decrypted file
+            decrypted_data = decrypt_bytes_with_key(encrypted_data, key)
             with open(output_path, "wb") as f:
                 f.write(decrypted_data)
 
