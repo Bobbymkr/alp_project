@@ -14,7 +14,8 @@ from typing import Any, Dict, List, Optional
 
 from langchain_core.documents import Document
 from src.chat.generator import create_generator
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider
 
 
 class TreeReasoningRetriever:
@@ -25,12 +26,15 @@ class TreeReasoningRetriever:
     def __init__(
         self,
         config: Dict[str, Any],
-        kg_provider: KnowledgeGraphProvider,
+        kg_provider: Any,
         logger: logging.Logger,
     ):
         self.config = config
-        self.kg = kg_provider
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.logger = logger
+        self.vectorstore: Any = None
 
         # We need an LLM to reason about tree nodes
         self.generator = create_generator(config, logger)
@@ -40,26 +44,32 @@ class TreeReasoningRetriever:
     def retrieve(
         self, query: str, top_k_docs: int = 3, top_k_chunks: int = 5
     ) -> List[Dict[str, Any]]:
-        """
-        Initialize the hierarchical retriever.
+        """Fail-soft structural retrieval over the shared vector store.
 
-        Args:
-            vectorstore: ChromaDB or compatible vector store
-            top_k_parents: Number of parent documents to retrieve (Step 1)
-            top_k_children: Total number of child chunks to return (Step 2)
-            logger: Logger instance (creates default if None)
-            fallback_enabled: If True, falls back to flat search when no parents found
+        The full parent/child hierarchy flow is still under construction.
+        For now we use the shared vector index so structural queries remain
+        operational instead of crashing.
         """
-        self.vectorstore = vectorstore
-        self.top_k_parents = top_k_parents
-        self.top_k_children = top_k_children
-        self.fallback_enabled = fallback_enabled
-        self.logger = logger or logging.getLogger(__name__)
+        if self.vectorstore is None:
+            self.logger.warning(
+                "TreeReasoningRetriever has no vector store bound; returning no results."
+            )
+            return []
 
-        self.logger.info(
-            f"HierarchicalPageRetriever initialized: "
-            f"top_k_parents={top_k_parents}, top_k_children={top_k_children}"
-        )
+        try:
+            docs = self.vectorstore.similarity_search(query, k=top_k_chunks)
+            return [
+                {
+                    "content": doc.get("page_content", ""),
+                    "metadata": doc.get("metadata", {}),
+                    "source": "tree",
+                    "score": doc.get("score", 0.0),
+                }
+                for doc in docs
+            ]
+        except Exception as e:
+            self.logger.error(f"Structural retrieval fallback failed: {e}")
+            return []
 
     def _get_relevant_documents(
         self, query: str, *, run_manager: Any = None
@@ -144,16 +154,18 @@ class TreeReasoningRetriever:
         """Given a document node, get its child chunks."""
         chunks = []
         try:
-            edges = self.kg.get_edges(source_id=doc_id, relationship="CONTAINS_CHUNK")
-            for edge in edges:
-                chunk_node = self.kg.get_node(edge.target_id)
+            for neighbor_id, edge in self.kg.get_neighbors(doc_id):
+                if edge.relation != "CONTAINS_CHUNK":
+                    continue
+                chunk_node = self.kg.get_node(neighbor_id)
                 if chunk_node:
+                    metadata = chunk_node.metadata or {}
                     chunks.append(
                         {
-                            "id": chunk_node.id,
+                            "id": neighbor_id,
                             "label": chunk_node.label,
-                            "content": chunk_node.properties.get("content", ""),
-                            "page_number": chunk_node.properties.get("page_number", 1),
+                            "content": metadata.get("content", ""),
+                            "page_number": metadata.get("page_number", 1),
                         }
                     )
             return chunks

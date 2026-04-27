@@ -1,36 +1,14 @@
 """
-ALP Chat Module
-RAG-based chat system with retrieval and generation.
+ALP chat package exports.
 
-This module provides the main ChatEngine class and utility functions
-for the Retrieval-Augmented Generation pipeline.
-
-Usage:
-    from src.chat import ChatEngine, create_chat_engine
-    from src.chat.prompts import build_prompt
-    from src.chat.context import format_context
-    from src.chat.retriever import Retriever
-    from src.chat.generator import Generator
+This module keeps the public import surface stable while avoiding eager imports
+that can create cycles between chat and retrieval components.
 """
 
-from src.chat.prompts import (
-    build_prompt,
-    build_system_prompt,
-    build_synthesis_prompt,
-    CHAT_PROMPT_TEMPLATE,
-    SYSTEM_PROMPT,
-)
+from __future__ import annotations
 
-from src.chat.context import (
-    format_context,
-    format_response,
-    extract_sources,
-)
-
-from src.chat.retriever import Retriever
-from src.chat.generator import Generator
-
-from src.chat_engine import ChatEngine, create_chat_engine
+from importlib import import_module
+from typing import Any
 
 __all__ = [
     "ChatEngine",
@@ -46,3 +24,31 @@ __all__ = [
     "format_response",
     "extract_sources",
 ]
+
+_EXPORT_MAP = {
+    "ChatEngine": ("src.chat_engine", "ChatEngine"),
+    "create_chat_engine": ("src.chat_engine", "create_chat_engine"),
+    "Retriever": ("src.chat.retriever", "Retriever"),
+    "Generator": ("src.chat.generator", "Generator"),
+    "build_prompt": ("src.chat.prompts", "build_prompt"),
+    "build_system_prompt": ("src.chat.prompts", "build_system_prompt"),
+    "build_synthesis_prompt": ("src.chat.prompts", "build_synthesis_prompt"),
+    "CHAT_PROMPT_TEMPLATE": ("src.chat.prompts", "CHAT_PROMPT_TEMPLATE"),
+    "SYSTEM_PROMPT": ("src.chat.prompts", "SYSTEM_PROMPT"),
+    "format_context": ("src.chat.context", "format_context"),
+    "format_response": ("src.chat.context", "format_response"),
+    "extract_sources": ("src.chat.context", "extract_sources"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve chat exports lazily to avoid package-level import cycles."""
+    try:
+        module_name, attr_name = _EXPORT_MAP[name]
+    except KeyError as exc:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
+
+    module = import_module(module_name)
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value

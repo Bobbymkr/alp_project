@@ -22,7 +22,6 @@ from src.chat.prompts import SYSTEM_PROMPT
 from src.chat.retriever import Retriever
 from src.chat.generator import Generator, create_generator
 from src.perspective.models import ConflictCluster
-from src.learning.knowledge_graph import KnowledgeGraphProvider
 from src.advisor import Advisor
 from src.learning.synthesis_engine import SynthesisEngine
 from src.learning.perspective_balancer import PerspectiveBalancer

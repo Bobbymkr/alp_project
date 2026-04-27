@@ -12,16 +12,19 @@ Phase: 4 — Retrieval + Synthesis
 """
 
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
-from src.learning.knowledge_graph import KnowledgeGraphProvider
+from src.interfaces.factories import ensure_knowledge_graph_provider
+from src.interfaces.knowledge_graph import ABCKnowledgeGraphProvider, EdgeData
 
 
 class SynthesisEngine:
     """Reasoning engine operating on top of the Knowledge Graph."""
 
-    def __init__(self, kg_provider: KnowledgeGraphProvider, logger: logging.Logger):
-        self.kg = kg_provider
+    def __init__(self, kg_provider: Any, logger: logging.Logger):
+        self.kg: ABCKnowledgeGraphProvider = ensure_knowledge_graph_provider(
+            kg_provider
+        )
         self.logger = logger
 
     def find_inference_chains(self, concept_a_id: str, concept_b_id: str, max_depth: int = 4) -> List[Dict[str, Any]]:
@@ -34,44 +37,38 @@ class SynthesisEngine:
             
         self.logger.info(f"Synthesizing inference chains from {concept_a_id} to {concept_b_id}")
         
-        # Pull raw paths from graph
-        raw_paths = self.kg.find_path(concept_a_id, concept_b_id, max_depth)
-        
         chains = []
-        for path_nodes in raw_paths:
-            if len(path_nodes) < 2:
-                continue
-                
-            # Reconstruct edges along the path
-            chain_edges = []
-            confidence = 1.0
-            
-            for i in range(len(path_nodes) - 1):
-                source = path_nodes[i]
-                target = path_nodes[i+1]
-                
-                # Retrieve edge to assess strength/confidence
-                edges = self.kg.get_edges(source_id=source, target_id=target)
-                if not edges:
-                    # In directed graphs, path might have existed but we query specific direction
-                    # Just mock simple edge if strictly following path structural array
-                    chain_edges.append(f"{source} -> {target}")
-                    confidence *= 0.5 # Penalty for missing explicit directional metadata
-                else:
-                    edge = edges[0]
-                    chain_edges.append(f"({source})-[{edge.relationship}]->({target})")
-                    # Penalty compounds based on chain length (further = less direct confidence)
-                    edge_weight = edge.properties.get("weight", 0.9)
-                    confidence *= float(edge_weight)
-                    
-            chains.append({
+        path_nodes = self.kg.shortest_path(concept_a_id, concept_b_id)
+        if not path_nodes or len(path_nodes) < 2:
+            return []
+
+        if len(path_nodes) - 1 > max_depth:
+            return []
+
+        chain_edges = []
+        confidence = 1.0
+
+        for i in range(len(path_nodes) - 1):
+            source = path_nodes[i]
+            target = path_nodes[i + 1]
+            edge = self._find_edge(source, target)
+
+            if edge is None:
+                chain_edges.append(f"{source} -> {target}")
+                confidence *= 0.5
+            else:
+                chain_edges.append(f"({source})-[{edge.relation}]->({target})")
+                confidence *= float(edge.weight or edge.confidence or 0.9)
+
+        chains.append(
+            {
                 "path": path_nodes,
                 "reasoning_chain": " \n ".join(chain_edges),
                 "confidence": round(confidence, 3),
-                "length": len(path_nodes) - 1
-            })
-            
-        # Sort by shortest most confident paths first
+                "length": len(path_nodes) - 1,
+            }
+        )
+
         chains.sort(key=lambda x: (-x["confidence"], x["length"]))
         return chains
 
@@ -98,11 +95,17 @@ class SynthesisEngine:
         ]
         
         # If we have basic graph stats, use them
-        stats = self.kg.get_graph_stats()
-        if stats.get("nodes", 0) > 10:
+        stats = self.kg.get_stats()
+        if stats.node_count > 10:
+            average_edges_per_node = (
+                stats.edge_count / stats.node_count if stats.node_count else 0.0
+            )
             patterns.append({
                 "type": "Network Density",
-                "insight": f"Graph exhibits low sparsity (density: {stats.get('density', 0.0):.4f}), indicating mature concept linkage.",
+                "insight": (
+                    "Graph exhibits mature concept linkage "
+                    f"(avg edges per node: {average_edges_per_node:.2f})."
+                ),
                 "confidence": 0.90
             })
             
@@ -118,8 +121,8 @@ class SynthesisEngine:
         
         # In a real implementation we would run: MATCH (n) WHERE not (n)--() RETURN n
         # or MATCH (n:Unknown) RETURN n
-        stats = self.kg.get_graph_stats()
-        if stats.get("nodes", 0) > 0:
+        stats = self.kg.get_stats()
+        if stats.node_count > 0:
             gaps.append({
                 "concept": "System Evaluation Placeholder",
                 "recommendation": "Search for specific implementations tying these generic nodes.",
@@ -141,3 +144,10 @@ class SynthesisEngine:
         # Mock logic block mapping to what a Graph Analyzer would output
         self.logger.info("Scanning for graph contradictions.")
         return contradictions
+
+    def _find_edge(self, source_id: str, target_id: str) -> EdgeData | None:
+        """Find the edge data for a direct connection in the interface-backed graph."""
+        for neighbor_id, edge in self.kg.get_neighbors(source_id):
+            if neighbor_id == target_id:
+                return edge
+        return None
