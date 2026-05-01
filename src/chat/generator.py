@@ -99,7 +99,7 @@ class OllamaGenerator:
             print("[PASS] Ollama connection verified")
 
             # Check if model is available
-            if not self.client.is_model_available():
+            if not self.client.is_model_available(self.model_name):
                 print(
                     f"[WARN] Model '{self.model_name}' not found.\n"
                     f"  Pull it with: ollama pull {self.model_name}"
