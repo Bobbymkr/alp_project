@@ -150,3 +150,7 @@ docs/archive/
 essential_docs/
 scripts/WEEK5_SERVER_README.md
 scripts/run_week5_ingest.py
+
+# API
+api/data/
+api/documents/
