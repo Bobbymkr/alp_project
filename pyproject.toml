@@ -67,6 +67,9 @@ Repository = "https://github.com/Bobbymkr/Learning_Partner"
 Documentation = "https://github.com/Bobbymkr/Learning_Partner/blob/main/docs/README.md"
 "Bug Tracker" = "https://github.com/Bobbymkr/Learning_Partner/issues"
 
+[tool.setuptools]
+py-modules = ["main", "start_api"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*", "api*"]
