@@ -40,7 +40,9 @@ async def goal_add(
     from src.learning.goal_decomposer import GoalDecomposer
     from src.learning.goal_engine import GoalEngine
 
-    if deadline.startswith("in "):
+    if not deadline:
+        deadline_dt = datetime.utcnow() + timedelta(days=30)
+    elif deadline.startswith("in "):
         days = int(deadline.split()[1])
         deadline_dt = datetime.utcnow() + timedelta(days=days)
     else:
