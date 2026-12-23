@@ -5,50 +5,47 @@
   <img src="https://img.shields.io/badge/version-4.1.0-green?style=for-the-badge" alt="Version"/>
   <img src="https://img.shields.io/badge/license-MIT-purple?style=for-the-badge" alt="License"/>
   <img src="https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python" alt="Python"/>
+  <img src="https://img.shields.io/badge/Status-Prototype%20%2F%20In%20Development-yellow?style=for-the-badge" alt="Status: Prototype"/>
 </p>
 
 ---
 
-## Why ALP? The Problem We Solve
+## Why ALP? The Problem It Explores
 
-Imagine having a **personal AI research assistant** that:
-- ✅ Reads your documents 24/7
-- ✅ Answers questions with **source citations**
-- ✅ Works **100% offline** - your data never leaves your computer
-- ✅ Costs **nothing** to run after setup
-
-**That's ALP.**
+A **developing local-first research-assistant/RAG prototype** built to:
+- ✅ Ingest and retrieve from your own PDF documents locally
+- ✅ Target source-cited answers *(end-to-end citation fidelity not yet formally benchmarked)*
+- ✅ Default to **local-only operation** *(optional remote modes exist; dependency/model setup traffic is outside code-level guards)*
+- ✅ Run with free, self-hosted tools (e.g., Ollama / Phi-3 Mini + ChromaDB)
 
 ---
 
-## What Makes ALP Special
+## Current Capabilities & Boundaries
 
-### 🏆 Industry-Leading Performance
-| Metric | ALP | Typical Solutions |
-|--------|-----|-------------------|
-| Privacy | 100% Offline | Cloud-dependent |
-| Data Security | Local + Encryption | Varies |
-| Source Verification | Every Answer | Often Missing |
-| Multi-Perspective Analysis | Built-in | Add-on |
-| Expert Review Score | **9.2/10** | Unknown |
+| Area | ALP (current prototype) | Status / Boundary |
+|------|-------------------------|-------------------|
+| Privacy | Local-only by default | Optional remote modes exist; not a network-wide no-egress audit |
+| Data & Cleanup | Local storage + cleanup routine | Cleanup logs errors without failing `raw_content_deleted` |
+| Source Citations | Target design | Citation fidelity not yet formally benchmarked |
+| Graph Lookup | Three-way routing with ChromaDB fallback | Relational graph lookup currently returns an empty list |
+| Confidence Scoring | Weighted heuristic | Not empirically calibrated probabilities |
 
-### 🚀 Key Achievements
+### Project Snapshot
 
 ```
-✓ Version 4.1.0 - Production Ready
-✓ 8,000+ lines of documented Python code  
-✓ 100% test coverage on core modules
-✓ Multi-perspective intelligence system
-✓ PDF benchmarking with 7 extraction tools
-✓ Docker deployment ready
-✓ Privacy-first architecture
+• Prototype / active development (not production-hardened)
+• 8,000+ lines of Python source under src/
+• Docker & docker-compose files present for containerized setup
+• 20 test_*.py files under tests/ (formal coverage/E2E benchmarks unvalidated)
+• Experimental multi-perspective & conflict-detection components
+• PDF extraction benchmarking scripts covering 7 tools
 ```
 
 ---
 
 ## What ALP Can Do
 
-### 1. Document Q&A with Sources
+### 1. Document Q&A with Sources *(illustrative example)*
 ```
 You: "What are the main risks mentioned in this report?"
 ALP: "There are three main risks identified:
@@ -65,7 +62,7 @@ ALP: "There are three main risks identified:
 [Sources: document1.pdf, annual_report.pdf]"
 ```
 
-### 2. Multi-Perspective Analysis
+### 2. Multi-Perspective Analysis *(illustrative example — confidence is heuristic, not calibrated)*
 ```
 You: "What are different viewpoints on AI regulation?"
 ALP: Here's what I found:
@@ -115,15 +112,15 @@ Confidence: 87% (based on 12 sources)
 
 ---
 
-## Quick Comparison
+## Quick Comparison *(target design)*
 
-| Feature | ALP | ChatGPT | Claude |
-|---------|-----|---------|--------|
-| Offline | ✅ | ❌ | ❌ |
-| Your Documents | ✅ | ❌ | ❌ |
-| Source Citations | ✅ | ❌ | ❌ |
+| Feature | ALP (prototype) | Hosted ChatGPT | Hosted Claude |
+|---------|-----------------|----------------|---------------|
+| Local-only default | ✅ *(optional remote modes)* | ❌ | ❌ |
+| Your Documents | ✅ | Varies | Varies |
+| Source Citations | Target design *(unvalidated)* | Varies | Varies |
 | Self-Hosted | ✅ | ❌ | ❌ |
-| Free to Use | ✅ | ❌ | ❌ |
+| Open Source / Free | ✅ | Paid tiers | Paid tiers |
 
 ---
 
@@ -131,8 +128,8 @@ Confidence: 87% (based on 12 sources)
 
 ```bash
 # 1. Clone
-git clone https://github.com/Bobbymkr/Learning_Partner.git
-cd Learning_Partner
+git clone https://github.com/Bobbymkr/alp_project.git
+cd alp_project
 
 # 2. Install
 pip install -e .
@@ -144,22 +141,16 @@ alp
 # 5. Ask questions!
 ```
 
-**That's it!** No API keys, no internet required.
+*Requires local setup/model downloads first (e.g., Ollama / Phi-3 Mini).*
 
 ---
 
-## What Experts Say
+## Known Limitations
 
-> *"DEPLOY IMMEDIATELY - Technical foundation solid, security strong, market ready"*
-> — Expert Review, February 2026
-
-**Overall Score: 9.2/10**
-
-| Category | Score |
-|----------|-------|
-| Privacy-First Architecture | 9.4/10 |
-| Code Quality | 9.6/10 |
-| Security Implementation | 9.3/10 |
+- Active relational graph lookup in `src/retriever/graph_retriever.py` currently returns an empty list and falls back to ChromaDB vector search.
+- Perspective confidence uses configurable weighted heuristics (`src/perspective/confidence.py`), not calibrated correctness probabilities.
+- Informal local PDF testing with Ollama (Phi-3 Mini) has been run, but formal accuracy, citation-fidelity, neutrality, and full test-coverage benchmarks remain unvalidated.
+- Cleanup error handling in `src/learning/learning_processor.py` logs deletion exceptions without failing the `raw_content_deleted` flag.
 
 ---
 
@@ -224,6 +215,6 @@ alp
 ---
 
 <p align="center">
-  <strong>ALP - Your Private AI Learning Partner</strong><br/>
-  100% Offline • 100% Private • 100% Free
+  <strong>ALP - Local-First Research Assistant Prototype</strong><br/>
+  Local-Only Default • Open Source • In Active Development
 </p>

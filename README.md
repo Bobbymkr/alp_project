@@ -7,25 +7,32 @@
 ![License](https://img.shields.io/badge/license-MIT-purple?style=for-the-badge)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue?style=for-the-badge&logo=python)
 
-**AI models carry the biases of their training data. ALP gives users sovereign control over what their AI knows — a fully offline RAG system with multi-perspective conflict detection, knowledge graph reasoning, and calibrated confidence scoring.**
+**A developing local-first research-assistant/RAG prototype with default local-only privacy guards, ChromaDB vector retrieval with three-way query routing, and experimental multi-perspective/graph components.**
 
-[![Expert Score: 9.2/10](https://img.shields.io/badge/Expert%20Score-9.2%2F10-brightgreen?style=for-the-badge)](docs/EXECUTIVE_SUMMARY.md)
+![Status: Prototype](https://img.shields.io/badge/Status-Prototype%20%2F%20In%20Development-yellow?style=for-the-badge)
 [![Code: 8,000+ lines](https://img.shields.io/badge/Python%20Code-8%2C000%2B%20lines-blue?style=for-the-badge)](src/)
-[![Test Coverage: 100%](https://img.shields.io/badge/Test%20Coverage-100%25-green?style=for-the-badge)](tests/)
 [![CI](https://github.com/Bobbymkr/alp_project/actions/workflows/ci.yml/badge.svg)](https://github.com/Bobbymkr/alp_project/actions/workflows/ci.yml)
 
 ---
 
+## Project Status & Current Limitations
+
+This repository is an active prototype under development — not a production-hardened release. Known boundaries in the current code:
+
+- **Privacy mode:** Local-only policy defaults to enabled (`src/runtime_policy.py`), with guards on selected remote LLM/discovery paths. Optional remote modes exist, and dependency/model setup traffic sits outside code-level guards.
+- **Graph lookup:** Three-way query routing falls back to ChromaDB vector search; the relational graph lookup in the active chat route currently returns an empty list (`src/retriever/graph_retriever.py`).
+- **Confidence scoring:** Perspective confidence uses configurable weighted heuristics (`src/perspective/confidence.py`), not empirically calibrated correctness probabilities.
+- **Cleanup status:** Temporary/source-file cleanup logs deletion errors without failing the `raw_content_deleted` status flag (`src/learning/learning_processor.py`).
+- **Evaluation:** Local PDF testing with Ollama (Phi-3 Mini) has been run informally; formal accuracy, citation-fidelity, neutrality, and full test-coverage benchmarks remain unvalidated.
+
 ## Why ALP?
 
-| Feature | ALP | Typical Solutions |
-|---------|-----|-------------------|
-| Privacy | **100% Offline** | Cloud-dependent |
-| Source Citations | **Every Answer** | Often Missing |
+| Feature | ALP (current prototype) | Typical Solutions |
+|---------|-------------------------|-------------------|
+| Privacy | **Local-only by default** (optional remote modes) | Cloud-dependent |
+| Source Citations | **Target design** (fidelity unvalidated) | Often Missing |
 | Self-Hosted | **Yes** | Usually No |
-| Cost | **Free** | Subscription |
-
-> *"DEPLOY IMMEDIATELY - Technical foundation solid, security strong, market ready"* — Expert Review, Feb 2026
+| Cost | **Free / Open Source** | Subscription |
 
 **Want a quick overview?** Check out [SHOWCASE.md](SHOWCASE.md) for a concise summary of what ALP can do.
 
@@ -53,16 +60,16 @@
 
 ### **Privacy-First Architecture**
 
-- **100% Offline Operation** - No data leaves your system
-- **Local AI Processing** - Models run on your hardware
-- **Encrypted Backups** - Military-grade encryption for data protection
+- **Local-Only Default Policy** - Selected remote LLM/discovery paths gated by runtime policy (optional remote modes exist; setup/dependency traffic is outside code guards)
+- **Local AI Processing** - Supports running local models (e.g., Ollama / Phi-3 Mini) on your hardware
+- **Encrypted Backups** - Encrypted backup support (not externally audited)
 - **Secure Authentication** - bcrypt-based security with rate limiting
 
 ### **Advanced RAG System**
 
-- **Verifiable Answers** - Source citations with every response
-- **Smart Retrieval** - Semantic search with configurable similarity thresholds
-- **Anti-Hallucination** - Strict prompts prevent AI from making up information
+- **Source Citations (Target Design)** - Retrieval-backed citations returned with responses (end-to-end citation fidelity not yet formally benchmarked)
+- **Smart Retrieval** - Semantic search with configurable similarity thresholds and vector fallback
+- **Grounding & Abstention Intent** - Prompts and retrieval-gated abstention intended to reduce unsupported claims (not hallucination-free)
 - **Hardware Adaptive** - GPU optimization with CPU fallback
 - **Deep Context via CLARA** - Dual-collection architecture for 50+ page documents
 - **Smart Context Routing** - Automatically chooses standard vs deep retrieval based on query complexity
@@ -78,7 +85,7 @@
 
 - **Perspective Extraction** - Automatically identifies pro/con/neutral viewpoints
 - **Conflict Detection** - Finds opposing perspectives and debates
-- **Confidence Scoring** - Statistical confidence scores for each perspective
+- **Confidence Scoring** - Configurable weighted heuristic scores (not empirically calibrated probabilities)
 - **Domain Learning** - On-demand domain expertise with user approval
 - **8 New API Endpoints** - `/chat/perspectives`, `/domains`, `/conflicts`, and domain management
 - **Interactive UI Components** - Confidence bars, conflict cards, perspectives panel
@@ -113,24 +120,24 @@
 #### Option 1: Clone and Install
 
 ```bash
-git clone https://github.com/Bobbymkr/Learning_Partner.git
-cd Learning_Partner
+git clone https://github.com/Bobbymkr/alp_project.git
+cd alp_project
 pip install -e .
 ```
 
 #### Option 2: Docker (Recommended)
 
 ```bash
-git clone https://github.com/Bobbymkr/Learning_Partner.git
-cd Learning_Partner
+git clone https://github.com/Bobbymkr/alp_project.git
+cd alp_project
 docker-compose up -d
 ```
 
 #### Option 3: Development Setup
 
 ```bash
-git clone https://github.com/Bobbymkr/Learning_Partner.git
-cd Learning_Partner
+git clone https://github.com/Bobbymkr/alp_project.git
+cd alp_project
 pip install -e ".[dev]"
 ```
 
@@ -268,10 +275,10 @@ ALP provides two frontend interfaces to suit different needs:
 The modern frontend built with TypeScript and Vite. This version includes comprehensive testing and modern UI features.
 
 **Location:** frontend-v2/  
-**Status:** Production-ready  
+**Status:** Active development (TypeScript/Vite)  
 **Features:**
 
-- Comprehensive test coverage (7 test suites)
+- 7 frontend test suites (not a full E2E coverage claim)
 - Event delegation for reliable interactions
 - Full file upload support (click and drag-drop)
 - Working backend connection
@@ -290,12 +297,12 @@ npm run dev
 The original frontend using Lit library. Stable and functional.
 
 **Location:** src/ (root folder)  
-**Status:** Stable  
+**Status:** Legacy  
 **Features:**
 
 - Web Components architecture
 - Shadow DOM encapsulation
-- Battle-tested stability
+- Legacy Lit implementation
 
 **Setup:**
 
@@ -402,7 +409,7 @@ clara:
 
 ## Performance Metrics
 
-**With Recent Optimizations (v4.0.0+):**
+> **Note:** The figures below are unverified historical/illustrative estimates from earlier optimization notes, not reproducible benchmark results for the current working tree.
 
 | Metric | GPU | CPU |
 |--------|-----|-----|
@@ -541,8 +548,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-- [Bug Reports](https://github.com/Bobbymkr/Learning_Partner/issues)
-- [Discussions](https://github.com/Bobbymkr/Learning_Partner/discussions)
+- [Bug Reports](https://github.com/Bobbymkr/alp_project/issues)
+- [Discussions](https://github.com/Bobbymkr/alp_project/discussions)
 - [Email](mailto:bobbym9189@gmail.com)
 
 ---
@@ -559,6 +566,6 @@ See docs/archive/FRONTEND_IMPROVEMENTS_SUMMARY.md for detailed information about
 
 Made with care by [Bobby](https://github.com/Bobbymkr)
 
-Last Updated: March 30, 2026
+Last Updated: December 23, 2026
 
 </div>
